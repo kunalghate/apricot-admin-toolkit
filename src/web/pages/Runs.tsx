@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, CheckCircle2, CircleAlert, CirclePause, Download, FlaskConical, History, Loader2, Pause, Play, RotateCcw, Trash2, Upload,
+  ArrowLeft, CheckCircle2, CircleAlert, CirclePause, Download, FlaskConical, History, Loader2, Pause, Play, RotateCcw, Trash2, Upload, X,
 } from "lucide-react";
 import { api } from "../api";
 import { Badge, Button, Callout, Card, cx, EnvBadge, PageHeader, plural, Progress, Spinner } from "../components/ui";
@@ -264,14 +264,21 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
             <Button
               variant="ghost"
               className="ml-auto text-stone-400"
-              icon={<Trash2 className="size-4" />}
+              icon={run.state === "done" ? <Trash2 className="size-4" /> : <X className="size-4" />}
               onClick={async () => {
-                if (!confirm("Remove this upload from the list? Files already attached stay on their records.")) return;
+                const attached = c.verified + c.already;
+                const message =
+                  run.state === "done"
+                    ? "Remove this upload from the list? The attached files stay on their records."
+                    : attached === 0
+                      ? "Cancel this upload? No files have been uploaded yet."
+                      : `Cancel this upload? ${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file will not be uploaded." : `The other ${remaining.toLocaleString()} files will not be uploaded.`}`;
+                if (!confirm(message)) return;
                 await api.deleteRun(id);
                 onBack();
               }}
             >
-              Remove
+              {run.state === "done" ? "Remove from list" : "Cancel upload"}
             </Button>
           )}
         </div>
