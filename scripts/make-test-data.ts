@@ -13,8 +13,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import writeXlsxFile from "write-excel-file/node";
 import { mockPeople } from "../tests/mock-apricot";
-import { ApricotClient } from "../src/server/apricot";
-import type { FieldInfo } from "../src/shared/types";
+import { ApricotClient, type FieldInfo } from "./lib/apricot";
+
 
 const args = process.argv.slice(2);
 const arg = (name: string) => {

@@ -2,8 +2,8 @@
 node_modules
 
 # output
-out
-dist
+/out
+/dist
 *.tgz
 
 # code coverage
@@ -32,3 +32,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Finder (MacOS) folder config
 .DS_Store
+
+# Go server: screens are built into server/web/dist by scripts/build.ts
+server/web/dist/*
+!server/web/dist/.keep
+server/.dev-toolkit*
