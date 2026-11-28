@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, CheckCircle2, CircleAlert, CirclePause, Download, FlaskConical, History, Loader2, Pause, Play, RotateCcw, Trash2, Upload,
+  ArrowLeft, CheckCircle2, CircleAlert, CirclePause, Download, FlaskConical, History, Loader2, Pause, Play, RotateCcw, Trash2, Upload, X,
 } from "lucide-react";
 import { api } from "../api";
 import { Badge, Button, Callout, Card, cx, EnvBadge, PageHeader, plural, Progress, Spinner } from "../components/ui";
 import { downloadSheet } from "../lib/sheets";
+import { useConfirm } from "../components/Dialog";
 import { formatDuration } from "./attach/StepMatch";
 import type { ItemStatus, JobItemView, JobSummary } from "../../shared/types";
 
@@ -81,6 +82,7 @@ type Tab = "problems" | "skipped" | "done" | "recent" | "pending";
 const PAGE = 100;
 
 export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () => void; onAttachMore: () => void }) {
+  const confirm = useConfirm();
   const [run, setRun] = useState<JobSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -264,14 +266,34 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
             <Button
               variant="ghost"
               className="ml-auto text-stone-400"
-              icon={<Trash2 className="size-4" />}
+              icon={run.state === "done" ? <Trash2 className="size-4" /> : <X className="size-4" />}
               onClick={async () => {
-                if (!confirm("Remove this upload from the list? Files already attached stay on their records.")) return;
+                const attached = c.verified + c.already;
+                const ok =
+                  run.state === "done"
+                    ? await confirm({
+                        title: "Remove this upload from the list?",
+                        body: "The attached files stay on their records. The upload and its report will no longer be available here.",
+                        confirmLabel: "Remove from list",
+                        cancelLabel: "Keep",
+                        tone: "danger",
+                      })
+                    : await confirm({
+                        title: "Cancel this upload?",
+                        body:
+                          attached === 0
+                            ? "No files have been uploaded yet."
+                            : `${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file will not be uploaded." : `The other ${remaining.toLocaleString()} files will not be uploaded.`}`,
+                        confirmLabel: "Cancel upload",
+                        cancelLabel: "Keep upload",
+                        tone: "danger",
+                      });
+                if (!ok) return;
                 await api.deleteRun(id);
                 onBack();
               }}
             >
-              Remove
+              {run.state === "done" ? "Remove from list" : "Cancel upload"}
             </Button>
           )}
         </div>

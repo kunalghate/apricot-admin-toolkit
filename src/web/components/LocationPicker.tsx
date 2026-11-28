@@ -7,6 +7,7 @@ import {
   MonitorSmartphone, Network, Plus, Server, ShieldCheck, Trash2, Upload,
 } from "lucide-react";
 import { api, scanFiles, type ServerInput } from "../api";
+import { useConfirm } from "./Dialog";
 import { Badge, Button, Callout, Card, cx, formatBytes, Input, Label, Select, Spinner } from "./ui";
 import { fromDataTransfer, fromFileList, fromRef, type FileItem } from "../lib/files";
 import type { BrowseResult, FileLocation, FileServer, Place } from "../../shared/types";
@@ -277,6 +278,7 @@ function FolderBrowser({
 // ── File servers ─────────────────────────────────────────────────────────────
 
 function ServerPanel({ onUseFolder }: { onUseFolder: (s: FileServer, dir: string) => void }) {
+  const confirm = useConfirm();
   const [servers, setServers] = useState<FileServer[] | null>(null);
   const [active, setActive] = useState<FileServer | null>(null);
   const [adding, setAdding] = useState(false);
@@ -318,7 +320,13 @@ function ServerPanel({ onUseFolder }: { onUseFolder: (s: FileServer, dir: string
                 title="Remove this file server"
                 onClick={async (e) => {
                   e.stopPropagation();
-                  if (!confirm(`Remove "${s.name}"? The toolkit also deletes its saved password.`)) return;
+                  const ok = await confirm({
+                    title: `Remove "${s.name}"?`,
+                    body: "Its saved password is deleted from this computer. You can add the server again later.",
+                    confirmLabel: "Remove server",
+                    tone: "danger",
+                  });
+                  if (!ok) return;
                   await api.removeServer(s.id);
                   if (active?.id === s.id) setActive(null);
                   load();
@@ -534,7 +542,7 @@ function DropPanel({ onDropped }: { onDropped: (files: FileItem[]) => void }) {
         <input ref={folderInput} type="file" hidden {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} onChange={(e) => { done(fromFileList(e.target.files)); e.target.value = ""; }} />
       </div>
       <p className="text-xs text-stone-500 mt-3 flex items-center gap-1.5">
-        <Badge>Tip</Badge> For thousands of files, use <strong>This computer</strong> instead. It is faster, and nothing needs copying.
+        For thousands of files, use <strong>This computer</strong> instead. It is faster, and nothing needs copying.
       </p>
     </Card>
   );
