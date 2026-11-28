@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CornerDownRight, FileText, ImageIcon, Info, Paperclip, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Info, Paperclip, Search } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Card, cx, Input, Spinner } from "../../components/ui";
 import { isAttachmentField, isImageField, isMultiAttachmentField } from "../../../shared/fields";
@@ -14,6 +14,14 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
   const [fields, setFields] = useState<FieldInfo[] | null>(initial?.fields ?? null);
   const [fieldsError, setFieldsError] = useState<string | null>(null);
   const [fileFieldId, setFileFieldId] = useState<number | null>(initial?.fileField.id ?? null);
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  const toggle = (id: number) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   useEffect(() => {
     api.forms(connection.id).then(setForms).catch((e) => setError(e.message));
@@ -48,10 +56,13 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
         const kids = root.parentFormId ? [] : all.filter((f) => f.parentFormId === root.id);
         const rootHit = hit(root);
         const shownKids = rootHit ? kids : kids.filter(hit);
-        return { root, kids: shownKids, visible: rootHit || shownKids.length > 0, dim: !rootHit };
+        return { root, kids: shownKids, total: kids.length, visible: rootHit || shownKids.length > 0, dim: !rootHit };
       })
       .filter((g) => g.visible);
   }, [forms, query]);
+  // Tier 1 forms that have Tier 2 forms come first, so the hierarchy is visible straight away.
+  const groups = tree.filter((g) => g.total > 0);
+  const singles = tree.filter((g) => g.total === 0);
 
   const attachFields = (fields ?? []).filter((f) => f.active && isAttachmentField(f));
   const multiFields = (fields ?? []).filter((f) => f.active && isMultiAttachmentField(f));
@@ -59,7 +70,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
 
   return (
     <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6">
-      <Card className="p-4 flex flex-col max-h-[560px]">
+      <Card className="p-4 flex flex-col max-h-[max(460px,calc(100vh-240px))]">
         <div className="text-sm font-medium text-stone-800 px-1 mb-2">1. Select a form</div>
         <div className="relative mb-3">
           <Search className="size-4 absolute left-3 top-3 text-stone-400" />
@@ -68,17 +79,26 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
         {error && <Callout tone="red">{error}</Callout>}
         {!forms && !error && <div className="p-3"><Spinner label="Loading forms…" /></div>}
         <div className="overflow-y-auto -mx-1 px-1 space-y-0.5">
-          {tree.map(({ root, kids, dim }) => (
-            <div key={root.id}>
-              <FormRow form={root} selected={form?.id === root.id} dim={dim} onPick={pick} orphanParent={root.parentFormId ? root.parentFormId : 0} />
-              {kids.length > 0 && (
-                <div className="ml-5 pl-3 border-l border-stone-200 space-y-0.5 mb-1">
-                  {kids.map((k) => (
-                    <FormRow key={k.id} form={k} selected={form?.id === k.id} onPick={pick} child />
-                  ))}
-                </div>
-              )}
-            </div>
+          {groups.length > 0 && <SectionLabel>With Tier 2 forms</SectionLabel>}
+          {groups.map(({ root, kids, total, dim }) => {
+            // Searching, or a selected Tier 2 form, always shows its group open.
+            const open = !collapsed.has(root.id) || !!query.trim() || kids.some((k) => k.id === form?.id);
+            return (
+              <div key={root.id}>
+                <FormRow form={root} selected={form?.id === root.id} dim={dim} onPick={pick} kidsCount={total} open={open} onToggle={() => toggle(root.id)} />
+                {open && kids.length > 0 && (
+                  <div className="ml-5 pl-3 border-l border-stone-200 space-y-0.5 mb-1">
+                    {kids.map((k) => (
+                      <FormRow key={k.id} form={k} selected={form?.id === k.id} onPick={pick} child />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {groups.length > 0 && singles.length > 0 && <SectionLabel>Other forms</SectionLabel>}
+          {singles.map(({ root, dim }) => (
+            <FormRow key={root.id} form={root} selected={form?.id === root.id} dim={dim} onPick={pick} orphanParent={root.parentFormId ? root.parentFormId : 0} />
           ))}
           {forms && tree.length === 0 && <div className="text-sm text-stone-500 p-3">No form name has "{query}" in it.</div>}
         </div>
@@ -167,6 +187,9 @@ function FormRow({
   child,
   dim,
   orphanParent,
+  kidsCount,
+  open,
+  onToggle,
 }: {
   form: FormSummary;
   selected: boolean;
@@ -174,25 +197,50 @@ function FormRow({
   child?: boolean;
   dim?: boolean;
   orphanParent?: number;
+  kidsCount?: number;
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const Icon = child ? CornerDownRight : FileText;
+  const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onPick(form)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onPick(form)}
       className={cx(
         "w-full text-left rounded-lg px-3 py-2 text-sm flex items-center gap-2.5 cursor-pointer transition-colors",
         selected ? "bg-brand-50 text-brand-900 ring-1 ring-brand-200" : "hover:bg-stone-50",
         dim && !selected && "text-stone-500",
       )}
     >
-      <Icon className={cx("size-4 shrink-0", child ? "text-stone-300" : "text-stone-400")} />
+      {onToggle ? (
+        <button
+          className="-ml-1 size-5 grid place-items-center rounded text-stone-500 hover:bg-stone-200/70 cursor-pointer shrink-0"
+          aria-label={open ? `Hide the Tier 2 forms of ${form.name}` : `Show the Tier 2 forms of ${form.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+        >
+          <Chevron className="size-4" />
+        </button>
+      ) : (
+        <Icon className={cx("size-4 shrink-0", child ? "text-stone-300" : "text-stone-400")} />
+      )}
       <span className={cx("flex-1 min-w-0 truncate", !child && "font-medium")}>{form.name}</span>
+      {kidsCount ? <span className="text-xs text-stone-400 whitespace-nowrap">{kidsCount} Tier 2 {kidsCount === 1 ? "form" : "forms"}</span> : null}
       {orphanParent ? (
         <span title="A Tier 2 form whose Tier 1 form this Apricot user cannot see (it may be inactive or restricted).">
           <Badge>Tier 2</Badge>
         </span>
       ) : null}
       <span className="font-mono text-[11px] text-stone-400 tabular-nums">{form.id}</span>
-    </button>
+    </div>
   );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <div className="px-3 pt-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-stone-400 first:pt-1">{children}</div>;
 }
