@@ -48,7 +48,7 @@ customer's own spreadsheet with a status on every row, so problems can be fixed 
 
 ## Support
 
-This is a community project, so support comes from the community, not from Bonterra.
+Bonterra does not support this toolkit. For help:
 
 - **Questions, problems and ideas:** [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
 - **Problems with Apricot itself** (not this toolkit): contact Bonterra support as usual.

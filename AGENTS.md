@@ -1,0 +1,98 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository. People should start with [README.md](README.md).
+
+## What this is
+
+Apricot Admin Toolkit is a community tool for admins of Apricot, Bonterra's case management product. It is not
+made or supported by Bonterra. It runs on the user's own computer: a small local server opens a web page at
+`http://localhost:4317`. Users are non-technical, mostly on Windows work laptops, with no admin rights. They
+install it with one command and start it by hand.
+
+The first tool attaches files to existing Apricot records in bulk (thousands at a time), matched by file name
+or by a customer's mapping spreadsheet.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`), startup (`main.go`). The screens are embedded from `server/web/dist` |
+| `src/web/` | The screens: React, TypeScript, Tailwind v4. Talks only to the local server, never to Apricot |
+| `src/shared/` | Types and helpers used by the screens. `server/types.go` mirrors `src/shared/types.ts`: keep the JSON shapes identical |
+| `scripts/` | `dev.ts` (dev mode), `build.ts` (builds and packages), `make-test-data.ts`, `go.ts` (runs Go from `server/`) |
+| `tests/` | `mapping.test.ts` (unit tests), `mock-apricot.ts` (a stand-in Apricot API for big tests) |
+| `install/` | One-line installers for Windows (`install.ps1`) and Mac (`install.sh`). They download the latest GitHub release |
+| `docs/writing-style.md` | Rules for every word users see. Read it before changing any text |
+| `release-notes/` | One file per version, used as the GitHub release text |
+
+## Commands
+
+```sh
+bun install
+bun run dev         # http://localhost:4317: screens with live reload; Go server on 4318, rebuilt on .go changes
+bun run typecheck   # tsc + go vet
+bun run test        # TypeScript tests + Go tests
+bun run build       # three programs in dist/, release downloads in dist/out/
+bun run build --current   # only this computer's platform
+```
+
+On the maintainer's Mac, Bun is at `~/.bun/bin/bun` and Go at `~/.local/go/bin/go` (no Homebrew, no admin
+rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there if it is not on `PATH`.
+
+## Testing
+
+- Run `bun run typecheck` and `bun run test` before every commit.
+- For upload behaviour, use the mock API instead of a real organization:
+  ```sh
+  bun tests/mock-apricot.ts            # :4999, 5,000 records, simulates 429/502s and the same-record race
+  bun scripts/make-test-data.ts --mock --count 5000 --out <empty folder>
+  APRICOT_API_BASE=http://127.0.0.1:4999 APRICOT_TOOLKIT_DATA=<temp dir> APRICOT_TOOLKIT_PORT=4321 ./dist/apricot-toolkit-macos-arm64 --no-open
+  ```
+  Mock controls: `POST /__mock/outage?seconds=30`, `GET /__mock/stats` (counts repeat uploads).
+- Always use a separate `APRICOT_TOOLKIT_DATA` folder and port for tests, so the user's own connections and
+  uploads are not touched. Remove any test connections afterwards: they create entries in the OS credential store.
+- Real Sandbox tests use the credentials in `.env.local` (gitignored). Never print or commit them. Records
+  created through the API cannot be deleted through it, so create test records only on a dedicated test form.
+- Windows has not been tested on a real machine. Code under `*_windows.go` compiles and passes `go vet`, but say
+  so plainly instead of claiming it works.
+
+## Apricot API facts (verified against the live API)
+
+- Upload: `POST /v1/apricot/records/{id}/attachment/{field_id}`, multipart. The file part **must** be named
+  `field_<id>`; any other name returns 200 and attaches nothing.
+- Requests over 10,485,760 bytes get 413. The toolkit's limit is `maxUploadBytes` (10 MB less multipart overhead).
+- A single-record GET shows a file as `field_<id>_name` and `field_<id>_size` (empty field: name `""`). The
+  **list** endpoint leaves these keys out, so always read single records to check for existing files.
+- Two simultaneous uploads into different fields of the **same record** both return 200, but one file is lost.
+  `jobs.go` never works on one record twice at once. Do not remove that.
+- Several `filter[...]` params on `GET /records` combine with AND. Name fields filter as `field_<id>_first` /
+  `_last` (case-insensitive); a filter on the bare name field is silently ignored. Dates are `YYYY-MM-DD` only.
+- Field types: 5 Name, 17 Date, 29 Attach Doc, 72 Image (same upload endpoint), 102 multi-file (no upload).
+- Forms list paging uses the meta key `total-pages`. There is no API to create forms or delete records.
+- A CORS preflight to the API returns 403, which is why the toolkit needs a local server.
+
+## Conventions
+
+- **Words users see** follow [docs/writing-style.md](docs/writing-style.md): plain, short, specific, the fixed
+  glossary terms ("upload", not "run"), and none of the AI-sounding patterns it lists.
+- **Errors:** server errors carry a code (`FileError.Code`, `ApricotError.Status`). Logic decides from the code,
+  never from message text.
+- **Confirmations** use the in-app dialog (`useConfirm` in `src/web/components/Dialog.tsx`), never `confirm()` or `alert()`.
+- **Security:** the local API accepts only requests with `Host` localhost, header `x-toolkit: 1`, and (for
+  non-GET) an `Origin` of this page. `scripts/dev.ts` applies the same checks before forwarding. Keep both.
+- **Secrets** go to the OS credential store (`secrets.go`), never into JSON files or logs.
+- Users depend on the on-disk formats in their data folder (`connections.json`, `file-servers.json`,
+  `runs/<id>/run.json`, `runs/<id>/results.jsonl`). Change them only with a migration.
+
+## Git and releases
+
+- Never commit `.env.local`, credentials or customer data. Before every push, scan the diff for secrets.
+- Never copy anything from the separate support repository (`product-mgmt-bonterra-api-support-main`). It
+  holds a private key and customer data.
+- Commits use the GitHub no-reply address set in the repo's git config. End commit messages with a
+  `Co-Authored-By` line when an agent wrote the change.
+- Work on a branch, then open a pull request. Merge and release only when the maintainer asks.
+- After every commit, check that `git status` is empty and `git show --stat` lists the files you expected.
+  Do not use `git stash` around a commit: it once left changed and deleted files out of a commit.
+- Releasing: see "Releasing a new version" in [README.md](README.md). After publishing, check that the
+  `releases/latest/download/...` links point to the new version.
