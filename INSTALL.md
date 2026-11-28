@@ -1,5 +1,9 @@
 # Install and update
 
+> [!NOTE]
+> Apricot Admin Toolkit is a community tool. It is not affiliated with or supported by Bonterra.
+> For help, [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues) instead of contacting Bonterra support.
+
 The Apricot Admin Toolkit runs on your own computer and opens in your web browser.
 You don't need administrator rights, and nothing else needs to be installed first.
 

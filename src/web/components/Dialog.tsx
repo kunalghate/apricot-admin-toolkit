@@ -4,7 +4,7 @@
 //   if (!(await confirm({ title: "Remove …?", body: "…", confirmLabel: "Remove", tone: "danger" }))) return;
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Info, TriangleAlert } from "lucide-react";
 import { Button, cx } from "./ui";
 
 export interface ConfirmOptions {
@@ -12,8 +12,10 @@ export interface ConfirmOptions {
   body?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  /** "danger" for things that delete or cancel. The safe button gets the focus. */
-  tone?: "danger" | "default";
+  /** "danger" for things that delete or cancel (the safe button gets the focus); "info" for notices. */
+  tone?: "danger" | "default" | "info";
+  /** Only one button (a notice). Closing it in any way counts as the answer. */
+  hideCancel?: boolean;
 }
 
 type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
@@ -44,7 +46,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 }
 
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (ok: boolean) => void }) {
-  const { title, body, confirmLabel, cancelLabel = "Cancel", tone = "default" } = options;
+  const { title, body, confirmLabel, cancelLabel = "Cancel", tone = "default", hideCancel = false } = options;
   const danger = tone === "danger";
   const titleId = useId();
   const bodyId = useId();
@@ -59,7 +61,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose(false);
+        onClose(hideCancel);
       } else if (e.key === "Tab") {
         // Keep the focus inside the dialog.
         const items = [...(panel.current?.querySelectorAll<HTMLElement>("button") ?? [])];
@@ -82,19 +84,24 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <div className="absolute inset-0 bg-brand-900/30 animate-[fade-in_.15s_ease-out]" onClick={() => onClose(false)} />
+      <div className="absolute inset-0 bg-brand-900/30 animate-[fade-in_.15s_ease-out]" onClick={() => onClose(hideCancel)} />
       <div
         ref={panel}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={body ? bodyId : undefined}
-        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-stone-200 animate-fade-up"
+        className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl ring-1 ring-stone-200 animate-fade-up"
       >
         <div className="flex gap-4">
           {danger && (
             <div className="size-10 shrink-0 rounded-full bg-red-50 text-red-600 grid place-items-center">
               <TriangleAlert className="size-5" />
+            </div>
+          )}
+          {tone === "info" && (
+            <div className="size-10 shrink-0 rounded-full bg-brand-50 text-brand-700 grid place-items-center">
+              <Info className="size-5" />
             </div>
           )}
           <div className="min-w-0">
@@ -105,7 +112,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           </div>
         </div>
         <div className={cx("mt-6 flex justify-end gap-2")}>
-          <Button ref={cancelRef} variant="secondary" onClick={() => onClose(false)}>{cancelLabel}</Button>
+          {!hideCancel && <Button ref={cancelRef} variant="secondary" onClick={() => onClose(false)}>{cancelLabel}</Button>}
           <Button ref={confirmRef} variant={danger ? "danger" : "primary"} onClick={() => onClose(true)}>{confirmLabel}</Button>
         </div>
       </div>

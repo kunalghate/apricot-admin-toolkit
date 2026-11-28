@@ -4,6 +4,7 @@ import { api } from "./api";
 import { cx, EnvBadge, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
 import { BonterraLogo } from "./components/BonterraLogo";
+import { CommunityFooter, useCommunityNotice } from "./components/CommunityNotice";
 import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
 import { RunPage, RunsPage } from "./pages/Runs";
@@ -41,6 +42,7 @@ export function App() {
   const [version, setVersion] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [runs, setRuns] = useState<JobSummary[]>([]);
+  useCommunityNotice();
 
   // Keep an eye on runs for the sidebar indicator and the home page.
   useEffect(() => {
@@ -114,6 +116,7 @@ export function App() {
               await refresh();
             }}
           />
+          <CommunityFooter className="text-center mt-6" />
         </div>
       </div>
     );
@@ -179,6 +182,7 @@ export function App() {
             </div>
           </div>
           {version && <div className="text-[11px] text-stone-400 text-center mt-3">Version {version}</div>}
+          <CommunityFooter className="text-center mt-1.5 px-2" />
         </div>
       </aside>
 

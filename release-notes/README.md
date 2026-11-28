@@ -1,7 +1,10 @@
 # Release notes
 
+Apricot Admin Toolkit is a community tool. It is not affiliated with or supported by Bonterra.
+
 | Version | Released | Highlights |
 |---|---|---|
+| [0.3.1](v0.3.1.md) | 28 November 2026 | Clear notice that this is a community tool, not supported by Bonterra |
 | [0.3.0](v0.3.0.md) | 28 November 2026 | Download about 4 MB instead of 40–55 MB |
 | [0.2.1](v0.2.1.md) | 28 November 2026 | Form hierarchy shown first, in-app confirmations, clearer Cancel upload |
 | [0.2.0](v0.2.0.md) | 28 November 2026 | Mapping spreadsheets, files from anywhere, background uploads |

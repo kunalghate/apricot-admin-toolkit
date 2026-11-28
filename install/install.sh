@@ -20,6 +20,7 @@ URL="https://github.com/$REPO/releases/latest/download/apricot-toolkit-macos-$AR
 
 echo ""
 echo "  Installing $APP_NAME..."
+echo "  (A community tool. Not affiliated with or supported by Bonterra.)"
 
 # Close a running copy so it can be updated.
 pkill -f "$BIN" 2>/dev/null || true
