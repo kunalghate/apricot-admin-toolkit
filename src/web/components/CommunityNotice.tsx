@@ -12,17 +12,14 @@ const NOTICE_KEY = "aat.communityNotice.v1";
 export const COMMUNITY_LINE = "Community tool. Not affiliated with or supported by Bonterra.";
 
 export const noticeOptions: ConfirmOptions = {
-  title: "A community tool, not a Bonterra product",
+  title: "Apricot Admin Toolkit is a community tool",
   tone: "info",
   hideCancel: true,
   confirmLabel: "I understand",
   body: (
     <div className="space-y-3">
       <p>
-        Apricot Admin Toolkit is an independent community project. It is <strong>not made, endorsed or supported by Bonterra</strong>.
-      </p>
-      <p>
-        Please don't contact Bonterra support about this toolkit. For questions or problems,{" "}
+        Bonterra does not make, endorse or support it, so please don't contact Bonterra support about it. For questions or problems,{" "}
         <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2">
           open an issue on GitHub
         </a>

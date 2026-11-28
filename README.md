@@ -1,9 +1,9 @@
 # Apricot Admin Toolkit
 
 > [!IMPORTANT]
-> **A community tool, not a Bonterra product.** Apricot Admin Toolkit is an independent, community-built
-> project. It is not made, endorsed or supported by Bonterra. Please don't contact Bonterra support about it.
-> For questions or problems, [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
+> Apricot Admin Toolkit is a community tool. Bonterra does not make, endorse or support it, so please don't
+> contact Bonterra support about it. For questions or problems,
+> [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
 
 Do admin work in Apricot that the Apricot screens can't do, or can only do one record at a time.
 The toolkit runs on your own computer and opens in your web browser.
