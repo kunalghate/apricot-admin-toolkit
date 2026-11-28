@@ -1,5 +1,5 @@
 // Small design system: calm, warm neutrals with an apricot accent.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import type { Environment } from "../../shared/types";
 
@@ -17,6 +17,7 @@ export function Button({
   disabled,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: "sm" | "md" | "lg";
   loading?: boolean;

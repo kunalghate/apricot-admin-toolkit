@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, KeyRound, Lock, Plus, Trash2 } from "lucide-react";
 import { api } from "../api";
+import { useConfirm } from "../components/Dialog";
 import { Badge, Button, Card, Callout, cx, EnvBadge, Input, Label, PageHeader } from "../components/ui";
 import type { Connection, Environment } from "../../shared/types";
 
@@ -100,6 +101,7 @@ export function ConnectionsPage({
   onChoose: (id: string) => void;
   onChanged: () => Promise<void>;
 }) {
+  const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
   const [checking, setChecking] = useState<string | null>(null);
   const [status, setStatus] = useState<Record<string, { ok: boolean; message: string }>>({});
@@ -117,7 +119,13 @@ export function ConnectionsPage({
   };
 
   const remove = async (c: Connection) => {
-    if (!confirm(`Remove the connection "${c.name}"? You can add it again at a later time.`)) return;
+    const ok = await confirm({
+      title: `Remove "${c.name}"?`,
+      body: "Its saved secret is deleted from this computer. You can add the connection again later.",
+      confirmLabel: "Remove connection",
+      tone: "danger",
+    });
+    if (!ok) return;
     await api.removeConnection(c.id);
     await onChanged();
   };

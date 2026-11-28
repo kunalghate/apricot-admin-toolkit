@@ -5,6 +5,7 @@ import {
 import { api } from "../api";
 import { Badge, Button, Callout, Card, cx, EnvBadge, PageHeader, plural, Progress, Spinner } from "../components/ui";
 import { downloadSheet } from "../lib/sheets";
+import { useConfirm } from "../components/Dialog";
 import { formatDuration } from "./attach/StepMatch";
 import type { ItemStatus, JobItemView, JobSummary } from "../../shared/types";
 
@@ -81,6 +82,7 @@ type Tab = "problems" | "skipped" | "done" | "recent" | "pending";
 const PAGE = 100;
 
 export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () => void; onAttachMore: () => void }) {
+  const confirm = useConfirm();
   const [run, setRun] = useState<JobSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -267,13 +269,26 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
               icon={run.state === "done" ? <Trash2 className="size-4" /> : <X className="size-4" />}
               onClick={async () => {
                 const attached = c.verified + c.already;
-                const message =
+                const ok =
                   run.state === "done"
-                    ? "Remove this upload from the list? The attached files stay on their records."
-                    : attached === 0
-                      ? "Cancel this upload? No files have been uploaded yet."
-                      : `Cancel this upload? ${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file will not be uploaded." : `The other ${remaining.toLocaleString()} files will not be uploaded.`}`;
-                if (!confirm(message)) return;
+                    ? await confirm({
+                        title: "Remove this upload from the list?",
+                        body: "The attached files stay on their records. The upload and its report will no longer be available here.",
+                        confirmLabel: "Remove from list",
+                        cancelLabel: "Keep",
+                        tone: "danger",
+                      })
+                    : await confirm({
+                        title: "Cancel this upload?",
+                        body:
+                          attached === 0
+                            ? "No files have been uploaded yet."
+                            : `${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file will not be uploaded." : `The other ${remaining.toLocaleString()} files will not be uploaded.`}`,
+                        confirmLabel: "Cancel upload",
+                        cancelLabel: "Keep upload",
+                        tone: "danger",
+                      });
+                if (!ok) return;
                 await api.deleteRun(id);
                 onBack();
               }}
