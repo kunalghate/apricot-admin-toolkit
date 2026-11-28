@@ -56,7 +56,7 @@ Bonterra does not support this toolkit. For help:
 
 ## Disclaimer
 
-The toolkit is provided as is, without warranty of any kind. You use it at your own risk and are responsible
+The toolkit is provided as is, without warranty of any kind (see the [license](LICENSE)). You use it at your own risk and are responsible
 for the changes it makes in your Apricot organization. It uses the Apricot API with your organization's own
 credentials, so your organization's agreement with Bonterra applies.
 
@@ -64,6 +64,10 @@ credentials, so your organization's agreement with Bonterra applies.
 
 Bonterra and Apricot are trademarks of Bonterra. Their names and logos are used only to identify the product
 this toolkit works with. This does not mean Bonterra is affiliated with, endorses or supports this project.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ---
 

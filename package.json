@@ -1,6 +1,7 @@
 {
   "name": "apricot-admin-toolkit",
   "version": "0.3.1",
+  "license": "Apache-2.0",
   "type": "module",
   "private": true,
   "scripts": {

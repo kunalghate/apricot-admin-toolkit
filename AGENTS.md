@@ -86,6 +86,9 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 
 ## Git and releases
 
+- The project is licensed under Apache 2.0 (`LICENSE`, `NOTICE`). Keep `LICENSE` word for word. New
+  dependencies must have licenses compatible with Apache 2.0 (MIT, BSD, ISC, Apache are fine; avoid GPL).
+
 - Never commit `.env.local`, credentials or customer data. Before every push, scan the diff for secrets.
 - Never copy anything from the separate support repository (`product-mgmt-bonterra-api-support-main`). It
   holds a private key and customer data.
