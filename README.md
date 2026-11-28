@@ -45,16 +45,21 @@ customer's own spreadsheet with a status on every row, so problems can be fixed 
 
 ## For developers
 
-Built with [Bun](https://bun.com), React and Tailwind. The local server (`src/server`) talks to the
-Bonterra v1 Apricot API; the web page (`src/web`) talks only to the local server.
-On-screen wording follows [docs/writing-style.md](docs/writing-style.md).
+- **`server/`**: the local server, in [Go](https://go.dev). It talks to the Bonterra v1 Apricot API,
+  reads files (folders, zip, SFTP/FTP, web links), runs uploads, and serves the screens. Users download
+  only this one small program.
+- **`src/web/`**: the screens, in React, TypeScript and Tailwind. [Bun](https://bun.com) builds them, and
+  they are packed inside the Go program. The screens talk only to the local server.
+- On-screen wording follows [docs/writing-style.md](docs/writing-style.md).
+
+You need Bun and Go. Both install into your home folder without admin rights.
 
 ```sh
 bun install
-bun run dev        # http://localhost:4317 with hot reload
-bun check          # type-check
-bun test           # unit tests
-bun run build      # single-file programs for Windows and Mac in dist/
+bun run dev         # http://localhost:4317: screens with live reload; the Go server restarts on changes
+bun run typecheck   # TypeScript + go vet
+bun run test        # TypeScript tests + Go tests
+bun run build       # programs in dist/, and the release downloads in dist/out/
 ```
 
 Testing big uploads without a real organization:
@@ -62,7 +67,8 @@ Testing big uploads without a real organization:
 ```sh
 bun tests/mock-apricot.ts                                   # a stand-in Apricot API on :4999
 bun scripts/make-test-data.ts --mock --count 5000 --out ~/Desktop/toolkit-test
-APRICOT_API_BASE=http://127.0.0.1:4999 APRICOT_TOOLKIT_DATA=/tmp/tk APRICOT_TOOLKIT_PORT=4321 bun src/server/main.ts
+bun run build --current
+APRICOT_API_BASE=http://127.0.0.1:4999 APRICOT_TOOLKIT_DATA=/tmp/tk APRICOT_TOOLKIT_PORT=4321 ./dist/apricot-toolkit-macos-arm64
 ```
 
 `scripts/make-test-data.ts --form <id>` creates test records on a real test form (credentials from
@@ -72,9 +78,7 @@ APRICOT_API_BASE=http://127.0.0.1:4999 APRICOT_TOOLKIT_DATA=/tmp/tk APRICOT_TOOL
 
 1. Bump `version` in `package.json` and add `release-notes/vX.Y.Z.md` (plus a row in
    `release-notes/README.md`).
-2. `bun run build`, then package into `dist/out/`:
-   - `apricot-toolkit-windows-x64.zip` containing `ApricotAdminToolkit.exe`
-   - `apricot-toolkit-macos-arm64.tar.gz` and `apricot-toolkit-macos-x64.tar.gz`, each containing `apricot-toolkit`
+2. `bun run build`. It builds all three programs and the downloads the install scripts expect, in `dist/out/`.
 3. `gh release create vX.Y.Z dist/out/* --target main --title "Apricot Admin Toolkit X.Y.Z" --notes-file release-notes/vX.Y.Z.md`
 
 The install scripts always download the newest release.

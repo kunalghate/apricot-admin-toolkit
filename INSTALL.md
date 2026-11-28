@@ -19,7 +19,7 @@ You don't need administrator rights, and nothing else needs to be installed firs
    irm https://raw.githubusercontent.com/kunalghate/apricot-admin-toolkit/main/install/install.ps1 | iex
    ```
 
-3. Wait for the download to finish (about 55 MB). The toolkit then opens in your browser.
+3. Wait for the download to finish (about 4 MB). The toolkit then opens in your browser.
 
 The installer adds **Apricot Admin Toolkit** to your desktop and Start menu.
 
@@ -32,7 +32,7 @@ The installer adds **Apricot Admin Toolkit** to your desktop and Start menu.
    curl -fsSL https://raw.githubusercontent.com/kunalghate/apricot-admin-toolkit/main/install/install.sh | sh
    ```
 
-3. Wait for the download to finish (about 40 MB). The toolkit then opens in your browser.
+3. Wait for the download to finish (about 4 MB). The toolkit then opens in your browser.
 
 The installer adds **Apricot Admin Toolkit** to the **Applications** folder in your home folder.
 
