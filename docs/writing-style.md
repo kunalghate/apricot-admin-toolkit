@@ -15,6 +15,39 @@ no idioms. We do NOT apply it so literally that the text sounds robotic.
   Short "-ing…" progress labels are fine.
 - Read every string aloud. If nobody would say it that way, rewrite it.
 
+## Avoid AI-sounding writing
+
+Text that sounds generated loses people's trust. Before shipping any text, check it against this list.
+
+**Words to avoid:** delve, foster, leverage, utilize, facilitate, empower, streamline, robust, seamless,
+cutting-edge, game changer, powerful, effortless, elevate, embark, harness, supercharge, transformative,
+paramount, meticulous, intricate, realm, tapestry.
+
+**Words that are usually empty:** just, simply, actually, really, truly, basically, easily, quickly,
+importantly, crucially. Remove them unless they change the meaning.
+
+**Phrases that delay the point:** "it's worth noting", "it's important to note", "when it comes to",
+"at the end of the day", "in order to", "going forward", "the reality is". Say the point instead.
+
+**Patterns to avoid:**
+
+- *X, not Y.* "A community tool, not a Bonterra product." "Support comes from the community, not from
+  Bonterra." Say the true thing directly: "Bonterra does not support this toolkit."
+- *Slogans and fragments as headings.* "Files from anywhere." Write what it does: "Files can be on this
+  computer, a network drive, …".
+- *Colon reveals.* "The best part: it resumes by itself." Use a normal sentence. Colons are for labels and lists.
+- *Telling people what to think.* "This is important", "As you can see", "This matters because". Show the
+  fact and let it speak.
+- *Puffery.* "Marks a big step", "plays a vital role", "a testament to". State what changed.
+- *Section labels that add nothing.* "With Tier 2 forms", "Other forms" above a list that already shows it.
+- *Decoration.* No emoji, no sparkle icons, no "Tip" badges, no bold scattered through sentences, no
+  exclamation marks. Use bold only for labels and the names of buttons and pages.
+- *Em dashes.* Do not use them in on-screen text. Use a period, comma or parentheses.
+- *Recap endings.* Do not end a message or document by repeating what it already said.
+
+**The swap test:** if a sentence would fit unchanged in another product's text, it says nothing. Replace it
+with a fact about this toolkit (a number, a place, a button name) or delete it.
+
 ## Rules
 
 1. **One word, one meaning, one part of speech.** Use a word only with its approved meaning.

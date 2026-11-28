@@ -15,6 +15,7 @@ $Url     = "https://github.com/$Repo/releases/latest/download/apricot-toolkit-wi
 
 Write-Host ''
 Write-Host "  Installing $AppName..." -ForegroundColor DarkYellow
+Write-Host '  (A community tool. Not affiliated with or supported by Bonterra.)'
 
 # Close a running copy so it can be updated.
 Get-Process -Name 'ApricotAdminToolkit' -ErrorAction SilentlyContinue | Stop-Process -Force

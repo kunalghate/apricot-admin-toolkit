@@ -42,7 +42,7 @@ func openZipFile(file string) (*openZip, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fileErr("This zip file is no longer there.", "not_found")
 		}
-		return nil, fileErr("This zip file cannot be opened. It may be damaged, or not really a zip file.")
+		return nil, fileErr("This zip file cannot be opened. It may be damaged, or it may not be a zip file.")
 	}
 	z := &openZip{r: r, entries: map[string]*zip.File{}, lastUsed: time.Now()}
 	for _, f := range r.File {

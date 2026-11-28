@@ -135,9 +135,12 @@ func main() {
 
    Keep this window open while you work and while uploads run
    (you can minimize it). Close it when you are done.
+
+   Community tool. Not affiliated with or supported by Bonterra.
+   Questions or problems: %s
   %s
 
-`, line, appName, appVersion(), line, url, line)
+`, line, appName, appVersion(), line, url, issuesURL, line)
 	if version == "dev" {
 		fmt.Printf("   (dev mode, data folder: %s)\n\n", dataDir())
 	}

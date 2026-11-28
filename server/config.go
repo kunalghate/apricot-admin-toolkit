@@ -16,6 +16,9 @@ var version = "dev"
 
 const audience = "https://api.bonterra.network"
 
+// issuesURL is where people get help with the toolkit. It is a community project: Bonterra does not support it.
+const issuesURL = "https://github.com/kunalghate/apricot-admin-toolkit/issues"
+
 func appVersion() string {
 	if version != "dev" {
 		return version

@@ -1,5 +1,10 @@
 # Apricot Admin Toolkit
 
+> [!IMPORTANT]
+> Apricot Admin Toolkit is a community tool. Bonterra does not make, endorse or support it, so please don't
+> contact Bonterra support about it. For questions or problems,
+> [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
+
 Do admin work in Apricot that the Apricot screens can't do, or can only do one record at a time.
 The toolkit runs on your own computer and opens in your web browser.
 
@@ -40,6 +45,25 @@ customer's own spreadsheet with a status on every row, so problems can be fixed 
 - Apricot secrets and SFTP/FTP passwords are kept in your computer's secure credential store.
 - To use files in SharePoint, open the library in your browser and click **Sync**. It then appears as a
   folder the toolkit can read.
+
+## Support
+
+Bonterra does not support this toolkit. For help:
+
+- **Questions, problems and ideas:** [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
+- **Problems with Apricot itself** (not this toolkit): contact Bonterra support as usual.
+- **Before a big job in Production,** try it in your Sandbox and use the "Upload 3 files as a test" option.
+
+## Disclaimer
+
+The toolkit is provided as is, without warranty of any kind. You use it at your own risk and are responsible
+for the changes it makes in your Apricot organization. It uses the Apricot API with your organization's own
+credentials, so your organization's agreement with Bonterra applies.
+
+## Trademarks
+
+Bonterra and Apricot are trademarks of Bonterra. Their names and logos are used only to identify the product
+this toolkit works with. This does not mean Bonterra is affiliated with, endorses or supports this project.
 
 ---
 
