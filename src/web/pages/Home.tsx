@@ -1,4 +1,4 @@
-import { ArrowRight, FilePlus2, Paperclip, Sparkles } from "lucide-react";
+import { ArrowRight, FilePlus2, Paperclip } from "lucide-react";
 import { Badge, Card, PageHeader } from "../components/ui";
 import { RunCard } from "./Runs";
 import type { Connection, JobSummary } from "../../shared/types";
@@ -41,9 +41,6 @@ export function HomePage({ go, connection, runs }: { go: (r: string) => void; co
           </p>
         </Card>
       </div>
-      <p className="mt-10 text-sm text-stone-400 flex items-center gap-2">
-        <Sparkles className="size-4" /> More tools will be available at a later time.
-      </p>
     </div>
   );
 }

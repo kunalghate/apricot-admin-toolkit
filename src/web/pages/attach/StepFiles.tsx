@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, FileIcon, FileSpreadsheet, FileText, Folder, FolderOpen, Globe, Link2, Plus, RefreshCw, Sparkles, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileIcon, FileSpreadsheet, FileText, Folder, FolderOpen, Globe, Link2, Plus, RefreshCw, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Card, cx, formatBytes, Label, plural, Select, Spinner } from "../../components/ui";
 import { LocationPicker, type PickedFiles } from "../../components/LocationPicker";
@@ -392,8 +392,7 @@ function SheetFiles({ target, initial, onBack, onNext }: { target: Target; initi
             ))}
             {fileCols.length === 0 && <Callout tone="amber">No column with files was found. Add one below.</Callout>}
             {pendingSuggestions.map((g) => (
-              <div key={g.col} className="flex items-center gap-3 rounded-xl bg-sky-50/60 ring-1 ring-sky-200/70 px-3 py-2.5 text-sm">
-                <Sparkles className="size-4 text-sky-600 shrink-0" />
+              <div key={g.col} className="flex items-center gap-3 rounded-xl ring-1 ring-stone-200 border-dashed px-3 py-2.5 text-sm">
                 <span className="flex-1 min-w-0 text-stone-700">
                   This spreadsheet also has a <strong>{sheet.header[g.col]}</strong> column. Attach those files to <strong>{fieldLabel(g.fieldId)}</strong> too?
                 </span>

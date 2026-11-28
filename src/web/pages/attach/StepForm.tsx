@@ -79,13 +79,12 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
         {error && <Callout tone="red">{error}</Callout>}
         {!forms && !error && <div className="p-3"><Spinner label="Loading forms…" /></div>}
         <div className="overflow-y-auto -mx-1 px-1 space-y-0.5">
-          {groups.length > 0 && <SectionLabel>With Tier 2 forms</SectionLabel>}
-          {groups.map(({ root, kids, total, dim }) => {
+          {groups.map(({ root, kids, dim }) => {
             // Searching, or a selected Tier 2 form, always shows its group open.
             const open = !collapsed.has(root.id) || !!query.trim() || kids.some((k) => k.id === form?.id);
             return (
               <div key={root.id}>
-                <FormRow form={root} selected={form?.id === root.id} dim={dim} onPick={pick} kidsCount={total} open={open} onToggle={() => toggle(root.id)} />
+                <FormRow form={root} selected={form?.id === root.id} dim={dim} onPick={pick} open={open} onToggle={() => toggle(root.id)} />
                 {open && kids.length > 0 && (
                   <div className="ml-5 pl-3 border-l border-stone-200 space-y-0.5 mb-1">
                     {kids.map((k) => (
@@ -96,7 +95,6 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
               </div>
             );
           })}
-          {groups.length > 0 && singles.length > 0 && <SectionLabel>Other forms</SectionLabel>}
           {singles.map(({ root, dim }) => (
             <FormRow key={root.id} form={root} selected={form?.id === root.id} dim={dim} onPick={pick} orphanParent={root.parentFormId ? root.parentFormId : 0} />
           ))}
@@ -187,7 +185,6 @@ function FormRow({
   child,
   dim,
   orphanParent,
-  kidsCount,
   open,
   onToggle,
 }: {
@@ -197,7 +194,6 @@ function FormRow({
   child?: boolean;
   dim?: boolean;
   orphanParent?: number;
-  kidsCount?: number;
   open?: boolean;
   onToggle?: () => void;
 }) {
@@ -230,7 +226,6 @@ function FormRow({
         <Icon className={cx("size-4 shrink-0", child ? "text-stone-300" : "text-stone-400")} />
       )}
       <span className={cx("flex-1 min-w-0 truncate", !child && "font-medium")}>{form.name}</span>
-      {kidsCount ? <span className="text-xs text-stone-400 whitespace-nowrap">{kidsCount} Tier 2 {kidsCount === 1 ? "form" : "forms"}</span> : null}
       {orphanParent ? (
         <span title="A Tier 2 form whose Tier 1 form this Apricot user cannot see (it may be inactive or restricted).">
           <Badge>Tier 2</Badge>
@@ -239,8 +234,4 @@ function FormRow({
       <span className="font-mono text-[11px] text-stone-400 tabular-nums">{form.id}</span>
     </div>
   );
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <div className="px-3 pt-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-stone-400 first:pt-1">{children}</div>;
 }
