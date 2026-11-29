@@ -430,7 +430,7 @@ func (j *job) loop(gen, limit int) {
 		j.meta.State = "paused"
 		j.meta.PausedReason = ptr("error")
 		if j.meta.PauseMessage == "" {
-			j.meta.PauseMessage = "Some files could not be processed yet. Continue to try them again."
+			j.meta.PauseMessage = "Some files couldn't be processed yet. Continue to try them again."
 		}
 		j.saveMeta()
 	}
@@ -472,7 +472,7 @@ func (j *job) process(item JobItem) (ItemResult, error) {
 		return done("skipped", fmt.Sprintf("Skipped: Apricot rejected .%s files earlier in this upload.", ext), nil, "rejected_type")
 	}
 	if isBlockedFile(item.Name) {
-		return done("failed", "Program files like .exe cannot be attached.", nil, "")
+		return done("failed", "Program files like .exe can't be attached.", nil, "")
 	}
 	if field != nil && field.ImageOnly && !isImageFile(item.Name) {
 		return done("failed", "This is an image field, so only images can go in it.", nil, "")
@@ -491,7 +491,7 @@ func (j *job) process(item JobItem) (ItemResult, error) {
 		return ItemResult{}, err
 	}
 	if rec == nil {
-		return done("failed", "The record no longer exists, or this Apricot user cannot see it.", nil, "")
+		return done("failed", "The record no longer exists, or this Apricot user can't see it.", nil, "")
 	}
 	if toInt(rec.Attributes["form_id"]) != j.spec.FormID {
 		return done("failed", "This record is on a different form.", nil, "")
@@ -552,7 +552,7 @@ func (j *job) process(item JobItem) (ItemResult, error) {
 		afterFile = attachedFile(after.Attributes, item.FieldID)
 	}
 	if afterFile == nil {
-		return done("not_verified", "Apricot accepted the upload, but the file is not on the record.", nil, "")
+		return done("not_verified", "Apricot accepted the upload, but the file isn't on the record.", nil, "")
 	}
 	if simplify(afterFile.Filename) == simplify(name) || (afterFile.Size != nil && *afterFile.Size == int64(len(data))) {
 		return done("verified", "", afterFile, "")
@@ -592,7 +592,7 @@ func loadJobs() {
 			Spec JobSpec `json:"spec"`
 		}
 		if err := json.Unmarshal(b, &saved); err != nil {
-			fmt.Printf("  The saved upload %s cannot be read: %v\n", id, err)
+			fmt.Printf("  The saved upload %s can't be read: %v\n", id, err)
 			continue
 		}
 		j := &job{meta: saved.Meta, spec: saved.Spec, results: map[int]ItemResult{}, inProgress: map[int]bool{}, rejectedExts: map[string]bool{}}

@@ -289,7 +289,7 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
                         body:
                           attached === 0
                             ? "No files have been uploaded yet."
-                            : `${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file will not be uploaded." : `The other ${remaining.toLocaleString()} files will not be uploaded.`}`,
+                            : `${attached === 1 ? "The 1 file already attached stays on its record" : `The ${attached.toLocaleString()} files already attached stay on their records`}. ${remaining === 1 ? "The other file won't be uploaded." : `The other ${remaining.toLocaleString()} files won't be uploaded.`}`,
                         confirmLabel: "Cancel upload",
                         cancelLabel: "Keep upload",
                         tone: "danger",

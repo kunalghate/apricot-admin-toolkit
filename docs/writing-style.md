@@ -13,7 +13,8 @@ no idioms. We do NOT apply it so literally that the text sounds robotic.
   it really matters who does something. Prefer "Every file is verified" to "The toolkit verifies each file".
 - Use the familiar word people expect in software: Review, Match, Try again, Loading…, Connecting….
   Short "-ing…" progress labels are fine.
-- Read every string aloud. If nobody would say it that way, rewrite it.
+- Read every string aloud. If nobody would say it that way, rewrite it. "The toolkit does not answer" fails
+  this test; "The toolkit stopped" passes.
 
 ## Avoid AI-sounding writing
 
@@ -32,7 +33,7 @@ importantly, crucially. Remove them unless they change the meaning.
 **Patterns to avoid:**
 
 - *X, not Y.* "A community tool, not a Bonterra product." "Support comes from the community, not from
-  Bonterra." Say the true thing directly: "Bonterra does not support this toolkit."
+  Bonterra." Say the true thing directly: "Bonterra doesn't support this toolkit."
 - *Slogans and fragments as headings.* "Files from anywhere." Write what it does: "Files can be on this
   computer, a network drive, …".
 - *Colon reveals.* "The best part: it resumes by itself." Use a normal sentence. Colons are for labels and lists.
@@ -61,12 +62,13 @@ with a fact about this toolkit (a number, a place, a button name) or delete it.
    Passive voice is permitted in descriptions only when the agent is not known or not important.
 7. **Simple tenses**: present, past, simple future. Short progress labels may use "-ing…"
    ("Loading…", "Checking the paths…").
-8. **No contractions.** "Do not", "cannot", "is not".
+8. **Use contractions the way people say them.** "Don't", "can't", "isn't", "you're", "it's".
+   "The toolkit can't read this file", not "The toolkit cannot read this file".
 9. **No idioms, jokes, or emotion.** No "Oops", "Looks good", "Hold on", no exclamation marks.
 10. **Articles.** Use "a", "an", "the" where English needs them. Do not shorten text by removing them.
 11. **Noun clusters**: 3 words maximum. Use "the date of the upload", not "upload date time value".
 12. **Warnings and cautions** start with the instruction, then the reason:
-    "Do not close this window. The upload stops if you close it."
+    "Don't close this window. The upload stops if you close it."
 13. **Buttons** are a verb (+ object): "Select folder", "Find records", "Upload 3 files as a test".
 
 ## Glossary (use these terms only)

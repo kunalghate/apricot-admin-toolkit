@@ -155,7 +155,7 @@ export function StepMatch({
       if (missing >= 0) {
         const id = idents[missing]!;
         const where = sheet ? "spreadsheet" : "file name";
-        const msg = k.raw[missing] == null ? `The ${where} has no ${id.label}` : `"${k.raw[missing]}" is not a correct ${id.kind === "date" ? "date" : id.label}`;
+        const msg = k.raw[missing] == null ? `The ${where} has no ${id.label}` : `"${k.raw[missing]}" isn't a correct ${id.kind === "date" ? "date" : id.label}`;
         return { key: null, lookup: "no_key", lookupMessage: msg, record: null };
       }
       const values = k.norm as string[];
@@ -228,7 +228,7 @@ export function StepMatch({
         {mode === "fields" && (
           <div className="mt-6">
             <div className="text-sm font-medium text-stone-800">
-              Which fields? <span className="font-normal text-stone-500">If one field is not unique, select more fields.</span>
+              Which fields? <span className="font-normal text-stone-500">If one field isn't unique, select more fields.</span>
             </div>
             {options.length === 0 ? (
               <div className="mt-3">
@@ -380,7 +380,7 @@ function Preview({ rows, idents }: { rows: ({ id: string; label: string; title: 
                 {raw[i]?.trim() !== norm[i] && <span className="text-stone-400 font-sans text-xs"> (changed from "{raw[i]}")</span>}
               </span>
             ) : (
-              <span key={ident.key} className="text-amber-700 truncate">{raw[i] == null ? "Empty" : `"${raw[i]}" is not valid`}</span>
+              <span key={ident.key} className="text-amber-700 truncate">{raw[i] == null ? "Empty" : `"${raw[i]}" isn't valid`}</span>
             ),
           )}
         </div>

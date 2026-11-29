@@ -123,7 +123,7 @@ func decodeBody(r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.UseNumber()
 	if err := dec.Decode(v); err != nil && err != io.EOF {
-		return httpErr(400, "The request is not valid.")
+		return httpErr(400, "The request isn't valid.")
 	}
 	return nil
 }
@@ -131,7 +131,7 @@ func decodeBody(r *http.Request, v any) error {
 func pathInt(r *http.Request, name string) (int, error) {
 	n, err := strconv.Atoi(r.PathValue(name))
 	if err != nil {
-		return 0, httpErr(400, fmt.Sprintf("The request does not have the value %q.", name))
+		return 0, httpErr(400, fmt.Sprintf("The request doesn't have the value %q.", name))
 	}
 	return n, nil
 }
@@ -438,7 +438,7 @@ func routes(mux *http.ServeMux) {
 			return nil, err
 		}
 		if rec == nil {
-			return nil, httpErr(404, "There is no record with this record ID, or this Apricot user cannot see it.")
+			return nil, httpErr(404, "There's no record with this record ID, or this Apricot user can't see it.")
 		}
 		if toInt(rec.Attributes["form_id"]) != formID {
 			return nil, httpErr(400, "This record is on a different form.")
@@ -492,7 +492,7 @@ func routes(mux *http.ServeMux) {
 				if errors.As(err, &fe) {
 					s.err = fe.Msg
 				} else {
-					s.err = fmt.Sprintf("Could not list the files (%v).", err)
+					s.err = fmt.Sprintf("Couldn't list the files (%v).", err)
 				}
 			} else {
 				s.files, s.truncated = files, truncated
@@ -553,11 +553,11 @@ func routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/files/stage/{stageId}", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
 		if err := r.ParseMultipartForm(16 << 20); err != nil {
-			return nil, httpErr(400, "The request does not have a file.")
+			return nil, httpErr(400, "The request doesn't have a file.")
 		}
 		file, _, err := r.FormFile("file")
 		if err != nil {
-			return nil, httpErr(400, "The request does not have a file.")
+			return nil, httpErr(400, "The request doesn't have a file.")
 		}
 		defer file.Close()
 		if err := stageFile(r.PathValue("stageId"), r.FormValue("path"), file); err != nil {

@@ -545,7 +545,7 @@ function DropPanel({ onDropped }: { onDropped: (files: FileItem[]) => void }) {
         <input ref={folderInput} type="file" hidden {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} onChange={(e) => { done(fromFileList(e.target.files)); e.target.value = ""; }} />
       </div>
       <p className="text-xs text-stone-500 mt-3 flex items-center gap-1.5">
-        For thousands of files, use <strong>This computer</strong> instead. It is faster, and nothing needs copying.
+        For thousands of files, use <strong>This computer</strong> instead. It's faster, and nothing needs copying.
       </p>
     </Card>
   );

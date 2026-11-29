@@ -15,13 +15,13 @@ func TestFriendlyMessage(t *testing.T) {
 		detail string
 		want   string
 	}{
-		{400, "FilesError: field_12 File type image/heic not allowed", "does not accept this type of file (image/heic)"},
-		{400, "Unknown file type", "does not recognise this file type"},
+		{400, "FilesError: field_12 File type image/heic not allowed", "doesn't accept this type of file (image/heic)"},
+		{400, "Unknown file type", "doesn't recognise this file type"},
 		{400, "Validation error: attachment is required", "required file field"},
-		{401, "", "did not accept these credentials"},
+		{401, "", "didn't accept these credentials"},
 		{413, "", "10 MB"},
 		{503, "", "taking too long"},
-		{0, "", "Cannot reach Apricot"},
+		{0, "", "Can't reach Apricot"},
 		{418, "teapot", "Message from Apricot: teapot"},
 	}
 	for _, c := range cases {

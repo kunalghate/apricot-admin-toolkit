@@ -26,7 +26,7 @@ var reStageID = regexp.MustCompile(`(?i)^[a-z0-9-]{8,64}$`)
 
 func stageDir(stageID string) (string, error) {
 	if !reStageID.MatchString(stageID) {
-		return "", fileErr("The folder of dropped files is not valid.")
+		return "", fileErr("The folder of dropped files isn't valid.")
 	}
 	return filepath.Join(stagingRoot(), stageID), nil
 }
@@ -39,7 +39,7 @@ func stageFile(stageID, relPath string, r io.Reader) error {
 		}
 	}
 	if len(parts) == 0 {
-		return fileErr("The file does not have a name.")
+		return fileErr("The file doesn't have a name.")
 	}
 	dir, err := stageDir(stageID)
 	if err != nil {
@@ -138,7 +138,7 @@ func readLocationFile(loc FileLocation, p string) ([]byte, string, error) {
 		b, err := readServer(loc.ServerID, loc.Root, p)
 		return b, name, err
 	case "web":
-		return nil, "", fileErr("This row does not have a web link.")
+		return nil, "", fileErr("This row doesn't have a web link.")
 	}
 	return nil, "", fileErr("Unknown file location.")
 }

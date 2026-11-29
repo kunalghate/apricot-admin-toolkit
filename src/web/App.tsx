@@ -204,7 +204,7 @@ export function App() {
       <main className="flex-1 min-w-0 overflow-y-auto">
         {active.environment === "production" && (
           <div className="sticky top-0 z-10 bg-red-600 text-white text-sm text-center py-1.5">
-            You are working in <strong>Production</strong>. Changes affect real records.
+            You're working in <strong>Production</strong>. Changes affect real records.
           </div>
         )}
         <div className="max-w-5xl mx-auto px-8 py-10">

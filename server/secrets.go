@@ -33,7 +33,7 @@ func setSecret(name, value string) {
 	if err := keyring.Set(secretService, name, value); err == nil {
 		return
 	}
-	fmt.Println("  (This computer's credential store is not available. The secret is kept in your user folder.)")
+	fmt.Println("  (This computer's credential store isn't available. The secret is kept in your user folder.)")
 	fallbackMu.Lock()
 	defer fallbackMu.Unlock()
 	m := readFallback()

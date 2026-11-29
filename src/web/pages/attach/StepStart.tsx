@@ -129,7 +129,7 @@ export function StepStart({
           {replacing > 0 && (
             <Callout tone="amber" icon={<TriangleAlert className="size-4" />}>
               {plural(replacing, "record")} already {replacing === 1 ? "has a file" : "have files"} in {replacing === 1 ? "this field" : "these fields"}. They will be
-              replaced, and the old files cannot be restored.
+              replaced, and the old files can't be restored.
             </Callout>
           )}
           {isProd && (
@@ -137,7 +137,7 @@ export function StepStart({
               <input type="checkbox" className="accent-red-600 mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
               <span className="text-sm text-red-900">
                 I understand that this changes <strong>{plural(new Set(planned.map((r) => r.record!.id)).size, "record")} in Production</strong>
-                {replacing > 0 && <> and replaces {plural(replacing, "file")} on records. I cannot undo this</>}.
+                {replacing > 0 && <> and replaces {plural(replacing, "file")} on records. I can't undo this</>}.
               </span>
             </label>
           )}

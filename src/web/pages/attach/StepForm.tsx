@@ -130,7 +130,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
             {attachFields.length === 0 ? (
               <Callout tone="amber" title="This form has no file fields">
                 {multiFields.length > 0
-                  ? "This form has only multi-file fields. The Apricot API cannot upload files to multi-file fields."
+                  ? "This form has only multi-file fields. The Apricot API can't upload files to multi-file fields."
                   : "Select a different form, or add a file field to this form in the Apricot Form Designer."}
               </Callout>
             ) : (
@@ -154,7 +154,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
                   </label>
                 ))}
                 {multiFields.map((f) => (
-                  <div key={f.id} className="flex items-center gap-3 rounded-xl p-4 ring-1 ring-stone-100 text-stone-400" title="The Apricot API cannot upload files to multi-file fields.">
+                  <div key={f.id} className="flex items-center gap-3 rounded-xl p-4 ring-1 ring-stone-100 text-stone-400" title="The Apricot API can't upload files to multi-file fields.">
                     <span className="size-4" />
                     <Paperclip className="size-4" />
                     <span className="flex-1 text-sm">{f.label}</span>
@@ -227,7 +227,7 @@ function FormRow({
       )}
       <span className={cx("flex-1 min-w-0 truncate", !child && "font-medium")}>{form.name}</span>
       {orphanParent ? (
-        <span title="A Tier 2 form whose Tier 1 form this Apricot user cannot see (it may be inactive or restricted).">
+        <span title="A Tier 2 form whose Tier 1 form this Apricot user can't see (it may be inactive or restricted).">
           <Badge>Tier 2</Badge>
         </span>
       ) : null}

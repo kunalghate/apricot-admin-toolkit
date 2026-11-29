@@ -19,7 +19,7 @@ export const noticeOptions: ConfirmOptions = {
   body: (
     <div className="space-y-3">
       <p>
-        Bonterra does not make, endorse or support it, so please don't contact Bonterra support about it. For questions or problems,{" "}
+        Bonterra doesn't make, endorse or support it, so please don't contact Bonterra support about it. For questions or problems,{" "}
         <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2">
           open an issue on GitHub
         </a>

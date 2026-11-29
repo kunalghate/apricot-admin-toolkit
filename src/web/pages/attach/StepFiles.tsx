@@ -146,11 +146,11 @@ function FileSummary({
       </Card>
       <div className="space-y-2">
         {truncated && <Callout tone="amber" title="This folder is very large">Only the first 100,000 files are included. Select a smaller folder to include them all.</Callout>}
-        {blocked.length > 0 && <Callout tone="red" title={`${plural(blocked.length, "program file")} will be skipped`}>You cannot attach program files, for example .exe files, to Apricot records.</Callout>}
-        {notImages.length > 0 && <Callout tone="red" title={`${plural(notImages.length, "file")} will be skipped because ${notImages.length === 1 ? "it is not an image" : "they are not images"}`}>"{fieldLabel}" is an image field. It accepts only images, for example .jpg, .png or .gif files.</Callout>}
+        {blocked.length > 0 && <Callout tone="red" title={`${plural(blocked.length, "program file")} will be skipped`}>You can't attach program files, for example .exe files, to Apricot records.</Callout>}
+        {notImages.length > 0 && <Callout tone="red" title={`${plural(notImages.length, "file")} will be skipped because ${notImages.length === 1 ? "it isn't an image" : "they aren't images"}`}>"{fieldLabel}" is an image field. It accepts only images, for example .jpg, .png or .gif files.</Callout>}
         {unusual.length > 0 && !imageOnly && (
           <Callout tone="amber" title={`${plural(unusual.length, "file")} with an unusual file type`}>
-            Each Apricot organization sets the file types that it accepts. The toolkit will try to upload these files. If Apricot rejects a file type, the toolkit does not upload the other files of that type.
+            Each Apricot organization sets the file types that it accepts. The toolkit will try to upload these files. If Apricot rejects a file type, the toolkit doesn't upload the other files of that type.
           </Callout>
         )}
         {large.length > 0 && <Callout tone="red" title={`${plural(large.length, "file")} over ${MAX_UPLOAD_LABEL} will be skipped`}>The Apricot API accepts files up to {MAX_UPLOAD_LABEL}. Make these files smaller, or attach them in Apricot.</Callout>}
@@ -193,7 +193,7 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
     setSheetError(null);
     try {
       const all = await readTable(file);
-      if (all.length < 2) throw new Error("The spreadsheet is empty. It must have a header row and one or more rows of data.");
+      if (all.length < 2) throw new Error("The spreadsheet is empty. It needs a header row and at least one row of data.");
       const width = Math.max(...all.slice(0, 50).map((r) => r.length));
       const header = Array.from({ length: width }, (_, i) => all[0]![i]?.trim() || `Column ${i + 1}`);
       const s: Sheet = { name: file.name, header, rows: all.slice(1) };
@@ -219,7 +219,7 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
       setPickingFor(null);
       setFullPaths({ checking: false, files: null });
     } catch (e) {
-      setSheetError((e as Error).message || "The toolkit cannot read this file. Use an Excel (.xlsx) or CSV file.");
+      setSheetError((e as Error).message || "The toolkit can't read this file. Use an Excel (.xlsx) or CSV file.");
     }
   };
 

@@ -15,7 +15,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   try {
     res = await fetch(path, init);
   } catch {
-    throw new Error("The toolkit does not answer. Start the toolkit from the Start menu or the Applications folder. Then refresh this page.");
+    const where = /Mac/.test(navigator.userAgent) ? "from the Applications folder in your home folder" : "from your desktop or the Start menu";
+    throw new Error(`The toolkit stopped. This happens when the toolkit window is closed. Open Apricot Admin Toolkit ${where}, then refresh this page.`);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error || `The request failed (error ${res.status}).`);
