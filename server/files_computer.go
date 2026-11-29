@@ -228,19 +228,19 @@ func browseComputer(dir string) (*BrowseResult, error) {
 		return listing{e, err}
 	})
 	if res.err == errTimeout {
-		return nil, fileErr("This folder is taking too long to open. If it is on a network drive, check that you are connected.", "unreachable")
+		return nil, fileErr("This folder is taking too long to open. If it's on a network drive, check that you're connected.", "unreachable")
 	}
 	if res.err != nil {
 		switch {
 		case errors.Is(res.err, fs.ErrNotExist):
-			return nil, fileErr("This folder does not exist on this computer.", "not_found")
+			return nil, fileErr("This folder doesn't exist on this computer.", "not_found")
 		case errors.Is(res.err, fs.ErrPermission):
-			return nil, fileErr("You do not have permission to open this folder.", "auth")
+			return nil, fileErr("You don't have permission to open this folder.", "auth")
 		}
 		if st, err := os.Stat(abs); err == nil && !st.IsDir() {
 			return nil, fileErr("This is a file, not a folder.")
 		}
-		return nil, fileErr(fmt.Sprintf("Cannot open this folder (%v).", res.err))
+		return nil, fileErr(fmt.Sprintf("Can't open this folder (%v).", res.err))
 	}
 	entries := []BrowseEntry{}
 	sized := 0
@@ -282,7 +282,7 @@ var errTimeout = errors.New("timeout")
 func scanComputer(root string, progress func(int)) ([]FileRef, bool, error) {
 	base := filepath.Clean(cleanPath(root))
 	if !isDir(base) {
-		return nil, false, fileErr("This folder does not exist on this computer, or it cannot be opened.", "not_found")
+		return nil, false, fileErr("This folder doesn't exist on this computer, or it can't be opened.", "not_found")
 	}
 	files := []FileRef{}
 	truncated := false
@@ -368,7 +368,7 @@ func resolveIn(root, path string) (string, error) {
 	if root == "" {
 		c := cleanPath(path)
 		if !filepath.IsAbs(c) {
-			return "", fileErr("The path of this file is not a full path.")
+			return "", fileErr("The path of this file isn't a full path.")
 		}
 		return filepath.Clean(c), nil
 	}
@@ -376,7 +376,7 @@ func resolveIn(root, path string) (string, error) {
 	full := filepath.Join(base, filepath.FromSlash(path))
 	rel, err := filepath.Rel(base, full)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return "", fileErr("This file is not in the selected folder.")
+		return "", fileErr("This file isn't in the selected folder.")
 	}
 	return full, nil
 }
@@ -391,7 +391,7 @@ func readLocal(full string) ([]byte, error) {
 	}
 	b, err := os.ReadFile(full)
 	if err != nil {
-		return nil, fileErr(fmt.Sprintf("This file cannot be read (%v).", err))
+		return nil, fileErr(fmt.Sprintf("This file can't be read (%v).", err))
 	}
 	return b, nil
 }

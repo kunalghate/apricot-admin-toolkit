@@ -65,7 +65,7 @@ export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connec
           <Input id="csecret" type="password" autoComplete="off" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required />
         </div>
 
-        {error && <Callout tone="red" title="Could not connect">{error}</Callout>}
+        {error && <Callout tone="red" title="Couldn't connect">{error}</Callout>}
 
         <div className="flex items-center gap-3">
           <Button type="submit" size="lg" loading={busy} icon={<KeyRound className="size-4" />} className="flex-1">
@@ -83,7 +83,7 @@ export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connec
           The toolkit sends the secret only to Apricot, to sign in.
         </p>
         <p className="text-xs text-stone-500">
-          If you do not have a Client ID, ask your Apricot administrator for API credentials.
+          If you don't have a Client ID, ask your Apricot administrator for API credentials.
         </p>
       </form>
     </Card>

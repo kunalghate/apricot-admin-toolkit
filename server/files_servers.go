@@ -117,17 +117,17 @@ func friendlyNetError(err error, s ServerSettings) *FileError {
 	l := strings.ToLower(msg)
 	switch {
 	case strings.Contains(l, "no such host") || strings.Contains(l, "server misbehaving"):
-		return fileErr(fmt.Sprintf("Cannot find a server called %q. Check the address.", s.Host), "unreachable")
+		return fileErr(fmt.Sprintf("Can't find a server called %q. Check the address.", s.Host), "unreachable")
 	case strings.Contains(l, "connection refused"):
-		return fileErr(fmt.Sprintf("%q did not accept a connection on port %d. Check the port, and that it is an %s file server.", s.Host, s.Port, strings.ToUpper(s.Protocol)), "unreachable")
+		return fileErr(fmt.Sprintf("%q didn't accept a connection on port %d. Check the port, and that it's an %s file server.", s.Host, s.Port, strings.ToUpper(s.Protocol)), "unreachable")
 	case strings.Contains(l, "timeout") || strings.Contains(l, "timed out") || strings.Contains(l, "deadline exceeded"):
-		return fileErr(fmt.Sprintf("%q did not reply. Check the address and the port. A firewall or VPN can also block the connection.", s.Host), "unreachable")
+		return fileErr(fmt.Sprintf("%q didn't reply. Check the address and the port. A firewall or VPN can also block the connection.", s.Host), "unreachable")
 	case strings.Contains(l, "unable to authenticate") || strings.Contains(l, "530") || strings.Contains(l, "login incorrect") || strings.Contains(l, "permission denied") || strings.Contains(l, "authentication"):
-		return fileErr("The file server did not accept that user name and password (or key).", "auth")
+		return fileErr("The file server didn't accept that user name and password (or key).", "auth")
 	case strings.Contains(l, "x509") || strings.Contains(l, "certificate"):
-		return fileErr("The file server's security certificate is not trusted, so the connection was not made.", "certificate")
+		return fileErr("The file server's security certificate isn't trusted, so the connection wasn't made.", "certificate")
 	case strings.Contains(l, "file does not exist") || strings.Contains(l, "no such file") || strings.Contains(l, "550"):
-		return fileErr("This folder or file does not exist on the file server.", "not_found")
+		return fileErr("This folder or file doesn't exist on the file server.", "not_found")
 	}
 	return fileErr(fmt.Sprintf("The connection to the file server failed (%s).", msg), "unreachable")
 }
@@ -180,7 +180,7 @@ func connectSFTP(s ServerSettings, creds ServerCredentials, expectedKey *string,
 	return nil, errHostKeyChanged
 }
 
-var errNoSuchKeyType = fileErr("The file server does not offer this key type.", "other")
+var errNoSuchKeyType = fileErr("The file server doesn't offer this key type.", "other")
 
 func dialSFTP(s ServerSettings, creds ServerCredentials, expectedKey *string, onKey func(string), keyTypes []string) (*sftpRemote, error) {
 	var auths []ssh.AuthMethod
@@ -193,7 +193,7 @@ func dialSFTP(s ServerSettings, creds ServerCredentials, expectedKey *string, on
 			signer, err = ssh.ParsePrivateKey([]byte(creds.PrivateKey))
 		}
 		if err != nil {
-			return nil, fileErr("The private key cannot be read. Check the key file and its passphrase.", "auth")
+			return nil, fileErr("The private key can't be read. Check the key file and its passphrase.", "auth")
 		}
 		auths = append(auths, ssh.PublicKeys(signer))
 	} else {
@@ -689,7 +689,7 @@ func readServer(serverID, root, p string) ([]byte, error) {
 		prefix = "/"
 	}
 	if !strings.HasPrefix(full, prefix) {
-		return nil, fileErr("This file is not in the selected folder.")
+		return nil, fileErr("This file isn't in the selected folder.")
 	}
 	return withRemote(serverID, func(r remote) ([]byte, error) { return r.read(full) })
 }

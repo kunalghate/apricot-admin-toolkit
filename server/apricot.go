@@ -34,13 +34,13 @@ var (
 func friendlyMessage(status int, detail string) string {
 	d := detail
 	if reUnknownType.MatchString(d) {
-		return "Apricot does not recognise this file type, or the file extension does not match its contents."
+		return "Apricot doesn't recognise this file type, or the file extension doesn't match its contents."
 	}
 	if m := reNotAllowed.FindStringSubmatch(d); m != nil {
-		return fmt.Sprintf("Your Apricot organization does not accept this type of file (%s).", m[1])
+		return fmt.Sprintf("Your Apricot organization doesn't accept this type of file (%s).", m[1])
 	}
 	if reAttachReq.MatchString(d) {
-		return "A required file field on this record is empty. Apricot does not accept uploads to this record until that field has a file."
+		return "A required file field on this record is empty. Apricot doesn't accept uploads to this record until that field has a file."
 	}
 	if reLocked.MatchString(d) {
 		return "Apricot blocked the change because a locked field on this record has a value."
@@ -49,15 +49,15 @@ func friendlyMessage(status int, detail string) string {
 		return "Apricot blocked the change because of a hidden field on this record."
 	}
 	if reParentID.MatchString(d) {
-		return "Apricot cannot find the parent record of this record."
+		return "Apricot can't find the parent record of this record."
 	}
 	switch status {
 	case 401:
-		return "Apricot did not accept these credentials. Check the Client ID and Client Secret."
+		return "Apricot didn't accept these credentials. Check the Client ID and Client Secret."
 	case 403:
-		return "The Apricot user behind these credentials does not have permission for this. Check their access in Apricot."
+		return "The Apricot user behind these credentials doesn't have permission for this. Check their access in Apricot."
 	case 404:
-		return "Not found, or the Apricot user behind these credentials cannot see it."
+		return "Not found, or the Apricot user behind these credentials can't see it."
 	case 413:
 		return "This file is larger than the 10 MB upload limit of the Apricot API."
 	case 429:
@@ -65,7 +65,7 @@ func friendlyMessage(status int, detail string) string {
 	case 502, 503, 504:
 		return "Apricot is taking too long to respond. Wait a few minutes and try again."
 	case 0:
-		return "Cannot reach Apricot. Check your internet connection."
+		return "Can't reach Apricot. Check your internet connection."
 	}
 	if d != "" {
 		return "Message from Apricot: " + d
@@ -136,7 +136,7 @@ func fetchToken(clientID, clientSecret string) (string, int, error) {
 	dec := json.NewDecoder(res.Body)
 	dec.UseNumber()
 	if err := dec.Decode(&j); err != nil || j.AccessToken == "" {
-		return "", 0, &ApricotError{Status: 500, Detail: "no access_token", Msg: "Apricot did not send an access token."}
+		return "", 0, &ApricotError{Status: 500, Detail: "no access_token", Msg: "Apricot didn't send an access token."}
 	}
 	exp, _ := j.ExpiresIn.Int64()
 	if exp <= 0 {
@@ -348,7 +348,7 @@ func (c *ApricotClient) request(method, path string, opts requestOpts) (any, err
 		dec := json.NewDecoder(bytes.NewReader(b))
 		dec.UseNumber()
 		if err := dec.Decode(&out); err != nil {
-			return nil, &ApricotError{Status: 500, Detail: err.Error(), Msg: "Apricot sent a reply the toolkit cannot read."}
+			return nil, &ApricotError{Status: 500, Detail: err.Error(), Msg: "Apricot sent a reply the toolkit can't read."}
 		}
 		return out, nil
 	}

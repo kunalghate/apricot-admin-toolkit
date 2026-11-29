@@ -133,7 +133,7 @@ export function StepReview({
           <div className="grid sm:grid-cols-2 gap-2">
             {[
               { v: false, title: "Keep it (recommended)", desc: "Skip the new file. Nothing is lost." },
-              { v: true, title: "Replace it", desc: "Upload the new file. The old one cannot be restored." },
+              { v: true, title: "Replace it", desc: "Upload the new file. The old one can't be restored." },
             ].map((o) => (
               <label key={String(o.v)} className={cx("flex gap-3 rounded-xl p-3 ring-1 cursor-pointer transition", replaceExisting === o.v ? "ring-2 ring-brand-700 bg-brand-50" : "ring-stone-200 hover:ring-stone-300")}>
                 <input type="radio" className="accent-brand-800 mt-1" checked={replaceExisting === o.v} onChange={() => setReplaceExisting(o.v)} />

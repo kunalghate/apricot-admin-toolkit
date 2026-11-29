@@ -42,7 +42,7 @@ func openZipFile(file string) (*openZip, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fileErr("This zip file is no longer there.", "not_found")
 		}
-		return nil, fileErr("This zip file cannot be opened. It may be damaged, or it may not be a zip file.")
+		return nil, fileErr("This zip file can't be opened. It may be damaged, or it may not be a zip file.")
 	}
 	z := &openZip{r: r, entries: map[string]*zip.File{}, lastUsed: time.Now()}
 	for _, f := range r.File {
@@ -82,7 +82,7 @@ func readZip(file, name string) ([]byte, error) {
 	}
 	f, ok := z.entries[name]
 	if !ok {
-		return nil, fileErr("This file is not in the zip file.", "not_found")
+		return nil, fileErr("This file isn't in the zip file.", "not_found")
 	}
 	if f.UncompressedSize64 > maxUploadBytes {
 		return nil, fileErr("This file is larger than the 10 MB limit.", "too_large")
@@ -91,12 +91,12 @@ func readZip(file, name string) ([]byte, error) {
 	defer z.mu.Unlock()
 	rc, err := f.Open()
 	if err != nil {
-		return nil, fileErr("Cannot read this file from the zip. The zip may be damaged or password-protected.")
+		return nil, fileErr("Can't read this file from the zip. The zip may be damaged or password-protected.")
 	}
 	defer rc.Close()
 	b, err := io.ReadAll(io.LimitReader(rc, maxUploadBytes+1))
 	if err != nil {
-		return nil, fileErr("Cannot read this file from the zip. The zip may be damaged or password-protected.")
+		return nil, fileErr("Can't read this file from the zip. The zip may be damaged or password-protected.")
 	}
 	if len(b) > maxUploadBytes {
 		return nil, fileErr("This file is larger than the 10 MB limit.", "too_large")
@@ -145,7 +145,7 @@ func webFileName(u *url.URL, res *http.Response) string {
 func readWeb(link string) ([]byte, string, error) {
 	u, err := url.Parse(strings.TrimSpace(link))
 	if err != nil || u.Host == "" {
-		return nil, "", fileErr("This web link is not valid.")
+		return nil, "", fileErr("This web link isn't valid.")
 	}
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
@@ -157,9 +157,9 @@ func readWeb(link string) ([]byte, string, error) {
 			defer res.Body.Close()
 			switch {
 			case res.StatusCode == 404:
-				return nil, "", fileErr("The link says the file does not exist (404).", "not_found")
+				return nil, "", fileErr("The link says the file doesn't exist (404).", "not_found")
 			case res.StatusCode == 401 || res.StatusCode == 403:
-				return nil, "", fileErr("The link needs a sign-in or has expired, so the file could not be downloaded.", "auth")
+				return nil, "", fileErr("The link needs a sign-in or has expired, so the file couldn't be downloaded.", "auth")
 			case res.StatusCode < 200 || res.StatusCode > 299:
 				return nil, "", fmt.Errorf("HTTP %d", res.StatusCode)
 			}
@@ -176,7 +176,7 @@ func readWeb(link string) ([]byte, string, error) {
 			// A sign-in page instead of the file (common with SharePoint and Drive links).
 			ctype := strings.ToLower(res.Header.Get("Content-Type"))
 			if strings.Contains(ctype, "text/html") && !strings.HasSuffix(strings.ToLower(u.Path), ".html") && !strings.HasSuffix(strings.ToLower(u.Path), ".htm") {
-				return nil, "", fileErr("The link opens a web page instead of a file. It may need a sign-in, or it is not a direct download link.")
+				return nil, "", fileErr("The link opens a web page instead of a file. It may need a sign-in, or it isn't a direct download link.")
 			}
 			return b, webFileName(u, res), nil
 		}()
@@ -190,5 +190,5 @@ func readWeb(link string) ([]byte, string, error) {
 		lastErr = err
 		time.Sleep(time.Second << attempt)
 	}
-	return nil, "", fileErr(fmt.Sprintf("Could not download the file from the link (%v).", lastErr))
+	return nil, "", fileErr(fmt.Sprintf("Couldn't download the file from the link (%v).", lastErr))
 }

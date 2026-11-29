@@ -108,8 +108,8 @@ func main() {
 			time.Sleep(1500 * time.Millisecond)
 			os.Exit(0)
 		}
-		fmt.Printf("\n  %s did not start. Another program uses port %d.\n", appName, p)
-		fmt.Println("  Close that program, or restart your computer. Then start the toolkit again.")
+		fmt.Printf("\n  %s didn't start. Another program is using port %d.\n", appName, p)
+		fmt.Println("  Close that program or restart your computer, then start the toolkit again.")
 		waitAndExit(1)
 	}
 
@@ -131,10 +131,10 @@ func main() {
   %s
 
    The toolkit is running and should open in your browser.
-   If it does not, go to:   %s
+   If it doesn't, go to:   %s
 
    Keep this window open while you work and while uploads run
-   (you can minimize it). Close it when you are done.
+   (you can minimize it). Close it when you're done.
 
    Community tool. Not affiliated with or supported by Bonterra.
    Questions or problems: %s
