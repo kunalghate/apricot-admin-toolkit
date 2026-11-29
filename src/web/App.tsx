@@ -5,6 +5,7 @@ import { cx, EnvBadge, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
 import { BonterraLogo } from "./components/BonterraLogo";
 import { CommunityFooter, useCommunityNotice } from "./components/CommunityNotice";
+import { canLeave } from "./lib/nav";
 import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
 import { RunPage, RunsPage } from "./pages/Runs";
@@ -48,12 +49,18 @@ export function App() {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
     const load = async () => {
+      clearTimeout(t);
       const r = await api.runs().catch(() => null);
       if (r) setRuns(r);
       t = setTimeout(load, r?.some((x) => x.state === "running") ? 3000 : 10000);
     };
     load();
-    return () => clearTimeout(t);
+    // Refresh straight away when an upload starts, stops or finishes.
+    window.addEventListener("aat-uploads-changed", load);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("aat-uploads-changed", load);
+    };
   }, []);
 
   useEffect(() => {
@@ -83,8 +90,16 @@ export function App() {
     if (id) safeSet(ACTIVE_KEY, id);
   };
 
-  const go = (r: string) => {
+  const go = async (r: string) => {
+    if (route.page === "attach" && r !== "attach" && !(await canLeave({ kind: "leave" }))) return;
     location.hash = `/${r}`;
+  };
+
+  /** Switching connections from the sidebar. Asks first if the attach steps have work in them. */
+  const switchTo = async (id: string) => {
+    const to = connections?.find((c) => c.id === id);
+    if (to && id !== activeId && route.page === "attach" && !(await canLeave({ kind: "switch", to }))) return;
+    choose(id);
   };
 
   if (loadError) {
@@ -167,7 +182,7 @@ export function App() {
               <select
                 className="w-full bg-transparent text-sm font-medium text-stone-900 focus:outline-none cursor-pointer"
                 value={active.id}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => switchTo(e.target.value)}
               >
                 {connections.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>

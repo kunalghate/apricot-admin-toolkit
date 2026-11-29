@@ -20,17 +20,20 @@ export function StepFiles({
   initial,
   onBack,
   onNext,
+  onDirty,
 }: {
   target: Target;
   initial: Source | null;
   onBack: () => void;
   onNext: (s: Source) => void;
+  /** Called with true once files or a spreadsheet are picked here, so the page can ask before they're lost. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>(initial?.mode ?? "names");
   return (
     <div className="space-y-6">
       <Card className="p-6">
-        <Label>Match files to records</Label>
+        <Label>How are the files linked to records?</Label>
         <div className="grid sm:grid-cols-2 gap-2 max-w-3xl mt-2">
           {(
             [
@@ -51,9 +54,9 @@ export function StepFiles({
         </div>
       </Card>
       {mode === "names" ? (
-        <NamesFiles key="names" target={target} initial={initial?.mode === "names" ? initial : null} onBack={onBack} onNext={onNext} />
+        <NamesFiles key="names" target={target} initial={initial?.mode === "names" ? initial : null} onBack={onBack} onNext={onNext} onDirty={onDirty} />
       ) : (
-        <SheetFiles key="sheet" target={target} initial={initial?.mode === "sheet" ? initial : null} onBack={onBack} onNext={onNext} />
+        <SheetFiles key="sheet" target={target} initial={initial?.mode === "sheet" ? initial : null} onBack={onBack} onNext={onNext} onDirty={onDirty} />
       )}
     </div>
   );
@@ -61,10 +64,19 @@ export function StepFiles({
 
 // ── Files whose names identify the record ────────────────────────────────────
 
-function NamesFiles({ target, initial, onBack, onNext }: { target: Target; initial: Source | null; onBack: () => void; onNext: (s: Source) => void }) {
+type FilesProps = { target: Target; initial: Source | null; onBack: () => void; onNext: (s: Source) => void; onDirty: (dirty: boolean) => void };
+
+/** Tell the page whether anything is picked, and that nothing is once this step closes. */
+function useReportDirty(dirty: boolean, onDirty: (dirty: boolean) => void) {
+  useEffect(() => onDirty(dirty), [dirty]);
+  useEffect(() => () => onDirty(false), []);
+}
+
+function NamesFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
   const [picked, setPicked] = useState<PickedFiles | null>(
     initial ? { location: initial.location, label: initial.locationLabel, files: initial.files, truncated: false } : null,
   );
+  useReportDirty(picked !== null, onDirty);
   if (!picked) return <LocationPicker onPicked={setPicked} />;
   const files = picked.files;
   return (
@@ -152,7 +164,7 @@ function FileSummary({
 type Place = { location: FileLocation; label: string; files: FileItem[] };
 
 /** "…/Exports/Customer export" instead of the whole path; the full path shows on hover. */
-const shortPlace = (label: string) => {
+export const shortPlace = (label: string) => {
   const parts = label.split(/[\\/]/).filter(Boolean);
   return parts.length > 2 && /[\\/]/.test(label) ? `…/${parts.slice(-2).join("/")}` : label;
 };
@@ -162,10 +174,11 @@ interface PickState {
   own: Record<number, PickedFiles>;
 }
 
-function SheetFiles({ target, initial, onBack, onNext }: { target: Target; initial: Source | null; onBack: () => void; onNext: (s: Source) => void }) {
+function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
   const fileFields = target.fields.filter((f) => isAttachmentField(f) && f.active && !f.hidden);
   const restored = initial?.sheet?.pickState as PickState | undefined;
   const [sheet, setSheet] = useState<Sheet | null>(initial?.sheet?.sheet ?? null);
+  useReportDirty(sheet !== null, onDirty);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [fileCols, setFileCols] = useState<{ col: number; fieldId: number }[]>(initial?.sheet?.fileCols ?? []);
   const [suggested, setSuggested] = useState<{ col: number; fieldId: number }[]>([]);
@@ -482,18 +495,25 @@ function SheetFiles({ target, initial, onBack, onNext }: { target: Target; initi
                           {pc.found === 0 ? "No files found here" : `${pc.found.toLocaleString()} of ${pc.total.toLocaleString()} found`}
                         </Badge>
                       )}
-                      {o && (
-                        <Button variant="ghost" size="sm" onClick={() => {
-                          const { [c.col]: _gone, ...rest } = own;
-                          setOwn(rest);
-                        }}>
-                          Undo
-                        </Button>
-                      )}
-                      {st !== "links" && (
-                        <Button variant={pc && pc.total > 0 && pc.found === 0 ? "primary" : "secondary"} size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => setPickingFor(c.col)}>
-                          Change location
-                        </Button>
+                      {o ? (
+                        <>
+                          <Button variant="ghost" size="sm" onClick={() => {
+                            const { [c.col]: _gone, ...rest } = own;
+                            setOwn(rest);
+                          }}>
+                            Undo
+                          </Button>
+                          <Button variant="secondary" size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => setPickingFor(c.col)}>
+                            Change
+                          </Button>
+                        </>
+                      ) : (
+                        // Only offered when this column's files are not where the others are.
+                        st !== "links" && pc && pc.total > 0 && pc.found === 0 && (
+                          <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => setPickingFor(c.col)}>
+                            Use a different folder
+                          </Button>
+                        )
                       )}
                     </div>
                   );
@@ -511,11 +531,10 @@ function SheetFiles({ target, initial, onBack, onNext }: { target: Target; initi
       {/* 4. What was found */}
       {stats && pickingFor === null && (
         <Card className="p-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <Stat n={stats.found} label="files found" tone="green" />
             <Stat n={stats.missing} label="files not found" tone={stats.missing ? "red" : "neutral"} />
-            <Stat n={stats.ambiguous} label="have more than one file" tone={stats.ambiguous ? "amber" : "neutral"} />
-            <Stat n={stats.empty} label="empty cells" tone="neutral" />
+            <Stat n={stats.ambiguous} label="match more than one file" tone={stats.ambiguous ? "amber" : "neutral"} />
           </div>
           {stats.examples.length > 0 && (
             <div className="mt-5 rounded-xl ring-1 ring-stone-200 divide-y divide-stone-100 text-sm">
@@ -531,11 +550,8 @@ function SheetFiles({ target, initial, onBack, onNext }: { target: Target; initi
           {(stats.missing > 0 || stats.ambiguous > 0) && (
             <p className="text-sm text-stone-500 mt-3">
               You can continue. The Review step lists every problem, and you can download them to fix in the spreadsheet.
-              {stats.missing > 0 && " If a column shows no files found, its files are probably in another folder. Use \"Change location\" on that column."}
+              {stats.missing > 0 && stats.perCol.some((p) => p.total > 0 && p.found === 0) && " If a column shows \"No files found here\", its files are probably in another folder. Select \"Use a different folder\" on that column."}
             </p>
-          )}
-          {stats.unused > 0 && stats.listed > 0 && (
-            <p className="text-xs text-stone-400 mt-2">{plural(stats.unused, "file")} in the selected {places.list.length > 1 ? "locations" : "location"} {stats.unused === 1 ? "is" : "are"} not in the spreadsheet. The toolkit does not upload {stats.unused === 1 ? "it" : "them"}.</p>
           )}
         </Card>
       )}

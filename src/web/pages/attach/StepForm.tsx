@@ -71,7 +71,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
   return (
     <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6">
       <Card className="p-4 flex flex-col max-h-[max(460px,calc(100vh-240px))]">
-        <div className="text-sm font-medium text-stone-800 px-1 mb-2">1. Select a form</div>
+        <div className="text-sm font-medium text-stone-800 px-1 mb-2">Select a form</div>
         <div className="relative mb-3">
           <Search className="size-4 absolute left-3 top-3 text-stone-400" />
           <Input className="pl-9" placeholder="Find a form" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
@@ -104,7 +104,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
 
       <Card className="p-6">
         <div className="text-sm font-medium text-stone-800 mb-4">
-          2. Select the file field
+          Select the file field
           {form && (
             <span className="text-stone-500 font-normal">
               {" "}on {form.name} <span className="font-mono text-xs text-stone-400">· form ID {form.id}</span>
