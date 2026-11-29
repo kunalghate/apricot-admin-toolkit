@@ -128,7 +128,7 @@ function ComputerBrowser({ onUseFolder, onUseZip }: { onUseFolder: (dir: string)
   const start = safeGet("aat.lastFolder") || "";
   return (
     <Card className="overflow-hidden">
-      <div className="grid md:grid-cols-[200px_1fr] min-h-[380px]">
+      <div className="grid md:grid-cols-[200px_1fr] min-h-[320px]">
         <div className="border-r border-stone-100 bg-stone-50/60 p-2 space-y-0.5">
           {!places && <div className="p-3"><Spinner /></div>}
           {places?.map((p) => {
@@ -232,8 +232,12 @@ function FolderBrowser({
         >
           <Input className="h-8 font-mono text-xs" value={path} onChange={(e) => setPath(e.target.value)} placeholder={serverId ? "/folder" : "Paste a folder path and press Enter"} spellCheck={false} />
         </form>
+        {/* Next to the path, so it is always on screen while people browse. */}
+        <Button size="sm" icon={<FolderOpen className="size-4" />} disabled={!view || loading} onClick={() => view && onUse(view.dir)}>
+          Use this folder
+        </Button>
       </div>
-      <div className="flex-1 overflow-y-auto max-h-[300px] p-1.5">
+      <div className="flex-1 overflow-y-auto max-h-[260px] p-1.5">
         {loading && <div className="p-4"><Spinner label="Opening…" /></div>}
         {!loading && error && <div className="p-3"><Callout tone="red">{error}</Callout></div>}
         {!loading && !error && view && (
@@ -265,12 +269,11 @@ function FolderBrowser({
         )}
         {!loading && !error && !view && <div className="p-6 text-center text-sm text-stone-400">Select a place on the left, or paste a folder path above.</div>}
       </div>
-      <div className="p-3 border-t border-stone-100 flex items-center gap-3">
-        <p className="flex-1 text-xs text-stone-500 leading-relaxed">{footerHint}</p>
-        <Button icon={<FolderOpen className="size-4" />} disabled={!view || loading} onClick={() => view && onUse(view.dir)}>
-          Use this folder
-        </Button>
-      </div>
+      {footerHint && (
+        <div className="px-3 py-2.5 border-t border-stone-100">
+          <p className="text-xs text-stone-500 leading-relaxed">{footerHint}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -306,7 +309,7 @@ function ServerPanel({ onUseFolder }: { onUseFolder: (s: FileServer, dir: string
 
   return (
     <Card className="overflow-hidden">
-      <div className="grid md:grid-cols-[220px_1fr] min-h-[380px]">
+      <div className="grid md:grid-cols-[220px_1fr] min-h-[320px]">
         <div className="border-r border-stone-100 bg-stone-50/60 p-2 space-y-0.5">
           {servers.map((s) => (
             <div key={s.id} className={cx("group flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm cursor-pointer", active?.id === s.id ? "bg-white shadow-sm" : "hover:bg-white")} onClick={() => setActive(s)}>

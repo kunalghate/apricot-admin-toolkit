@@ -6,6 +6,7 @@ import { api } from "../api";
 import { Badge, Button, Callout, Card, cx, EnvBadge, PageHeader, plural, Progress, Spinner } from "../components/ui";
 import { downloadSheet } from "../lib/sheets";
 import { useConfirm } from "../components/Dialog";
+import { notifyUploadsChanged } from "../lib/nav";
 import { formatDuration } from "./attach/StepMatch";
 import type { ItemStatus, JobItemView, JobSummary } from "../../shared/types";
 
@@ -117,6 +118,11 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
 
   const activeTab: Tab = tab ?? (run && problemsOf(run) ? "problems" : "recent");
 
+  // Keep the sidebar's upload indicator in step when this upload starts, stops or finishes.
+  useEffect(() => {
+    if (run) notifyUploadsChanged();
+  }, [run?.state]);
+
   // Refresh the list when progress moves or the tab changes.
   useEffect(() => {
     if (!run) return;
@@ -143,7 +149,7 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
     try {
       const all = await api.runItems(id, "all", 0, run.total);
       const sheetRows = all.items.some((i) => i.sheetRow);
-      const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Attached before", skipped: "Not uploaded", not_verified: "Not verified", failed: "Failed" };
+      const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Attached before", skipped: "Skipped", not_verified: "Not verified", failed: "Failed" };
       const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
       downloadSheet(
         `Upload report - ${run.formName} - ${stamp}.xlsx`,
@@ -183,7 +189,7 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
 
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "problems", label: "Problems", n: problems },
-    { id: "skipped", label: "Not uploaded", n: c.skipped },
+    { id: "skipped", label: "Skipped", n: c.skipped },
     { id: "done", label: "Attached", n: c.verified + c.already },
     { id: "recent", label: "Most recent", n: done },
     { id: "pending", label: "Not started", n: remaining },
@@ -338,7 +344,7 @@ function ItemRow({ item: i }: { item: JobItemView }) {
   const badge =
     s === "verified" ? <Badge tone="green">Attached</Badge>
     : s === "already" ? <Badge tone="green">Attached before</Badge>
-    : s === "skipped" ? <Badge>Not uploaded</Badge>
+    : s === "skipped" ? <Badge>Skipped</Badge>
     : s === "not_verified" ? <Badge tone="amber">Not verified</Badge>
     : s === "failed" ? <Badge tone="red"><CircleAlert className="size-3" /> Failed</Badge>
     : <Badge>Not started</Badge>;

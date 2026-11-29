@@ -166,7 +166,7 @@ export function StepReview({
           <div className="ml-auto flex items-center gap-2 pb-2">
             <div className="relative">
               <Search className="size-4 text-stone-400 absolute left-2.5 top-2" />
-              <Input className="h-8 w-56 pl-8" placeholder={source.sheet ? "Search or enter a row number" : "Search"} value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} />
+              <Input className="h-8 w-56 pl-8" placeholder="Search" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} />
             </div>
             <Button variant="secondary" size="sm" icon={<Download className="size-3.5" />} onClick={downloadList} title="Download every row with its status, to fix problems in Excel">
               Download this list
@@ -289,7 +289,10 @@ function ReviewRow({
         )}
       </div>
 
-      {state === "file_missing" && <div className="mt-1 ml-[60px] text-xs text-red-700">{copy.help}</div>}
+      {/* Every problem explains itself in one line. */}
+      {(state === "file_missing" || state === "blocked_type" || state === "too_large" || state === "not_image") && (
+        <div className={cx("mt-1 text-xs text-red-700", row.sheetRow ? "ml-[60px]" : "ml-7")}>{copy.help}</div>
+      )}
       {state === "file_ambiguous" && row.fileCandidates && (
         <div className="mt-2 ml-[60px] space-y-1">
           <div className="text-xs text-stone-500">Which file does the spreadsheet mean?</div>
@@ -311,7 +314,7 @@ function ReviewRow({
           ))}
         </div>
       )}
-      {state === "duplicate" && <div className="mt-1 ml-7 text-xs text-amber-700">{copy.help}</div>}
+      {state === "duplicate" && <div className={cx("mt-1 text-xs text-amber-700", row.sheetRow ? "ml-[60px]" : "ml-7")}>{copy.help}</div>}
       {needsRecord && !row.excluded && row.file && (
         <div className="mt-2 ml-7 flex items-center gap-2">
           <Input

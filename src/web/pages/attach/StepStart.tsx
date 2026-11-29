@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, FlaskConical, MonitorCheck, Upload } from "lucide-react";
+import { ArrowLeft, FlaskConical, MonitorCheck, TriangleAlert, Upload } from "lucide-react";
 import { api } from "../../api";
-import { Button, Callout, Card, plural, Progress } from "../../components/ui";
+import { Button, Callout, Card, EnvBadge, plural, Progress } from "../../components/ui";
+import { shortPlace } from "./StepFiles";
+import { notifyUploadsChanged } from "../../lib/nav";
 import { isImageField } from "../../../shared/fields";
 import type { Connection, JobItem } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
@@ -90,6 +92,7 @@ export function StepStart({
         items,
       });
       await api.startRun(run.id, trial ? TRIAL : undefined);
+      notifyUploadsChanged();
       onStarted(run.id);
     } catch (e) {
       setError((e as Error).message);
@@ -107,10 +110,13 @@ export function StepStart({
             <Upload className="size-6" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-lg font-semibold text-stone-900">Attach {plural(planned.length, "file")} to records on {target.form.name}</div>
-            <div className="text-sm text-stone-500 mt-1">
-              Into the fields {new Intl.ListFormat("en", { type: "conjunction" }).format(fields.map((f) => `"${f.label}"`))} · from {[...new Set(locations.map((l) => l.label))].join(" and ")} · {connection.name}
-              {replacing > 0 && ` · ${plural(replacing, "existing file")} will be replaced`}
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="text-lg font-semibold text-stone-900">Attach {plural(planned.length, "file")} to records on {target.form.name}</div>
+              <EnvBadge env={connection.environment} />
+            </div>
+            <div className="text-sm text-stone-500 mt-1" title={locations.map((l) => l.label).join("\n")}>
+              Into {new Intl.ListFormat("en", { type: "conjunction" }).format(fields.map((f) => f.label))} · from{" "}
+              {[...new Set(locations.map((l) => shortPlace(l.label)))].join(" and ")} · {connection.name}
             </div>
           </div>
         </div>
@@ -120,6 +126,12 @@ export function StepStart({
             The upload runs in the toolkit window, so keep that window open (you can minimize it). Your computer stays awake until it
             finishes. If something stops it, it continues where it left off, and every file is verified on its record.
           </Callout>
+          {replacing > 0 && (
+            <Callout tone="amber" icon={<TriangleAlert className="size-4" />}>
+              {plural(replacing, "record")} already {replacing === 1 ? "has a file" : "have files"} in {replacing === 1 ? "this field" : "these fields"}. They will be
+              replaced, and the old files cannot be restored.
+            </Callout>
+          )}
           {isProd && (
             <label className="flex items-start gap-3 rounded-xl bg-red-50 ring-1 ring-red-200 p-4 cursor-pointer">
               <input type="checkbox" className="accent-red-600 mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
@@ -131,21 +143,27 @@ export function StepStart({
           )}
           {preparing && (
             <div className="space-y-2">
-              <div className="text-sm text-stone-600">Preparation of the files in progress: {preparing.done.toLocaleString()} of {preparing.total.toLocaleString()}</div>
+              <div className="text-sm text-stone-600">Getting the files ready… {preparing.done.toLocaleString()} of {preparing.total.toLocaleString()}</div>
               <Progress value={(preparing.done / Math.max(1, preparing.total)) * 100} />
             </div>
           )}
           {error && <Callout tone="red">{error}</Callout>}
-          <div className="flex flex-wrap gap-3">
-            {planned.length > TRIAL && (
-              <Button variant="secondary" size="lg" icon={<FlaskConical className="size-4" />} disabled={!confirmed || busy} onClick={() => start(true)}>
+          {/* Test first is the main action: check a few records in Apricot before sending everything. */}
+          {planned.length > TRIAL ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="lg" icon={<FlaskConical className="size-4" />} disabled={!confirmed} loading={busy} onClick={() => start(true)}>
                 Upload {TRIAL} files as a test
               </Button>
-            )}
+              <Button variant="secondary" size="lg" icon={<Upload className="size-4" />} disabled={!confirmed || busy} onClick={() => start(false)}>
+                Upload all {planned.length.toLocaleString()} files
+              </Button>
+              <p className="w-full text-xs text-stone-500">The test uploads {TRIAL} files and stops, so you can check them in Apricot before uploading the rest.</p>
+            </div>
+          ) : (
             <Button size="lg" icon={<Upload className="size-4" />} disabled={!confirmed} loading={busy} onClick={() => start(false)}>
-              {planned.length === 1 ? "Upload 1 file" : `Upload all ${planned.length.toLocaleString()} files`}
+              {planned.length === 1 ? "Upload 1 file" : `Upload ${planned.length} files`}
             </Button>
-          </div>
+          )}
         </div>
       </Card>
       <div className="flex justify-between">
