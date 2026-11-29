@@ -119,9 +119,9 @@ func friendlyNetError(err error, s ServerSettings) *FileError {
 	case strings.Contains(l, "no such host") || strings.Contains(l, "server misbehaving"):
 		return fileErr(fmt.Sprintf("Cannot find a server called %q. Check the address.", s.Host), "unreachable")
 	case strings.Contains(l, "connection refused"):
-		return fileErr(fmt.Sprintf("%q did not accept a connection on port %d. Make sure that the port is correct and that it is an %s file server.", s.Host, s.Port, strings.ToUpper(s.Protocol)), "unreachable")
+		return fileErr(fmt.Sprintf("%q did not accept a connection on port %d. Check the port, and that it is an %s file server.", s.Host, s.Port, strings.ToUpper(s.Protocol)), "unreachable")
 	case strings.Contains(l, "timeout") || strings.Contains(l, "timed out") || strings.Contains(l, "deadline exceeded"):
-		return fileErr(fmt.Sprintf("%q did not reply. It is possible that your network or firewall blocks it. Or, the address or the port is not correct.", s.Host), "unreachable")
+		return fileErr(fmt.Sprintf("%q did not reply. Check the address and the port. A firewall or VPN can also block the connection.", s.Host), "unreachable")
 	case strings.Contains(l, "unable to authenticate") || strings.Contains(l, "530") || strings.Contains(l, "login incorrect") || strings.Contains(l, "permission denied") || strings.Contains(l, "authentication"):
 		return fileErr("The file server did not accept that user name and password (or key).", "auth")
 	case strings.Contains(l, "x509") || strings.Contains(l, "certificate"):

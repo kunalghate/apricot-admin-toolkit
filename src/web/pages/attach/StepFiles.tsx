@@ -193,7 +193,7 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
     setSheetError(null);
     try {
       const all = await readTable(file);
-      if (all.length < 2) throw new Error("The spreadsheet is empty. It must have a header row and one or more rows of data.");
+      if (all.length < 2) throw new Error("The spreadsheet is empty. It needs a header row and at least one row of data.");
       const width = Math.max(...all.slice(0, 50).map((r) => r.length));
       const header = Array.from({ length: width }, (_, i) => all[0]![i]?.trim() || `Column ${i + 1}`);
       const s: Sheet = { name: file.name, header, rows: all.slice(1) };
