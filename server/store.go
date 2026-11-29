@@ -1,15 +1,15 @@
 package main
 
-// Saved Apricot connections and file servers. Names and settings live in JSON files in the
-// user's data folder (the same files the earlier version wrote). Secrets go to the OS
-// credential store (secrets.go), never into these files.
+// Saved Apricot connections and file servers, in the toolkit's database (db.go). Secrets go to
+// the OS credential store (secrets.go), never into the database.
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
@@ -21,23 +21,35 @@ type storedConnection struct {
 	ClientID string `json:"clientId"`
 }
 
-type connectionsFile struct {
-	Connections []storedConnection `json:"connections"`
-	// Only written by older versions, when the OS credential store was unavailable.
-	FallbackSecrets map[string]string `json:"fallbackSecrets,omitempty"`
+func insertConnection(db execer, c storedConnection) error {
+	_, err := db.Exec(`INSERT INTO connections (id, name, environment, org_id, user_label, client_id_hint, client_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+		c.ID, c.Name, c.Environment, c.OrgID, c.UserLabel, c.ClientIDHint, c.ClientID, c.CreatedAt)
+	return err
 }
 
-func connectionsPath() string { return filepath.Join(dataDir(), "connections.json") }
-
-func loadConnections() connectionsFile {
-	var f connectionsFile
-	if b, err := os.ReadFile(connectionsPath()); err == nil {
-		_ = json.Unmarshal(b, &f)
+func loadConnections() []storedConnection {
+	out := []storedConnection{}
+	rows, err := database().Query("SELECT id, name, environment, org_id, user_label, client_id_hint, client_id, created_at FROM connections ORDER BY created_at")
+	if err != nil {
+		fmt.Println("  Saved connections can't be read:", err)
+		return out
 	}
-	if f.Connections == nil {
-		f.Connections = []storedConnection{}
+	defer rows.Close()
+	for rows.Next() {
+		var c storedConnection
+		var org, label sql.NullString
+		if rows.Scan(&c.ID, &c.Name, &c.Environment, &org, &label, &c.ClientIDHint, &c.ClientID, &c.CreatedAt) == nil {
+			if org.Valid {
+				c.OrgID = ptr(org.String)
+			}
+			if label.Valid {
+				c.UserLabel = ptr(label.String)
+			}
+			out = append(out, c)
+		}
 	}
-	return f
+	return out
 }
 
 func writeJSON(path string, v any, private bool) error {
@@ -57,19 +69,15 @@ func writeJSON(path string, v any, private bool) error {
 }
 
 func listConnections() []Connection {
-	storeMu.Lock()
-	defer storeMu.Unlock()
 	out := []Connection{}
-	for _, c := range loadConnections().Connections {
+	for _, c := range loadConnections() {
 		out = append(out, c.Connection)
 	}
 	return out
 }
 
 func getConnection(id string) *storedConnection {
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	for _, c := range loadConnections().Connections {
+	for _, c := range loadConnections() {
 		if c.ID == id {
 			c := c
 			return &c
@@ -78,14 +86,7 @@ func getConnection(id string) *storedConnection {
 	return nil
 }
 
-func connectionSecret(id string) string {
-	if s := getSecret(id); s != "" {
-		return s
-	}
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	return loadConnections().FallbackSecrets[id]
-}
+func connectionSecret(id string) string { return getSecret(id) }
 
 func newID() string {
 	b := make([]byte, 16)
@@ -108,42 +109,42 @@ func addConnection(name, environment, clientID, clientSecret string, orgID, user
 		ClientID:   clientID,
 	}
 	setSecret(conn.ID, clientSecret)
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	f := loadConnections()
-	f.Connections = append(f.Connections, conn)
-	return conn.Connection, writeJSON(connectionsPath(), f, true)
+	return conn.Connection, insertConnection(database(), conn)
 }
 
 func removeConnection(id string) error {
 	deleteSecret(id)
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	f := loadConnections()
-	kept := []storedConnection{}
-	for _, c := range f.Connections {
-		if c.ID != id {
-			kept = append(kept, c)
-		}
-	}
-	f.Connections = kept
-	delete(f.FallbackSecrets, id)
-	return writeJSON(connectionsPath(), f, true)
+	_, err := database().Exec("DELETE FROM connections WHERE id = ?", id)
+	return err
 }
 
 // ── File servers ──
 
-func serversPath() string { return filepath.Join(dataDir(), "file-servers.json") }
+func insertServer(db execer, s FileServer) error {
+	_, err := db.Exec(`INSERT INTO file_servers (id, name, protocol, host, port, username, auth, host_key, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, protocol = excluded.protocol,
+		host = excluded.host, port = excluded.port, username = excluded.username, auth = excluded.auth, host_key = excluded.host_key`,
+		s.ID, s.Name, s.Protocol, s.Host, s.Port, s.Username, s.Auth, s.HostKey, s.CreatedAt)
+	return err
+}
 
 func listServers() []FileServer {
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	var list []FileServer
-	if b, err := os.ReadFile(serversPath()); err == nil {
-		_ = json.Unmarshal(b, &list)
+	list := []FileServer{}
+	rows, err := database().Query("SELECT id, name, protocol, host, port, username, auth, host_key, created_at FROM file_servers ORDER BY created_at")
+	if err != nil {
+		fmt.Println("  Saved file servers can't be read:", err)
+		return list
 	}
-	if list == nil {
-		list = []FileServer{}
+	defer rows.Close()
+	for rows.Next() {
+		var s FileServer
+		var key sql.NullString
+		if rows.Scan(&s.ID, &s.Name, &s.Protocol, &s.Host, &s.Port, &s.Username, &s.Auth, &key, &s.CreatedAt) == nil {
+			if key.Valid {
+				s.HostKey = ptr(key.String)
+			}
+			list = append(list, s)
+		}
 	}
 	return list
 }
@@ -158,8 +159,44 @@ func getServer(id string) *FileServer {
 	return nil
 }
 
+// saveServers makes the saved list exactly this list.
 func saveServers(list []FileServer) error {
 	storeMu.Lock()
 	defer storeMu.Unlock()
-	return writeJSON(serversPath(), list, false)
+	tx, err := database().Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	keep := map[string]bool{}
+	for _, s := range list {
+		keep[s.ID] = true
+		if err := insertServer(tx, s); err != nil {
+			return err
+		}
+	}
+	for _, s := range listServersTx(tx) {
+		if !keep[s] {
+			if _, err := tx.Exec("DELETE FROM file_servers WHERE id = ?", s); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
+func listServersTx(tx *sql.Tx) []string {
+	var ids []string
+	rows, err := tx.Query("SELECT id FROM file_servers")
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

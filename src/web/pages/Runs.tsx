@@ -149,7 +149,7 @@ export function RunPage({ id, onBack, onAttachMore }: { id: string; onBack: () =
     try {
       const all = await api.runItems(id, "all", 0, run.total);
       const sheetRows = all.items.some((i) => i.sheetRow);
-      const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Attached before", skipped: "Skipped", not_verified: "Not verified", failed: "Failed" };
+      const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Attached before", skipped: "Skipped", not_verified: "Not verified", failed: "Failed", created: "Created", files_missing: "Created, files missing", check: "Check in Apricot", updated: "Updated", unchanged: "No change" };
       const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
       downloadSheet(
         `Upload report - ${run.formName} - ${stamp}.xlsx`,

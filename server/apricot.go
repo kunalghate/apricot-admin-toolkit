@@ -75,6 +75,36 @@ func friendlyMessage(status int, detail string) string {
 
 func readErrorBody(res *http.Response) string {
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 64*1024))
+	return errorDetail(b)
+}
+
+// errorProblems reads every entry of {"errors": [{detail, code, meta: {field_id}}]}.
+func errorProblems(b []byte) []APIProblem {
+	var j struct {
+		Errors []struct {
+			Detail string `json:"detail"`
+			Title  string `json:"title"`
+			Code   string `json:"code"`
+			Meta   struct {
+				FieldID json.Number `json:"field_id"`
+			} `json:"meta"`
+		} `json:"errors"`
+	}
+	if json.Unmarshal(b, &j) != nil {
+		return nil
+	}
+	var out []APIProblem
+	for _, e := range j.Errors {
+		d := e.Detail
+		if d == "" {
+			d = e.Title
+		}
+		out = append(out, APIProblem{FieldID: toInt(e.Meta.FieldID), Detail: d, Code: e.Code})
+	}
+	return out
+}
+
+func errorDetail(b []byte) string {
 	text := string(b)
 	var j map[string]any
 	if json.Unmarshal(b, &j) == nil {
@@ -272,6 +302,10 @@ type requestOpts struct {
 	json    any
 	form    func() (io.Reader, string) // a fresh body for each attempt, and its content type
 	retries int
+	// once: never send the request a second time once Apricot may have acted on it (record creates).
+	// Only a 401 (token refresh) and a 429 (too many requests) are tried again, because Apricot
+	// didn't act on those.
+	once bool
 }
 
 // request does one API call, refreshing the token once on 401 and retrying transient failures.
@@ -308,6 +342,9 @@ func (c *ApricotClient) request(method, path string, opts requestOpts) (any, err
 		}
 		res, err := httpClient.Do(req)
 		if err != nil {
+			if opts.once {
+				return nil, &ApricotError{Status: 0, Detail: err.Error(), Msg: friendlyMessage(0, ""), Sent: true}
+			}
 			if attempt < maxRetries {
 				time.Sleep(time.Second << attempt)
 				continue
@@ -322,19 +359,24 @@ func (c *ApricotClient) request(method, path string, opts requestOpts) (any, err
 			}
 			continue
 		}
-		if (res.StatusCode == 429 || res.StatusCode == 502 || res.StatusCode == 503 || res.StatusCode == 504) && attempt < maxRetries {
+		transient := res.StatusCode == 429 || res.StatusCode == 502 || res.StatusCode == 503 || res.StatusCode == 504
+		if transient && attempt < maxRetries && (!opts.once || res.StatusCode == 429) {
 			res.Body.Close()
 			time.Sleep(time.Second << attempt)
 			continue
 		}
 		if res.StatusCode < 200 || res.StatusCode > 299 {
-			detail := readErrorBody(res)
+			b, _ := io.ReadAll(io.LimitReader(res.Body, 64*1024))
 			res.Body.Close()
-			return nil, &ApricotError{Status: res.StatusCode, Detail: detail, Msg: friendlyMessage(res.StatusCode, detail)}
+			detail := errorDetail(b)
+			return nil, &ApricotError{Status: res.StatusCode, Detail: detail, Msg: friendlyMessage(res.StatusCode, detail), Problems: errorProblems(b), Sent: res.StatusCode != 429}
 		}
 		b, err := io.ReadAll(res.Body)
 		res.Body.Close()
 		if err != nil {
+			if opts.once {
+				return nil, &ApricotError{Status: 0, Detail: err.Error(), Msg: friendlyMessage(0, ""), Sent: true}
+			}
 			if attempt < maxRetries {
 				time.Sleep(time.Second << attempt)
 				continue
@@ -496,6 +538,7 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 		return nil, err
 	}
 	fields := []FieldInfo{}
+	seen := map[int]bool{}
 	for _, f := range data {
 		a := attrsOf(f)
 		id := resourceID(f)
@@ -524,12 +567,69 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 			orderV = a["order"]
 		}
 		order := toInt(orderV)
-		fields = append(fields, FieldInfo{ID: id, Label: label, TypeID: typeID, Required: flag(req), Active: active, Hidden: flag(a["is_hidden"]), Readonly: flag(a["is_readonly"]), SectionID: section, Order: order})
+		info := FieldInfo{ID: id, Label: label, TypeID: typeID, Required: flag(req), Active: active, Hidden: flag(a["is_hidden"]), Readonly: flag(a["is_readonly"]), SectionID: section, Order: order,
+			DuplicateCheck: flag(a["is_duplicate"]), Options: fieldOptions(a["field_options"]), Props: fieldProps(a["field_properties"])}
+		info.Secure = info.Props["secure_field"] == "1"
+		// The fields endpoint ignores paging and can send the same field on every page.
+		if !seen[id] {
+			seen[id] = true
+			fields = append(fields, info)
+		}
 	}
 	c.mu.Lock()
 	c.fieldCache[formID] = fieldsEntry{at: time.Now(), fields: fields}
 	c.mu.Unlock()
 	return fields, nil
+}
+
+// forgetFields makes the next fields() call read the form again.
+func (c *ApricotClient) forgetFields(formID int) {
+	c.mu.Lock()
+	delete(c.fieldCache, formID)
+	c.mu.Unlock()
+}
+
+// fieldOptions reads field_options: [{id, value, sort_order}], in sort order.
+func fieldOptions(v any) []FieldOption {
+	list, _ := v.([]any)
+	type sorted struct {
+		o     FieldOption
+		order int
+	}
+	var tmp []sorted
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		if m == nil {
+			continue
+		}
+		val := stringify(m["value"])
+		if val == "" {
+			continue
+		}
+		tmp = append(tmp, sorted{FieldOption{ID: toInt(m["id"]), Value: val}, toInt(m["sort_order"])})
+	}
+	sort.SliceStable(tmp, func(i, j int) bool { return tmp[i].order < tmp[j].order })
+	out := []FieldOption{}
+	for _, t := range tmp {
+		out = append(out, t.o)
+	}
+	return out
+}
+
+// fieldProps reads field_properties: [{type, value}] into a map. Empty values are left out.
+func fieldProps(v any) map[string]string {
+	out := map[string]string{}
+	list, _ := v.([]any)
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		if m == nil {
+			continue
+		}
+		if k, val := stringify(m["type"]), stringify(m["value"]); k != "" && val != "" && k != "restricted_description" {
+			out[k] = val
+		}
+	}
+	return out
 }
 
 // getRecord returns the record, or nil if it does not exist or this user cannot see it.

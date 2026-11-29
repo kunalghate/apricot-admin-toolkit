@@ -114,7 +114,9 @@ func main() {
 	}
 
 	disableQuickEdit()
+	database() // opens toolkit.db, and moves the files of older versions into it
 	loadJobs()
+	go cleanSheets()
 	go closeIdleZips()
 	go closeIdleRemotes()
 	go cleanScans()

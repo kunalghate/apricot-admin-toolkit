@@ -35,6 +35,17 @@ type FieldInfo struct {
 	Readonly  bool   `json:"readonly"`
 	SectionID *int   `json:"sectionId"`
 	Order     int    `json:"order"`
+	// Used when creating records.
+	DuplicateCheck bool              `json:"duplicateCheck"`
+	Secure         bool              `json:"secure"`
+	Options        []FieldOption     `json:"options"`
+	Props          map[string]string `json:"props"`
+}
+
+// FieldOption is one choice of a dropdown, radio, checkbox or multi-select field.
+type FieldOption struct {
+	ID    int    `json:"id"`
+	Value string `json:"value"`
 }
 
 type AttachedFile struct {
@@ -156,6 +167,28 @@ type JobSpec struct {
 	Fields          []JobField     `json:"fields"`
 	ReplaceExisting bool           `json:"replaceExisting"`
 	Items           []JobItem      `json:"items"`
+	// Kind is "" for attaching files to existing records, "load" for creating records.
+	Kind string    `json:"kind,omitempty"`
+	Load *LoadSpec `json:"load,omitempty"`
+}
+
+// LoadSpec is what a record upload needs besides the row values (which are kept encrypted, see vault.go).
+type LoadSpec struct {
+	// The check the rows came from, and the toolkit's copy of the spreadsheet.
+	CheckID   string `json:"checkId"`
+	SheetID   string `json:"sheetId"`
+	SheetName string `json:"sheetName"`
+	Programs  []int  `json:"programs,omitempty"`
+	// What the check used, so every row is converted exactly the same way: the mapping, the form's
+	// fields as they were then, and the day (for "no future dates").
+	Mapping LoadMapping `json:"mapping"`
+	Fields  []FieldInfo `json:"fields"`
+	Today   string      `json:"today"`
+	// File fields: field ID → index in JobSpec.Locations.
+	FileLocations map[int]int `json:"fileLocations,omitempty"`
+	// KeyFields find a row's record in Apricot again, for example after a create whose answer
+	// never arrived. Usually the form's duplicate-check fields.
+	KeyFields []MatchKey `json:"keyFields"`
 }
 
 type ItemResult struct {
@@ -165,6 +198,8 @@ type ItemResult struct {
 	Code    string        `json:"code,omitempty"`
 	File    *AttachedFile `json:"file,omitempty"`
 	At      string        `json:"at"`
+	// Record uploads: the record that was created, or the one already in Apricot.
+	RecordID int `json:"recordId,omitempty"`
 }
 
 type JobSummary struct {
@@ -187,6 +222,7 @@ type JobSummary struct {
 	InProgress      int            `json:"inProgress"`
 	PerMinute       *float64       `json:"perMinute"`
 	EtaSeconds      *int           `json:"etaSeconds"`
+	Kind            string         `json:"kind,omitempty"`
 }
 
 type JobItemView struct {

@@ -16,7 +16,7 @@ or by a customer's mapping spreadsheet.
 
 | Path | What |
 |---|---|
-| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`), startup (`main.go`). The screens are embedded from `server/web/dist` |
+| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`, `routes_load.go`), the database (`db.go`), startup (`main.go`). Creating records: field types (`fieldtypes.go`), value conversion (`values.go`), spreadsheets (`sheets.go`), the Check step (`check.go`), creates (`create.go`), downloads (`export.go`). The screens are embedded from `server/web/dist` |
 | `src/web/` | The screens: React, TypeScript, Tailwind v4. Talks only to the local server, never to Apricot |
 | `src/shared/` | Types and helpers used by the screens. `server/types.go` mirrors `src/shared/types.ts`: keep the JSON shapes identical |
 | `scripts/` | `dev.ts` (dev mode), `build.ts` (builds and packages), `make-test-data.ts`, `go.ts` (runs Go from `server/`) |
@@ -70,6 +70,18 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 - Field types: 5 Name, 17 Date, 29 Attach Doc, 72 Image (same upload endpoint), 102 multi-file (no upload).
 - Forms list paging uses the meta key `total-pages`. There is no API to create forms or delete records.
 - A CORS preflight to the API returns 403, which is why the toolkit needs a local server.
+- Creating records (verified on form 118, 2026-11-29; details in `docs/design/create-records.md`):
+  `POST /records` with `{"type":"records","attributes":{form_id, ...}}`. Errors come as a list with
+  `meta.field_id`. Apricot's duplicate check is enforced (ignores case). The API does **not** enforce
+  required dates (stores `0000-00-00`), locked fields, or 12-hour times (`2:30 PM` is stored as
+  `02:30:00`), so `server/values.go` checks these itself. Multipart create-with-files fails with
+  500 "Unexpected end of form": files go up after the record exists. A required file field blocks
+  every create. Our API user can't read secure fields back.
+- Updating records: `PUT /records/{id}` with `form_id` (a number) changes only the fields sent; `""`
+  clears, `null` is ignored. Required fields and the duplicate check are enforced. A record missing a
+  required file accepts no update until the file is uploaded (`server/update.go` uploads files first).
+- Never send a create twice blindly: records can't be deleted. `server/create.go` logs "send" before
+  and "created" after each create, and looks a row up in Apricot before creating it again.
 
 ## Conventions
 
@@ -81,8 +93,14 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 - **Security:** the local API accepts only requests with `Host` localhost, header `x-toolkit: 1`, and (for
   non-GET) an `Origin` of this page. `scripts/dev.ts` applies the same checks before forwarding. Keep both.
 - **Secrets** go to the OS credential store (`secrets.go`), never into JSON files or logs.
-- Users depend on the on-disk formats in their data folder (`connections.json`, `file-servers.json`,
-  `runs/<id>/run.json`, `runs/<id>/results.jsonl`). Change them only with a migration.
+- The toolkit's own data lives in one SQLite database, `toolkit.db`, in the user's data folder (`db.go`):
+  connections, file servers, uploads with their items and results, the create log, spreadsheets and checks.
+  Users depend on it: change the schema only by adding a new entry to `schema` in `db.go`, never by
+  editing an old one. Versions up to 0.3.3 wrote JSON files; `migrateJSON` imports them once and renames
+  them `*.migrated`.
+- Spreadsheet **data** stays in files: record uploads take delimited files only (CSV, tab, pipe; no Excel),
+  and the toolkit keeps its own UTF-8 CSV copy in `sheets/` (`sheets.go`). Rows are always read as a
+  stream, never all at once: design every step to work for a million rows.
 
 ## Git and releases
 

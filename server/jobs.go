@@ -1,24 +1,24 @@
 package main
 
 // Uploads ("runs") are executed by the local server, not the browser page.
-//   - Every finished file is written to disk immediately (results.jsonl), so an upload survives
-//     a closed page, a crash, or a restart, and never uploads the same file twice.
-//   - Before each upload the record is read again. If it already has this exact file, the item
+//   - Every finished item is saved in the database straight away (db.go), so an upload survives
+//     a closed page, a crash, or a restart, and never does the same item twice.
+//   - Items and results stay in the database, not in memory: the loop fetches work in batches and
+//     keeps counts as it goes, so an upload of a million rows uses as little memory as one of ten.
+//   - Before each file upload the record is read again. If it already has this exact file, the item
 //     counts as done, which makes re-running a whole batch safe.
 //   - Problems that affect everything (Apricot down, credentials revoked, file server gone)
-//     pause the upload instead of failing thousands of files, and it tries again by itself.
+//     pause the upload instead of failing thousands of items, and it tries again by itself.
 //   - Never two uploads to the same record at once. Verified live (2026-11-26): two simultaneous
 //     uploads into different fields of one record both return 200, but one of the files is lost.
 
 import (
-	"bufio"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 )
@@ -26,16 +26,13 @@ import (
 const (
 	jobConcurrency = 4
 	systemicLimit  = 4 // problems in a row that look like "everything is broken" before pausing
+	// Rows in a row refused for the same reason before a record upload stops (the mapping is probably wrong).
+	repeatedFailureLimit = 5
+	batchSize            = 200
 )
 
 // After such a pause, try again by itself: 1, 2, 5, 10, then every 15 minutes, for up to 3 hours.
 var autoResumeMinutes = []int{1, 2, 5, 10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15}
-
-func runsDir() string {
-	d := filepath.Join(dataDir(), "runs")
-	_ = os.MkdirAll(d, 0o755)
-	return d
-}
 
 type jobMeta struct {
 	ID             string  `json:"id"`
@@ -53,8 +50,9 @@ type jobMeta struct {
 type job struct {
 	mu           sync.Mutex
 	meta         jobMeta
-	spec         JobSpec
-	results      map[int]ItemResult
+	spec         JobSpec // without Items: those are in job_items
+	total        int
+	counts       map[string]int
 	inProgress   map[int]bool
 	completions  []time.Time
 	rejectedExts map[string]bool
@@ -62,42 +60,60 @@ type job struct {
 	runnerDone   chan struct{}
 	errorPauses  int
 	autoTimer    *time.Timer
+	failStreak   int
+	lastFail     string
 }
 
-func (j *job) dir() string { return filepath.Join(runsDir(), j.meta.ID) }
+var allStatuses = []string{"verified", "already", "skipped", "not_verified", "failed", "created", "files_missing", "check", "updated", "unchanged"}
 
-// saveMeta writes run.json. Call with j.mu held.
+func newJobState(meta jobMeta, spec JobSpec, total int) *job {
+	spec.Items = nil
+	return &job{meta: meta, spec: spec, total: total, counts: map[string]int{}, inProgress: map[int]bool{}, rejectedExts: map[string]bool{}}
+}
+
+// saveMeta saves the upload's state. Call with j.mu held.
 func (j *job) saveMeta() {
-	_ = writeJSON(filepath.Join(j.dir(), "run.json"), map[string]any{"meta": j.meta, "spec": j.spec}, false)
+	b, _ := json.Marshal(j.meta)
+	if _, err := database().Exec("UPDATE jobs SET meta = ? WHERE id = ?", string(b), j.meta.ID); err != nil {
+		fmt.Println("  The toolkit couldn't save an upload's state:", err)
+	}
 }
 
 // record saves one result straight away. Call with j.mu held.
 func (j *job) record(r ItemResult) {
-	j.results[r.N] = r
-	if f, err := os.OpenFile(filepath.Join(j.dir(), "results.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-		b, _ := json.Marshal(r)
-		_, _ = f.Write(append(b, '\n'))
-		_ = f.Close()
+	if err := saveResult(database(), j.meta.ID, r); err != nil {
+		fmt.Println("  The toolkit couldn't save a result:", err)
 	}
+	j.counts[r.Status]++
 	j.completions = append(j.completions, time.Now())
 	if len(j.completions) > 60 {
 		j.completions = j.completions[1:]
 	}
 }
 
-func (j *job) rewriteResults() {
-	var sb strings.Builder
-	ns := make([]int, 0, len(j.results))
-	for n := range j.results {
-		ns = append(ns, n)
+// recount reads the counts from the database. Call with j.mu held.
+func (j *job) recount() {
+	j.counts = map[string]int{}
+	rows, err := database().Query("SELECT status, COUNT(*) FROM job_results WHERE job_id = ? GROUP BY status", j.meta.ID)
+	if err != nil {
+		return
 	}
-	sort.Ints(ns)
-	for _, n := range ns {
-		b, _ := json.Marshal(j.results[n])
-		sb.Write(b)
-		sb.WriteByte('\n')
+	defer rows.Close()
+	for rows.Next() {
+		var s string
+		var n int
+		if rows.Scan(&s, &n) == nil {
+			j.counts[s] = n
+		}
 	}
-	_ = os.WriteFile(filepath.Join(j.dir(), "results.jsonl"), []byte(sb.String()), 0o644)
+}
+
+func (j *job) finished() int {
+	n := 0
+	for _, c := range j.counts {
+		n += c
+	}
+	return n
 }
 
 func (j *job) summary() JobSummary {
@@ -107,11 +123,11 @@ func (j *job) summary() JobSummary {
 }
 
 func (j *job) summaryLocked() JobSummary {
-	counts := map[string]int{"verified": 0, "already": 0, "skipped": 0, "not_verified": 0, "failed": 0}
-	for _, r := range j.results {
-		counts[r.Status]++
+	counts := map[string]int{}
+	for _, s := range allStatuses {
+		counts[s] = j.counts[s]
 	}
-	remaining := len(j.spec.Items) - len(j.results)
+	remaining := j.total - j.finished()
 	var perMinute *float64
 	var eta *int
 	if c := j.completions; j.meta.State == "running" && len(c) >= 3 {
@@ -133,56 +149,75 @@ func (j *job) summaryLocked() JobSummary {
 		State: j.meta.State, PausedReason: j.meta.PausedReason, PauseMessage: j.meta.PauseMessage, AutoResumeAt: autoResume,
 		ConnectionID: j.spec.ConnectionID, ConnectionName: j.meta.ConnectionName, Environment: j.meta.Environment,
 		FormName: j.spec.FormName, LocationLabel: j.spec.LocationLabel, ReplaceExisting: j.spec.ReplaceExisting,
-		Total: len(j.spec.Items), Counts: counts, InProgress: len(j.inProgress), PerMinute: perMinute, EtaSeconds: eta,
+		Total: j.total, Counts: counts, InProgress: len(j.inProgress), PerMinute: perMinute, EtaSeconds: eta, Kind: j.spec.Kind,
 	}
+}
+
+// statusFilter is the SQL condition on r.status for a page filter.
+func (j *job) statusFilter(filter string) string {
+	load := j.spec.Kind == "load"
+	switch filter {
+	case "problems":
+		return "r.status IN ('failed', 'not_verified', 'files_missing', 'check')"
+	case "skipped":
+		if load {
+			return "r.status IN ('skipped', 'already')"
+		}
+		return "r.status = 'skipped'"
+	case "done":
+		if load {
+			return "r.status IN ('verified', 'created', 'updated', 'unchanged')"
+		}
+		return "r.status IN ('verified', 'already')"
+	case "pending":
+		return "r.status IS NULL"
+	case "recent":
+		return "r.status IS NOT NULL"
+	}
+	return "1 = 1"
 }
 
 func (j *job) items(filter string, offset, limit int) (int, []JobItemView) {
 	j.mu.Lock()
-	defer j.mu.Unlock()
+	where := j.statusFilter(filter)
 	labels := map[int]string{}
 	for _, f := range j.spec.Fields {
 		labels[f.ID] = f.Label
 	}
-	var list []JobItem
-	for _, it := range j.spec.Items {
-		r, has := j.results[it.N]
-		keep := true
-		switch filter {
-		case "problems":
-			keep = has && (r.Status == "failed" || r.Status == "not_verified")
-		case "skipped":
-			keep = has && r.Status == "skipped"
-		case "done":
-			keep = has && (r.Status == "verified" || r.Status == "already")
-		case "pending":
-			keep = !has
-		case "recent":
-			keep = has
-		}
-		if keep {
-			list = append(list, it)
-		}
-	}
+	load := j.spec.Kind == "load"
+	j.mu.Unlock()
+	db := database()
+	from := "FROM job_items i LEFT JOIN job_results r ON r.job_id = i.job_id AND r.n = i.n WHERE i.job_id = ? AND " + where
+	total := 0
+	_ = db.QueryRow("SELECT COUNT(*) "+from, j.meta.ID).Scan(&total)
+	order := "i.n"
 	if filter == "recent" {
-		sort.SliceStable(list, func(a, b int) bool { return j.results[list[a].N].At > j.results[list[b].N].At })
-	}
-	total := len(list)
-	if offset > total {
-		offset = total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
+		order = "r.at DESC"
 	}
 	views := []JobItemView{}
-	for _, it := range list[offset:end] {
-		v := JobItemView{JobItem: it, FieldLabel: labels[it.FieldID]}
-		if v.FieldLabel == "" {
-			v.FieldLabel = fmt.Sprintf("Field %d", it.FieldID)
+	rows, err := db.Query("SELECT i.n, i.data, r.status, r.message, r.code, r.file, r.record_id, r.at "+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", j.meta.ID, limit, offset)
+	if err != nil {
+		return total, views
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n int
+		var data string
+		var status, message, code, file, at sql.NullString
+		var recordID sql.NullInt64
+		if rows.Scan(&n, &data, &status, &message, &code, &file, &recordID, &at) != nil {
+			continue
 		}
-		if r, ok := j.results[it.N]; ok {
-			r := r
+		it, _ := itemFrom(n, data)
+		v := JobItemView{JobItem: it}
+		if !load {
+			v.FieldLabel = labels[it.FieldID]
+			if v.FieldLabel == "" {
+				v.FieldLabel = fmt.Sprintf("Field %d", it.FieldID)
+			}
+		}
+		if status.Valid {
+			r := scanResult(status.String, message.String, code.String, file, int(recordID.Int64), at.String, it.N)
 			v.Result = &r
 		}
 		views = append(views, v)
@@ -198,7 +233,7 @@ func (j *job) start(limit int) {
 		return
 	}
 	if j.runnerDone != nil {
-		// A pause is still finishing its last few files: wait, then go again.
+		// A pause is still finishing its last few items: wait, then go again.
 		j.generation++
 		done := j.runnerDone
 		j.mu.Unlock()
@@ -213,6 +248,7 @@ func (j *job) start(limit int) {
 	j.meta.PausedReason = nil
 	j.meta.PauseMessage = ""
 	j.meta.AutoResumeAt = nil
+	j.failStreak, j.lastFail = 0, ""
 	if j.meta.StartedAt == nil {
 		j.meta.StartedAt = ptr(nowISO())
 	}
@@ -269,23 +305,23 @@ func (j *job) pauseLocked(reason, message string) {
 	j.saveMeta()
 }
 
-// retryProblems puts the problem files back in the queue and starts again.
+// retryProblems puts the problem items back in the queue and starts again.
 func (j *job) retryProblems() {
 	j.mu.Lock()
-	for n, r := range j.results {
-		if r.Status == "failed" || r.Status == "not_verified" || (r.Status == "skipped" && (r.Code == "rejected_type" || strings.HasPrefix(r.Message, "Apricot rejected"))) {
-			delete(j.results, n)
-		}
+	_, err := database().Exec(`DELETE FROM job_results WHERE job_id = ? AND (status IN ('failed', 'not_verified', 'files_missing', 'check')
+		OR (status = 'skipped' AND (code = 'rejected_type' OR message LIKE 'Apricot rejected%')))`, j.meta.ID)
+	if err != nil {
+		fmt.Println("  The toolkit couldn't reset the problem items:", err)
 	}
+	j.recount()
 	j.rejectedExts = map[string]bool{}
-	j.rewriteResults()
 	j.meta.State = "paused"
 	j.meta.FinishedAt = nil
 	j.mu.Unlock()
 	j.start(0)
 }
 
-// systemicError is a failure that is not about this one file: try it again later, and count it towards pausing.
+// systemicError is a failure that is not about this one item: try it again later, and count it towards pausing.
 type systemicError struct{ msg string }
 
 func (e *systemicError) Error() string { return e.msg }
@@ -305,37 +341,145 @@ func classify(err error) (systemic bool, message string, rejectedType bool) {
 	return true, err.Error(), false
 }
 
-func (j *job) loop(gen, limit int) {
-	j.mu.Lock()
-	var queue []JobItem
-	for _, it := range j.spec.Items {
-		if _, done := j.results[it.N]; !done && !j.inProgress[it.N] {
-			queue = append(queue, it)
-		}
-	}
-	j.mu.Unlock()
+// queued is one item waiting to be done, with its row values for record uploads.
+type queued struct {
+	item JobItem
+	row  *loadRow
+	// notBefore: an item put back after an outage waits a little before it's tried again.
+	notBefore time.Time
+}
 
-	next, started, systemicInRow := 0, 0, 0
+// itemFrom reads job_items.data. A record upload's items are just row numbers, so they're saved
+// as "" to keep the database small (a million rows), and rebuilt here.
+func itemFrom(n int, data string) (JobItem, error) {
+	if data == "" {
+		return JobItem{N: n, SheetRow: ptr(sheetRowNumber(n))}, nil
+	}
+	var it JobItem
+	err := json.Unmarshal([]byte(data), &it)
+	return it, err
+}
+
+// pendingAfter fetches up to batchSize items without a result, after item n.
+func (j *job) pendingAfter(after int) ([]queued, error) {
+	rows, err := database().Query(`SELECT i.n, i.data FROM job_items i LEFT JOIN job_results r ON r.job_id = i.job_id AND r.n = i.n
+		WHERE i.job_id = ? AND i.n > ? AND r.n IS NULL ORDER BY i.n LIMIT ?`, j.meta.ID, after, batchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []queued
+	for rows.Next() {
+		var n int
+		var data string
+		if err := rows.Scan(&n, &data); err != nil {
+			return nil, err
+		}
+		var q queued
+		if q.item, err = itemFrom(n, data); err != nil {
+			return nil, err
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+// rowSource reads a record upload's rows from the spreadsheet copy, in order, converted the way the
+// check converted them.
+type rowSource struct {
+	sheet *sheetReader
+	conv  *converter
+	keys  []MatchKey
+	field []FieldInfo
+}
+
+func (j *job) openRows() (*rowSource, error) {
+	l := j.spec.Load
+	sr, err := openSheet(l.SheetID)
+	if err != nil {
+		return nil, err
+	}
+	day, err := time.Parse("2006-01-02", l.Today)
+	if err != nil {
+		day = time.Now()
+	}
+	return &rowSource{sheet: sr, conv: newConverter(l.Fields, l.Mapping, day), keys: l.KeyFields, field: l.Fields}, nil
+}
+
+// get returns row n. Rows must be asked for in increasing order.
+func (rs *rowSource) get(n int) *loadRow {
+	cells, err := rs.sheet.row(n)
+	if err != nil {
+		return nil
+	}
+	return makeLoadRow(rs.conv, rs.keys, rs.field, cells)
+}
+
+func (j *job) loop(gen, limit int) {
+	var buffer, retry []queued
+	cursor, exhausted := -1, false
+	var rows *rowSource
+	if j.spec.Kind == "load" {
+		var err error
+		if rows, err = j.openRows(); err != nil {
+			_, msg, _ := classify(err)
+			j.mu.Lock()
+			j.pauseLocked("user", msg)
+			j.mu.Unlock()
+			return
+		}
+		defer rows.sheet.Close()
+	}
+	started, systemicInRow := 0, 0
 	attempts := map[int]int{}
-	taken := map[int]bool{}
 	busyRecords := map[int]bool{}
-	// pick returns the next item, or wait=true when everything left is for a record another upload is busy with.
-	// Call with j.mu held.
-	pick := func() (item JobItem, ok bool, wait bool) {
-		for next < len(queue) && taken[next] {
-			next++
+	// pick returns the next item, or wait=true when everything waiting is for a record another
+	// worker is busy with. Call with j.mu held.
+	pick := func() (q queued, ok, wait bool, err error) {
+		if len(buffer) < batchSize/4 && !exhausted {
+			more, err := j.pendingAfter(cursor)
+			if err != nil {
+				return queued{}, false, false, err
+			}
+			if len(more) < batchSize {
+				exhausted = true
+			}
+			for _, m := range more {
+				cursor = m.item.N
+				if rows != nil {
+					m.row = rows.get(m.item.N)
+				}
+				if !j.inProgress[m.item.N] {
+					buffer = append(buffer, m)
+				}
+			}
 		}
-		if next >= len(queue) {
-			return JobItem{}, false, false
+		// Items put back after an outage come back after a short wait, not only at the very end:
+		// a record upload's row that may have been created should be settled soon.
+		now := time.Now()
+		kept := retry[:0]
+		for _, r := range retry {
+			if !r.notBefore.After(now) || (len(buffer) == 0 && exhausted) {
+				buffer = append([]queued{r}, buffer...)
+			} else {
+				kept = append(kept, r)
+			}
 		}
-		for i := next; i < len(queue); i++ {
-			if taken[i] || busyRecords[queue[i].RecordID] {
+		retry = kept
+		if len(buffer) == 0 && len(retry) > 0 {
+			return queued{}, false, true, nil
+		}
+		if len(buffer) == 0 {
+			return queued{}, false, false, nil
+		}
+		for i, b := range buffer {
+			if b.item.RecordID != 0 && busyRecords[b.item.RecordID] {
 				continue
 			}
-			taken[i] = true
-			return queue[i], true, false
+			buffer = append(buffer[:i:i], buffer[i+1:]...)
+			return b, true, false, nil
 		}
-		return JobItem{}, false, true
+		return queued{}, false, true, nil
 	}
 
 	holdAwake()
@@ -350,7 +494,12 @@ func (j *job) loop(gen, limit int) {
 					j.mu.Unlock()
 					return
 				}
-				item, ok, wait := pick()
+				q, ok, wait, err := pick()
+				if err != nil {
+					j.pauseLocked("error", "The toolkit can't read this upload from its database.")
+					j.mu.Unlock()
+					return
+				}
 				if wait {
 					j.mu.Unlock()
 					time.Sleep(150 * time.Millisecond)
@@ -360,12 +509,15 @@ func (j *job) loop(gen, limit int) {
 					j.mu.Unlock()
 					return
 				}
+				item := q.item
 				started++
 				j.inProgress[item.N] = true
-				busyRecords[item.RecordID] = true
+				if item.RecordID != 0 {
+					busyRecords[item.RecordID] = true
+				}
 				j.mu.Unlock()
 
-				r, err := j.process(item)
+				r, err := j.process(item, q.row)
 
 				j.mu.Lock()
 				delete(j.inProgress, item.N)
@@ -374,13 +526,27 @@ func (j *job) loop(gen, limit int) {
 					j.record(r)
 					systemicInRow = 0
 					j.errorPauses = 0
+					if j.spec.Kind == "load" {
+						if r.Status == "failed" && r.Message == j.lastFail {
+							j.failStreak++
+						} else if r.Status == "failed" {
+							j.lastFail, j.failStreak = r.Message, 1
+						} else {
+							j.lastFail, j.failStreak = "", 0
+						}
+						if j.failStreak >= repeatedFailureLimit {
+							j.failStreak = 0
+							j.pauseLocked("repeated", r.Message)
+						}
+					}
 					j.mu.Unlock()
 					continue
 				}
 				systemic, msg, _ := classify(err)
 				attempts[item.N]++
 				if !systemic || attempts[item.N] >= 3 {
-					// About this file only, or it keeps failing on its own: record it and move on.
+					// About this item only, or it keeps failing on its own: record it and move on.
+					// A record upload's row stays safe: its create log says whether it was sent.
 					j.record(ItemResult{N: item.N, Status: "failed", Message: msg, At: nowISO()})
 					if !systemic {
 						systemicInRow = 0
@@ -388,8 +554,9 @@ func (j *job) loop(gen, limit int) {
 					j.mu.Unlock()
 					continue
 				}
-				// Leave it unrecorded so it is tried again on resume, and give it another go later in this upload.
-				queue = append(queue, item)
+				// Leave it unrecorded so it is tried again on resume, and give it another go in half a minute.
+				q.notBefore = time.Now().Add(30 * time.Second)
+				retry = append(retry, q)
 				started--
 				systemicInRow++
 				if systemicInRow >= systemicLimit {
@@ -412,13 +579,12 @@ func (j *job) loop(gen, limit int) {
 		return
 	}
 	switch {
-	case len(j.results) >= len(j.spec.Items):
+	case j.finished() >= j.total:
 		j.meta.State = "done"
 		j.meta.FinishedAt = ptr(nowISO())
 		j.saveMeta()
 		// Dropped-file copies are deleted once every file is safely attached.
-		s := j.summaryLocked()
-		if s.Counts["failed"]+s.Counts["not_verified"] == 0 {
+		if j.counts["failed"]+j.counts["not_verified"]+j.counts["files_missing"]+j.counts["check"] == 0 {
 			for _, id := range stagesOf(j.spec) {
 				removeStage(id)
 			}
@@ -430,7 +596,7 @@ func (j *job) loop(gen, limit int) {
 		j.meta.State = "paused"
 		j.meta.PausedReason = ptr("error")
 		if j.meta.PauseMessage == "" {
-			j.meta.PauseMessage = "Some files couldn't be processed yet. Continue to try them again."
+			j.meta.PauseMessage = "Some items couldn't be processed yet. Continue to try them again."
 		}
 		j.saveMeta()
 	}
@@ -454,7 +620,13 @@ func sameFile(existing *AttachedFile, name string, size *int64) bool {
 }
 
 // process handles one file. A returned error means "not decided": the loop classifies it.
-func (j *job) process(item JobItem) (ItemResult, error) {
+func (j *job) process(item JobItem, row *loadRow) (ItemResult, error) {
+	if j.spec.Kind == "load" {
+		if j.spec.Load.Mapping.updating() {
+			return j.processUpdate(item, row)
+		}
+		return j.processLoad(item, row)
+	}
 	done := func(status, message string, file *AttachedFile, code string) (ItemResult, error) {
 		return ItemResult{N: item.N, Status: status, Message: message, Code: code, File: file, At: nowISO()}, nil
 	}
@@ -504,60 +676,68 @@ func (j *job) process(item JobItem) (ItemResult, error) {
 		return done("skipped", fmt.Sprintf("Skipped: the record already has %q.", existing.Filename), existing, "")
 	}
 
-	// 2. Get the file.
-	data, fetchedName, err := readLocationFile(j.location(item), item.Path)
+	// 2 to 4. Get the file, upload it, and read the record back to prove it's there.
+	status, message, file, err := j.sendFile(c, item.RecordID, item.FieldID, j.location(item), item.Path, item.Name)
+	if err != nil {
+		return ItemResult{}, err
+	}
+	return done(status, message, file, "")
+}
+
+// sendFile reads one file from its location, uploads it into a field, and reads the record back to
+// prove it's there. A returned error is systemic (the location or Apricot is down): try again later.
+func (j *job) sendFile(c *ApricotClient, recordID, fieldID int, loc FileLocation, path, name string) (status, message string, file *AttachedFile, err error) {
+	ext := fileExtension(name)
+	data, fetchedName, err := readLocationFile(loc, path)
 	if err != nil {
 		if systemic, msg, _ := classify(err); systemic {
-			return ItemResult{}, &systemicError{msg}
+			return "", "", nil, &systemicError{msg}
 		}
 		var fe *FileError
 		if errors.As(err, &fe) {
-			return done("failed", fe.Msg, nil, "")
+			return "failed", fe.Msg, nil, nil
 		}
-		return done("failed", err.Error(), nil, "")
+		return "failed", err.Error(), nil, nil
 	}
-	name := item.Name
 	// Web links often end in an ID: prefer the server's file name when ours has no extension.
 	if fileExtension(name) == "" && fileExtension(fetchedName) != "" {
 		name = fetchedName
 	}
 	if len(data) > maxUploadBytes {
-		return done("failed", "This file is larger than the 10 MB limit.", nil, "")
+		return "failed", "This file is larger than the 10 MB limit.", nil, nil
 	}
 	if len(data) == 0 {
-		return done("failed", "This file is empty (0 bytes).", nil, "")
+		return "failed", "This file is empty (0 bytes).", nil, nil
 	}
 
-	// 3. Upload.
-	if err := c.uploadAttachment(item.RecordID, item.FieldID, data, name); err != nil {
+	if err := c.uploadAttachment(recordID, fieldID, data, name); err != nil {
 		systemic, msg, rejectedType := classify(err)
 		if systemic {
-			return ItemResult{}, &systemicError{msg}
+			return "", "", nil, &systemicError{msg}
 		}
 		if rejectedType && ext != "" {
 			j.mu.Lock()
 			j.rejectedExts[ext] = true
 			j.mu.Unlock()
 		}
-		return done("failed", msg, nil, "")
+		return "failed", msg, nil, nil
 	}
 
-	// 4. Read it back to prove it is there.
-	after, err := c.getRecord(item.RecordID)
+	after, err := c.getRecord(recordID)
 	if err != nil {
-		return ItemResult{}, err
+		return "", "", nil, err
 	}
 	var afterFile *AttachedFile
 	if after != nil {
-		afterFile = attachedFile(after.Attributes, item.FieldID)
+		afterFile = attachedFile(after.Attributes, fieldID)
 	}
 	if afterFile == nil {
-		return done("not_verified", "Apricot accepted the upload, but the file isn't on the record.", nil, "")
+		return "not_verified", "Apricot accepted the upload, but the file isn't on the record.", nil, nil
 	}
 	if simplify(afterFile.Filename) == simplify(name) || (afterFile.Size != nil && *afterFile.Size == int64(len(data))) {
-		return done("verified", "", afterFile, "")
+		return "verified", "", afterFile, nil
 	}
-	return done("not_verified", fmt.Sprintf("Apricot accepted the upload, but the record shows %q.", afterFile.Filename), afterFile, "")
+	return "not_verified", fmt.Sprintf("Apricot accepted the upload, but the record shows %q.", afterFile.Filename), afterFile, nil
 }
 
 // stagesOf lists the folders of dragged-in files an upload reads from.
@@ -580,50 +760,111 @@ var (
 
 // loadJobs loads saved uploads at startup. Anything that was running is "interrupted".
 func loadJobs() {
-	entries, _ := os.ReadDir(runsDir())
-	for _, e := range entries {
-		id := e.Name()
-		b, err := os.ReadFile(filepath.Join(runsDir(), id, "run.json"))
-		if err != nil {
+	rows, err := database().Query("SELECT id, meta, spec, total FROM jobs")
+	if err != nil {
+		fmt.Println("  Saved uploads can't be read:", err)
+		return
+	}
+	var loaded []*job
+	for rows.Next() {
+		var id, meta, spec string
+		var total int
+		if rows.Scan(&id, &meta, &spec, &total) != nil {
 			continue
 		}
-		var saved struct {
-			Meta jobMeta `json:"meta"`
-			Spec JobSpec `json:"spec"`
-		}
-		if err := json.Unmarshal(b, &saved); err != nil {
-			fmt.Printf("  The saved upload %s can't be read: %v\n", id, err)
+		var m jobMeta
+		var s JobSpec
+		if json.Unmarshal([]byte(meta), &m) != nil || json.Unmarshal([]byte(spec), &s) != nil {
+			fmt.Printf("  The saved upload %s can't be read.\n", id)
 			continue
 		}
-		j := &job{meta: saved.Meta, spec: saved.Spec, results: map[int]ItemResult{}, inProgress: map[int]bool{}, rejectedExts: map[string]bool{}}
-		if f, err := os.Open(filepath.Join(runsDir(), id, "results.jsonl")); err == nil {
-			sc := bufio.NewScanner(f)
-			sc.Buffer(make([]byte, 1024*1024), 4*1024*1024)
-			for sc.Scan() {
-				var r ItemResult
-				if json.Unmarshal(sc.Bytes(), &r) == nil {
-					j.results[r.N] = r
-				} // A half-written last line from a crash is ignored; that file gets done again.
-			}
-			f.Close()
+		m.ID = id
+		if s.Kind == "load" && s.Load == nil {
+			s.Load = &LoadSpec{}
 		}
+		loaded = append(loaded, newJobState(m, s, total))
+	}
+	rows.Close()
+	keep := map[string]bool{}
+	for _, j := range loaded {
+		j.mu.Lock()
+		j.recount()
 		if j.meta.State == "running" || (j.meta.State == "paused" && j.meta.PausedReason != nil && *j.meta.PausedReason == "error") {
 			j.meta.State = "interrupted"
 			j.meta.AutoResumeAt = nil
 			j.saveMeta()
 		}
-		jobs[id] = j
-	}
-	keep := map[string]bool{}
-	for _, j := range jobs {
 		if j.meta.State != "done" {
 			for _, id := range stagesOf(j.spec) {
 				keep[id] = true
 			}
 		}
+		j.mu.Unlock()
+		jobs[j.meta.ID] = j
 	}
 	cleanStaging(keep)
 }
+
+// insertJob saves a new upload with its items, in one transaction.
+func insertJob(meta jobMeta, spec JobSpec, items []JobItem) (*job, error) {
+	return insertJobItems(meta, spec, len(items), func(add func(JobItem) error) error {
+		for _, it := range items {
+			if err := add(it); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// insertJobItems saves a new upload whose items are produced one at a time by each, so a million
+// rows never sit in memory together.
+func insertJobItems(meta jobMeta, spec JobSpec, total int, each func(add func(JobItem) error) error) (*job, error) {
+	tx, err := database().Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	specOnly := spec
+	specOnly.Items = nil
+	m, _ := json.Marshal(meta)
+	s, _ := json.Marshal(specOnly)
+	if _, err := tx.Exec("INSERT INTO jobs (id, kind, created_at, meta, spec, total) VALUES (?, ?, ?, ?, ?, ?)", meta.ID, spec.Kind, meta.CreatedAt, string(m), string(s), total); err != nil {
+		return nil, err
+	}
+	ins, err := tx.Prepare("INSERT INTO job_items (job_id, n, data) VALUES (?, ?, ?)")
+	if err != nil {
+		return nil, err
+	}
+	defer ins.Close()
+	count := 0
+	err = each(func(it JobItem) error {
+		data := ""
+		if spec.Kind != "load" {
+			d, _ := json.Marshal(it)
+			data = string(d)
+		}
+		count++
+		_, err := ins.Exec(meta.ID, it.N, data)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if count != total {
+		return nil, fmt.Errorf("expected %d items, got %d", total, count)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	j := newJobState(meta, spec, total)
+	jobsMu.Lock()
+	jobs[meta.ID] = j
+	jobsMu.Unlock()
+	return j, nil
+}
+
+func newJobID() string { return time.Now().UTC().Format("2006-01-02") + "-" + newID()[:8] }
 
 func createJob(spec JobSpec) (JobSummary, error) {
 	conn := getConnection(spec.ConnectionID)
@@ -633,24 +874,14 @@ func createJob(spec JobSpec) (JobSummary, error) {
 	if len(spec.Items) == 0 {
 		return JobSummary{}, fileErr("There are no files to upload.")
 	}
-	id := time.Now().UTC().Format("2006-01-02") + "-" + newID()[:8]
 	for n := range spec.Items {
 		spec.Items[n].N = n
 	}
-	j := &job{
-		meta:    jobMeta{ID: id, CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, Environment: conn.Environment},
-		spec:    spec,
-		results: map[int]ItemResult{}, inProgress: map[int]bool{}, rejectedExts: map[string]bool{},
-	}
-	if err := os.MkdirAll(j.dir(), 0o755); err != nil {
+	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, Environment: conn.Environment}
+	j, err := insertJob(meta, spec, spec.Items)
+	if err != nil {
 		return JobSummary{}, err
 	}
-	j.mu.Lock()
-	j.saveMeta()
-	j.mu.Unlock()
-	jobsMu.Lock()
-	jobs[id] = j
-	jobsMu.Unlock()
 	return j.summary(), nil
 }
 
@@ -686,11 +917,19 @@ func deleteJob(id string) error {
 	if running {
 		return fileErr("Stop the upload before you remove it.")
 	}
+	if _, err := database().Exec("DELETE FROM jobs WHERE id = ?", id); err != nil {
+		return err
+	}
+	defer compactDatabase()
 	jobsMu.Lock()
 	delete(jobs, id)
 	jobsMu.Unlock()
 	for _, s := range stagesOf(j.spec) {
 		removeStage(s)
 	}
-	return os.RemoveAll(j.dir())
+	if j.spec.Kind == "load" && j.spec.Load != nil {
+		removeSheetIfUnused(j.spec.Load.SheetID)
+		_ = os.Remove(j.restorePath())
+	}
+	return nil
 }
