@@ -19,19 +19,27 @@ The toolkit runs on your own computer and opens in your web browser.
   - Files can be on this computer, a network drive, a synced SharePoint or OneDrive folder, in a zip
     file, on an SFTP/FTP server, or behind web links in the spreadsheet.
 
+- **Create or update records from a CSV file.** Load historical data into an Apricot form: new records,
+  or changes to existing records by record ID.
+  - Match columns to fields, and file values to the options of choice fields. Every row is checked before
+    anything changes in Apricot.
+  - Files named in the CSV file are attached to each new record.
+  - Updates keep the old values, so the changes can be undone.
+- **Reuse a job's setup.** Run a job again with a new file, or copy its choices and change them.
+
 More tools are on the way.
 
-## Big uploads
+## Big jobs
 
-Uploads run inside the toolkit, not the browser page, so you can close the page while thousands of files
-go up. Keep the toolkit window open (you can minimize it). While an upload runs:
+Jobs run inside the toolkit, not the browser page, so you can close the page while thousands of files or
+rows go up. Keep the toolkit window open (you can minimize it). While a job runs:
 
 - your computer doesn't go to sleep;
-- every finished file is saved straight away. If the toolkit or computer restarts, open **Uploads** and
-  select **Continue**: it carries on where it stopped and never uploads the same file twice;
-- if Apricot or the file server stops responding, the upload pauses and tries again by itself.
+- every finished file or row is saved straight away. If the toolkit or computer restarts, open **Jobs** and
+  select **Continue**: it carries on where it stopped and never uploads a file or creates a record twice;
+- if Apricot or the file server stops responding, the job pauses and tries again by itself.
 
-Each upload has a downloadable report. For spreadsheets, the Review step can also give back the
+Each job has a downloadable report. For spreadsheets, the Review step can also give back the
 customer's own spreadsheet with a status on every row, so problems can be fixed in Excel.
 
 ## Good to know
@@ -41,6 +49,7 @@ customer's own spreadsheet with a status on every row, so problems can be fixed 
   tells you.
 - The Apricot API can't delete attachments or bring back a file once it's replaced, so the toolkit skips
   records that already have a file unless you choose otherwise.
+- The Apricot API can't delete records either. When creating records, create 3 as a test first.
 - Your data goes directly from your computer to Apricot. Nothing passes through any other server.
 - Apricot secrets and SFTP/FTP passwords are kept in your computer's secure credential store.
 - To use files in SharePoint, open the library in your browser and click **Sync**. It then appears as a
@@ -52,7 +61,7 @@ Bonterra does not support this toolkit. For help:
 
 - **Questions, problems and ideas:** [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
 - **Problems with Apricot itself** (not this toolkit): contact Bonterra support as usual.
-- **Before a big job in Production,** try it in your Sandbox and use the "Upload 3 files as a test" option.
+- **Before a big job in Production,** try it in your Sandbox, and use the option to do 3 as a test first.
 
 ## Disclaimer
 

@@ -46,7 +46,7 @@ The installer adds **Apricot Admin Toolkit** to the **Applications** folder in y
    - **Windows:** from your desktop or the Start menu.
    - **Mac:** from the Applications folder in your home folder.
 2. A small toolkit window opens, and your browser opens at **http://localhost:4317**. You can bookmark it.
-3. Keep the toolkit window open while you work and while uploads run. You can minimize it.
+3. Keep the toolkit window open while you work and while jobs run. You can minimize it.
 4. When you are done, close the toolkit window.
 
 If the browser doesn't open by itself, go to **http://localhost:4317**.
@@ -63,7 +63,7 @@ The secret is kept in your computer's secure credential store: Windows Credentia
 1. Close the toolkit window if it's open.
 2. Run the same install line again ([Windows](#install-on-windows), [Mac](#install-on-a-mac)).
 
-Your saved connections, file servers and uploads are kept.
+Your saved connections, file servers and jobs are kept.
 
 - **Which version do I have?** It's shown at the bottom of the toolkit's sidebar.
 - **What changed?** See the [release notes](release-notes/).
@@ -77,7 +77,7 @@ Your saved connections, file servers and uploads are kept.
 1. Close the toolkit window.
 2. Delete the folder `%LOCALAPPDATA%\Programs\ApricotAdminToolkit`. To find it, paste the path into the File Explorer address bar.
 3. Delete the **Apricot Admin Toolkit** shortcuts from your desktop and Start menu.
-4. Optional, to also remove your settings and upload history: delete `%LOCALAPPDATA%\ApricotAdminToolkit`.
+4. Optional, to also remove your settings and job history: delete `%LOCALAPPDATA%\ApricotAdminToolkit`.
 5. Optional, to also remove saved secrets: open **Credential Manager** › **Windows Credentials** and remove the entries for **Apricot Admin Toolkit**.
 
 **Mac**
@@ -85,5 +85,5 @@ Your saved connections, file servers and uploads are kept.
 1. Close the toolkit window.
 2. Delete the hidden folder `.apricot-admin-toolkit` in your home folder. In Finder, press **⌘ Shift .** to show hidden folders.
 3. Delete **Apricot Admin Toolkit** from the Applications folder in your home folder.
-4. Optional, to also remove your settings and upload history: delete `~/Library/Application Support/Apricot Admin Toolkit`.
+4. Optional, to also remove your settings and job history: delete `~/Library/Application Support/Apricot Admin Toolkit`.
 5. Optional, to also remove saved secrets: open **Keychain Access**, search for **Apricot Admin Toolkit**, and delete the entries.
