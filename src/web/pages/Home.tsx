@@ -1,6 +1,6 @@
 import { ArrowRight, FilePlus2, Paperclip } from "lucide-react";
-import { Badge, Card, PageHeader } from "../components/ui";
-import { RunCard } from "./Runs";
+import { Card, PageHeader } from "../components/ui";
+import { RunCard } from "./jobs/JobsList";
 import type { Connection, JobSummary } from "../../shared/types";
 
 export function HomePage({ go, connection, runs }: { go: (r: string) => void; connection: Connection; runs: JobSummary[] }) {
@@ -29,17 +29,20 @@ export function HomePage({ go, connection, runs }: { go: (r: string) => void; co
             </p>
           </Card>
         </button>
-        <Card className="p-6 h-full opacity-70">
-          <div className="size-11 rounded-xl bg-stone-100 text-stone-500 grid place-items-center mb-4">
-            <FilePlus2 className="size-5" />
-          </div>
-          <div className="font-semibold text-stone-900 flex items-center gap-2">
-            Create records with files <Badge>Coming soon</Badge>
-          </div>
-          <p className="text-sm text-stone-500 mt-1.5 leading-relaxed">
-            Make new records from a spreadsheet, and attach their files.
-          </p>
-        </Card>
+        <button onClick={() => go("records")} className="text-left group cursor-pointer">
+          <Card className="p-6 h-full transition group-hover:ring-brand-300 group-hover:shadow-md">
+            <div className="size-11 rounded-xl bg-brand-100 text-brand-700 grid place-items-center mb-4">
+              <FilePlus2 className="size-5" />
+            </div>
+            <div className="font-semibold text-stone-900 flex items-center gap-2">
+              Create or update records
+              <ArrowRight className="size-4 opacity-0 -translate-x-1 transition group-hover:opacity-100 group-hover:translate-x-0" />
+            </div>
+            <p className="text-sm text-stone-500 mt-1.5 leading-relaxed">
+              Load a CSV file of historical data into a form as new records, or change existing records by record ID. Files can come along.
+            </p>
+          </Card>
+        </button>
       </div>
     </div>
   );

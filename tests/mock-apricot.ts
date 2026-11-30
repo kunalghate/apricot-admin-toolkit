@@ -30,7 +30,8 @@ const loadFields = () => {
     id,
     type: "fields",
     attributes: {
-      label, field_type_id: type, active: 1, is_hidden: 0, is_readonly: 0, is_required: 0, is_duplicate: 0, sort_order: order, ...more,
+      label, field_type_id: type, active: 1, is_hidden: 0, is_readonly: 0, is_required: 0, is_duplicate: 0, sort_order: order,
+      section_id: order <= 6 ? 1 : order <= 11 ? 2 : 3, ...more,
       field_options: options.map((value, i) => ({ id: id * 100 + i, value, sort_order: i })),
       field_properties: Object.entries(props).map(([type, value]) => ({ type, value })),
     },
@@ -235,6 +236,8 @@ if (import.meta.main) {
             meta: { "total-pages": 1 },
           });
         if (p === `/v1/apricot/forms/${LOAD_FORM}/fields`) return Response.json({ data: loadFields(), meta: { "total-pages": 1 } });
+        if (p === `/v1/apricot/forms/${LOAD_FORM}`)
+          return Response.json({ data: [{ id: LOAD_FORM, attributes: { name: "Mock Students (create test)", sections: [{ id: 1, name: "Student Information", sort_order: 1 }, { id: 2, name: "Contact Information", sort_order: 2 }, { id: 3, name: "Documents", sort_order: 3 }] } }] });
         if (p === `/v1/apricot/forms/${LOAD_FORM}/userPrograms` || p === `/v1/apricot/forms/${FORM}/userPrograms`) return Response.json({ meta: { count: 0 }, data: [] });
 
         if (p === "/v1/apricot/records" && req.method === "POST") return createRecord(req);

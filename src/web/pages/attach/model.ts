@@ -1,7 +1,8 @@
 import type { FileItem } from "../../lib/files";
 import type { Resolution, Sheet } from "../../lib/mapping";
 import { fileExtension, fileTypeRisk, isImageFile, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "../../../shared/fields";
-import type { FileLocation, RecordMatch } from "../../../shared/types";
+import type { AttachSetup, FileLocation, RecordMatch } from "../../../shared/types";
+import type { PickedFiles } from "../../components/LocationPicker";
 
 /** What the Files step hands to the Match step. */
 export interface Source {
@@ -25,6 +26,42 @@ export interface SheetSource {
   colLocation: number[];
   /** The Files step's own choices, so going Back keeps them. */
   pickState?: unknown;
+}
+
+/** What the Match step chose. Kept on the job, so another job can start from it. */
+export interface MatchChoice {
+  matchBy: "record_id" | "fields";
+  identKeys: string[];
+  identLabels: string[];
+  /** File names: where each identifier comes from (PartSource ids). */
+  nameSources?: string[];
+  /** Spreadsheet: the column with each identifier. */
+  identCols?: number[];
+}
+
+/** An earlier job's choices, for the steps to start from. */
+export interface AttachPreset {
+  saved?: AttachSetup;
+  jobId: string;
+  createdAt: string;
+  /** The job's file locations, listed again. Null when they couldn't be: dropped files, or a folder that's gone. */
+  places: (PickedFiles | null)[];
+  labels: string[];
+}
+
+/** The setup to keep on a new job. */
+export function attachSetupOf(fileFieldId: number, source: Source, choice: MatchChoice): AttachSetup {
+  const sheet = source.sheet;
+  return {
+    fileFieldId,
+    link: source.mode,
+    matchBy: choice.matchBy,
+    identKeys: choice.identKeys,
+    identLabels: choice.identLabels,
+    nameSources: source.mode === "names" ? choice.nameSources : undefined,
+    fileColumns: sheet?.fileCols.map((c, j) => ({ column: sheet.sheet.header[c.col] ?? "", fieldId: c.fieldId, loc: sheet.colLocation[j] ?? -1 })),
+    identColumns: sheet ? (choice.identCols ?? []).map((c) => sheet.sheet.header[c] ?? "") : undefined,
+  };
 }
 
 /** One file going into one field on one record. */

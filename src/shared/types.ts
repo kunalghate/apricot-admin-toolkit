@@ -37,7 +37,17 @@ export interface FieldInfo {
   options: { id: number; value: string }[];
   /** Field settings from Apricot that matter for values, e.g. char_limit, phone_type, require_city. */
   props: Record<string, string>;
+  /** What the field takes when records are created or updated (worked out by the server). */
+  kind?: FieldKind;
+  /** Name and address fields: the parts, e.g. first/middle/last. */
+  parts?: string[];
+  /** Why the toolkit can't fill this field. */
+  cantFill?: "apricot" | "api" | "unsupported" | "locked" | "hidden" | "inactive";
 }
+
+export type FieldKind =
+  | "text" | "longtext" | "name" | "number" | "date" | "time" | "email" | "phone" | "url" | "ssn" | "zip" | "state"
+  | "address" | "choice" | "multi" | "file";
 
 export interface FormDetail {
   form: FormSummary;
@@ -148,12 +158,57 @@ export interface JobSpec {
   locationLabel: string;
   /** When files come from several places (e.g. one folder per spreadsheet column). location = locations[0]. */
   locations?: FileLocation[];
+  /** A label for each of locations. */
+  locationLabels?: string[];
   fields: { id: number; label: string; imageOnly: boolean }[];
   replaceExisting: boolean;
   items: JobItem[];
   /** "load" for creating records from a spreadsheet. Missing for attaching files. */
   kind?: "load";
   load?: LoadSpec;
+  /** Attach jobs: how the files were matched to records, so another job can start from it. */
+  attach?: AttachSetup;
+}
+
+/** How an attach job matched files to records. Spreadsheet columns are kept by name. */
+export interface AttachSetup {
+  fileFieldId: number;
+  link: "names" | "sheet";
+  matchBy: "record_id" | "fields";
+  /** matchBy "fields": the identifying fields, as identifier keys, and their names. */
+  identKeys: string[];
+  identLabels: string[];
+  /** link "names": where each identifier comes from in a file name (a PartSource id). */
+  nameSources?: string[];
+  /** link "sheet": the file columns, the field each goes into, and its place in the job's locations (-1: links or full paths). */
+  fileColumns?: { column: string; fieldId: number; loc: number }[];
+  /** link "sheet": the column with each identifier. */
+  identColumns?: string[];
+}
+
+/** What a job was set up with, so another job can start from the same choices. */
+export interface JobSetup {
+  kind: "load" | "attach";
+  connectionId: string;
+  formId: number;
+  formName: string;
+  replaceExisting: boolean;
+  locations: { location: FileLocation; label: string }[];
+  /** The names of the fields the job filled, as they were then. */
+  fieldLabels: Record<string, string>;
+  // Record jobs
+  mode?: "create" | "update";
+  /** The file's column names; mapping refers to them by position. */
+  columns?: string[];
+  mapping?: LoadMapping;
+  fileLocations?: Record<string, number>;
+  programs?: number[];
+  sheetId?: string;
+  sheetName?: string;
+  /** The toolkit still has its copy of the job's CSV file. */
+  sheetAvailable?: boolean;
+  // Attach jobs
+  attach?: AttachSetup;
 }
 
 /** A record upload's settings. The rows themselves stay in the toolkit's CSV copy of the spreadsheet. */
@@ -162,6 +217,8 @@ export interface LoadSpec {
   sheetId: string;
   sheetName: string;
   programs?: number[];
+  /** The file's column names. mapping refers to columns by position in this list. */
+  columns?: string[];
   /** Fields that find a row's record in Apricot again, usually the form's duplicate-check fields. */
   keyFields: { key: string; kind: "text" | "date" }[];
   mapping: LoadMapping;
@@ -258,6 +315,8 @@ export interface CheckSummary {
   sheetId: string;
   formId: number;
   today: string;
+  /** Where the file fields' files are (labels for the screen). */
+  locationLabels?: string[];
 }
 
 export interface CheckProblem {
@@ -276,10 +335,6 @@ export interface LoadRequest {
   programs?: number[];
   /** Updating: replace a file the record already has. */
   replaceExisting?: boolean;
-  fileLocations?: Record<string, number>;
-  locationLabel?: string;
-  location?: FileLocation;
-  locations?: FileLocation[];
 }
 
 export type ItemStatus =
@@ -319,6 +374,7 @@ export interface JobSummary {
   connectionId: string;
   connectionName: string;
   environment: Environment;
+  formId: number;
   formName: string;
   locationLabel: string;
   replaceExisting: boolean;
@@ -330,6 +386,8 @@ export interface JobSummary {
   etaSeconds: number | null;
   /** "load" for record uploads. */
   kind?: "load";
+  /** Record uploads: creating new records or updating existing ones. */
+  mode?: "create" | "update";
 }
 
 export interface JobItemView extends JobItem {

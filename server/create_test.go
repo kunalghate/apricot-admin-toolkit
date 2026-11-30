@@ -55,7 +55,7 @@ func (f *fakeApricot) handler(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"id": id, "attributes": map[string]any{"label": label, "field_type_id": typ, "active": 1, "is_required": req, "is_duplicate": dup, "sort_order": id, "field_options": o, "field_properties": []any{}}}
 		}
 		reply(200, map[string]any{"data": []any{
-			field(1, 5, "Name", 1, 1), field(2, 17, "Date of Birth", 1, 1), field(3, 23, "Sport", 1, 0, "Football", "Soccer"), field(4, 1, "Notes", 0, 0),
+			field(1, 5, "Name", 1, 1), field(2, 17, "Date of Birth", 1, 1), field(3, 23, "Sport", 1, 0, "Football", "Soccer"), field(4, 1, "Notes", 0, 0), field(5, 29, "Consent Form", 0, 0),
 		}})
 	case p == "/v1/apricot/records" && r.Method == "POST":
 		f.posts++
@@ -215,7 +215,7 @@ func checkRows(t *testing.T, c *ApricotClient, csvText string, m LoadMapping) Ch
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := startCheck(c, "test-conn", testForm, sheet.ID, m, nil)
+	s, err := startCheck(c, "test-conn", testForm, sheet.ID, m, nil, CheckFiles{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func checkRows(t *testing.T, c *ApricotClient, csvText string, m LoadMapping) Ch
 
 func startLoad(t *testing.T, c *ApricotClient, check CheckSummary) *job {
 	t.Helper()
-	s, err := createLoadJob(c, "test-conn", LoadRequest{CheckID: check.ID, FormName: "Test"}, FileLocation{Kind: "web"}, nil)
+	s, err := createLoadJob(c, "test-conn", LoadRequest{CheckID: check.ID, FormName: "Test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestCheckFindsProblems(t *testing.T) {
 	_, c := setupLoadTest(t)
 	check := checkRows(t, c, csvOf(
 		[]string{"Jane", "Doe", "2010-03-04", "Football"},
-		[]string{"Sam", "Lee", "", "Soccer"},          // required date missing
+		[]string{"Sam", "Lee", "", "Soccer"},            // required date missing
 		[]string{"JANE", "doe", "2010-03-04", "Soccer"}, // the same person as row 2
 		[]string{"Ana", "Silva", "2012-05-06", "Chess"},
 		[]string{"", "", "", ""},
@@ -414,7 +414,7 @@ func TestLoadRefusesChangedForm(t *testing.T) {
 	_, c := setupLoadTest(t)
 	check := checkRows(t, c, csvOf([]string{"Jane", "Doe", "2010-03-04", "Football"}), testMapping)
 	database().Exec("UPDATE checks SET fields = REPLACE(fields, 'Soccer', 'Rugby') WHERE id = ?", check.ID)
-	_, err := createLoadJob(c, "test-conn", LoadRequest{CheckID: check.ID}, FileLocation{Kind: "web"}, nil)
+	_, err := createLoadJob(c, "test-conn", LoadRequest{CheckID: check.ID})
 	if err == nil || !strings.Contains(err.Error(), "changed") {
 		t.Fatalf("want a refusal because the form changed, got %v", err)
 	}
@@ -495,7 +495,7 @@ func TestMigrateJSONFiles(t *testing.T) {
 	t.Setenv("APRICOT_TOOLKIT_DATA", dir)
 	resetDatabase()
 	t.Cleanup(resetDatabase)
-	conns := `{"connections":[{"id":"c1","name":"Sandbox","environment":"sandbox","orgId":"5121","userLabel":null,"clientIdHint":"abcd","createdAt":"2026-11-01T00:00:00.000Z","clientId":"client-abcd"}]}`
+	conns := `{"connections":[{"id":"c1","name":"Sandbox","environment":"sandbox","orgId":"1000","userLabel":null,"clientIdHint":"abcd","createdAt":"2026-11-01T00:00:00.000Z","clientId":"client-abcd"}]}`
 	servers := `[{"id":"s1","name":"Files","protocol":"sftp","host":"h","port":22,"username":"u","auth":"password","hostKey":null,"createdAt":"2026-11-01T00:00:00.000Z"}]`
 	_ = os.WriteFile(filepath.Join(dir, "connections.json"), []byte(conns), 0o600)
 	_ = os.WriteFile(filepath.Join(dir, "file-servers.json"), []byte(servers), 0o644)
@@ -506,7 +506,7 @@ func TestMigrateJSONFiles(t *testing.T) {
 		"items":[{"n":0,"path":"a.pdf","name":"a.pdf","size":1,"recordId":5,"recordLabel":"Jane","fieldId":20},{"n":1,"path":"b.pdf","name":"b.pdf","size":1,"recordId":6,"recordLabel":"Sam","fieldId":20}]}}`), 0o644)
 	_ = os.WriteFile(filepath.Join(run, "results.jsonl"), []byte(`{"n":0,"status":"verified","at":"2026-11-01T00:01:00.000Z","file":{"filename":"a.pdf","size":1}}`+"\n"+`{"n":1,"stat`), 0o644)
 
-	if l := listConnections(); len(l) != 1 || l[0].Name != "Sandbox" || *l[0].OrgID != "5121" {
+	if l := listConnections(); len(l) != 1 || l[0].Name != "Sandbox" || *l[0].OrgID != "1000" {
 		t.Fatalf("connections %+v", l)
 	}
 	if c := getConnection("c1"); c == nil || c.ClientID != "client-abcd" {
@@ -536,10 +536,25 @@ func TestMigrateJSONFiles(t *testing.T) {
 			t.Errorf("%s should be kept as a backup: %v", f, err)
 		}
 	}
-	// A second start finds nothing to migrate and keeps everything.
+	// Later starts find nothing to migrate: no copies of the upload, nothing lost.
+	for i := 0; i < 3; i++ {
+		resetDatabase()
+		if l := listConnections(); len(l) != 1 {
+			t.Fatalf("after restart %d: %+v", i+1, l)
+		}
+		var n int
+		_ = database().QueryRow("SELECT COUNT(*) FROM jobs").Scan(&n)
+		if n != 1 {
+			t.Fatalf("after restart %d there are %d jobs, want 1", i+1, n)
+		}
+	}
+	// A database with copies from the faulty test build is repaired.
+	_, _ = database().Exec(`INSERT INTO jobs (id, kind, created_at, meta, spec, total) VALUES ('2026-11-01-abcd1234.migrated', '', '', '{}', '{}', 0)`)
 	resetDatabase()
-	if l := listConnections(); len(l) != 1 {
-		t.Fatalf("after a restart: %+v", l)
+	var n int
+	_ = database().QueryRow("SELECT COUNT(*) FROM jobs").Scan(&n)
+	if n != 1 {
+		t.Fatalf("copies weren't removed: %d jobs", n)
 	}
 }
 
@@ -562,5 +577,63 @@ func TestRemovingAnUploadFreesSpace(t *testing.T) {
 	compactDatabase()
 	if after := pages(); after >= before {
 		t.Fatalf("the database didn't shrink: %d pages before, %d after", before, after)
+	}
+}
+
+func TestCheckFindsMissingFiles(t *testing.T) {
+	_, c := setupLoadTest(t)
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "2019"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "2019", "jane.pdf"), []byte("%PDF-1.4 a"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "sam.pdf"), []byte("%PDF-1.4 b"), 0o644)
+	text := "First,Last,DOB,Sports,File\nJane,Doe,2010-03-04,Football,jane.pdf\nSam,Lee,2011-04-05,Soccer,sam.pdf\nAna,Silva,2012-05-06,Soccer,ana.pdf\n"
+	sheet, err := importSheet("people.csv", strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := testMapping
+	m.Fields = append(append([]FieldMap{}, m.Fields...), FieldMap{FieldID: 5, Column: col(4)})
+	// Without a location, the file field is a mapping problem.
+	s, _ := startCheck(c, "test-conn", testForm, sheet.ID, m, nil, CheckFiles{})
+	if len(s.MappingProblems) != 1 || !strings.Contains(s.MappingProblems[0].Message, "where the files are") {
+		t.Fatalf("mapping problems %+v", s.MappingProblems)
+	}
+	s, err = startCheck(c, "test-conn", testForm, sheet.ID, m, nil, CheckFiles{Locations: []FileLocation{{Kind: "computer", Root: dir}}, Labels: []string{dir}, FileLocations: map[int]int{5: 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for s.State == "running" {
+		time.Sleep(10 * time.Millisecond)
+		s, _ = checkStatus(s.ID)
+	}
+	if s.Ready != 2 || s.WithProblems != 1 {
+		t.Fatalf("summary %+v", s)
+	}
+	_, list, _ := checkProblems(s.ID, nil, 0, 10)
+	if len(list) != 1 || list[0].SheetRow != 4 || list[0].Message != "Isn't in the location." {
+		t.Fatalf("problems %+v", list)
+	}
+	j := startLoad(t, c, s)
+	if p, ok := j.resolveFile(0, "jane.pdf"); !ok || p != "2019/jane.pdf" {
+		t.Fatalf("the upload should find jane.pdf in 2019/ from the check's list, got %q %v", p, ok)
+	}
+	if j.spec.LocationLabel != dir {
+		t.Errorf("location label %q", j.spec.LocationLabel)
+	}
+}
+
+func TestJobSetupKeepsColumnsAndLocations(t *testing.T) {
+	j := &job{spec: JobSpec{ConnectionID: "c", FormID: 7, FormName: "F", Kind: "",
+		Locations:     []FileLocation{{Kind: "computer", Root: "/a"}, {Kind: "web"}},
+		LocationLabel: "/a + the web links", Attach: []byte(`{"fileFieldId":5}`)}}
+	s := j.setup()
+	if s.Kind != "attach" || len(s.Locations) != 2 || s.Locations[0].Label != "/a" || s.Locations[1].Label != "the web links" || string(s.Attach) != `{"fileFieldId":5}` {
+		t.Fatalf("attach setup: %+v", s)
+	}
+	j = &job{spec: JobSpec{FormID: 7, Kind: "load", Location: FileLocation{Kind: "web"},
+		Load: &LoadSpec{SheetID: "gone", Columns: []string{"Name", "DOB"}, Mapping: LoadMapping{Fields: []FieldMap{{FieldID: 1, Column: ptr(1)}}}}}}
+	s = j.setup()
+	if s.Kind != "load" || s.Mode != "create" || len(s.Columns) != 2 || s.Mapping == nil || len(s.Locations) != 0 || s.SheetAvailable {
+		t.Fatalf("load setup: %+v", s)
 	}
 }

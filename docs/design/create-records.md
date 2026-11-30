@@ -20,7 +20,7 @@ design is about catching mistakes before anything is created.
 ## 2. What we know about Apricot
 
 Sources: the official API reference (developer.bonterra.network/docs/apricot, which has an OpenAPI spec),
-Bonterra community articles, read-only checks against our Sandbox (org 5121: 59 forms, 1,123 fields), and
+Bonterra community articles, read-only checks against a Sandbox organization (59 forms, 1,123 fields), and
 tests on the test form **Student Profile - Kunal** (form 118, 29 November 2026; section 10).
 "Verified" means we saw it on the live API. "Documented" means the API reference says so, but we haven't
 tested it. "Unknown" goes on the test list in section 10.

@@ -196,7 +196,7 @@ func (j *job) processLoad(item JobItem, row *loadRow) (ItemResult, error) {
 		return ItemResult{N: item.N, Status: status, Message: message, RecordID: recordID, At: nowISO()}, nil
 	}
 	if row == nil {
-		return done("failed", "This row can't be read from the toolkit's copy of the spreadsheet.", 0)
+		return done("failed", "This row can't be read from the toolkit's copy of the CSV file.", 0)
 	}
 	wasSent, recordID, err := j.createState(item.N)
 	if err != nil {
@@ -300,10 +300,16 @@ func (j *job) processLoad(item JobItem, row *loadRow) (ItemResult, error) {
 				continue
 			}
 		}
-		loc := j.spec.Location
+		loc, li := j.spec.Location, 0
 		if i, ok := j.spec.Load.FileLocations[f.FieldID]; ok && i >= 0 && i < len(j.spec.Locations) {
-			loc = j.spec.Locations[i]
+			loc, li = j.spec.Locations[i], i
 		}
+		found, ok := j.resolveFile(li, f.Path)
+		if !ok {
+			fail("the file isn't in the location, or several folders have a file with this name")
+			continue
+		}
+		f.Path = found
 		status, msg, _, err := j.sendFile(c, recordID, f.FieldID, loc, f.Path, f.Name)
 		if err != nil {
 			return ItemResult{}, err // the record is logged as created, so the next try only does the files
@@ -400,12 +406,10 @@ type LoadRequest struct {
 	Programs []int  `json:"programs"`
 	// Updating: replace a file the record already has.
 	ReplaceExisting bool `json:"replaceExisting"`
-	// File fields: field ID → index in locations.
-	FileLocations map[int]int `json:"fileLocations"`
-	LocationLabel string      `json:"locationLabel"`
 }
 
-func createLoadJob(c *ApricotClient, connectionID string, req LoadRequest, location FileLocation, locations []FileLocation) (JobSummary, error) {
+// createLoadJob starts an upload from a finished check: its rows, its field choices, and its file locations.
+func createLoadJob(c *ApricotClient, connectionID string, req LoadRequest) (JobSummary, error) {
 	conn := getConnection(connectionID)
 	if conn == nil {
 		return JobSummary{}, fileErr("This connection no longer exists.")
@@ -434,11 +438,12 @@ func createLoadJob(c *ApricotClient, connectionID string, req LoadRequest, locat
 	if formChanged(chk.Fields, fields) {
 		return JobSummary{}, fileErr("The form changed in Apricot since the check. Check the rows again.")
 	}
-	for id, i := range req.FileLocations {
-		if i < 0 || i >= len(locations) {
-			return JobSummary{}, fileErr(fmt.Sprintf("The files for field %d point to an unknown location.", id))
-		}
+	locations := chk.Summary.Locations
+	location := FileLocation{Kind: "web"} // no files: the location is never used
+	if len(locations) > 0 {
+		location = locations[0]
 	}
+	label := strings.Join(chk.Summary.LocationLabels, " + ")
 	sheet, err := getSheet(chk.SheetID)
 	if err != nil {
 		return JobSummary{}, err
@@ -447,16 +452,22 @@ func createLoadJob(c *ApricotClient, connectionID string, req LoadRequest, locat
 	if err != nil {
 		return JobSummary{}, err
 	}
+	if label == "" {
+		label = sheet.Name
+	}
 	spec := JobSpec{ConnectionID: connectionID, FormID: chk.FormID, FormName: req.FormName, Location: location, Locations: locations,
-		LocationLabel: req.LocationLabel, Kind: "load", Fields: []JobField{}, ReplaceExisting: req.ReplaceExisting,
-		Load: &LoadSpec{CheckID: chk.ID, SheetID: chk.SheetID, SheetName: sheet.Name, Programs: req.Programs, KeyFields: chk.Keys,
-			Mapping: chk.Mapping, Fields: chk.Fields, Today: chk.Today, FileLocations: req.FileLocations}}
+		LocationLabel: label, LocationLabels: chk.Summary.LocationLabels, Kind: "load", Fields: []JobField{}, ReplaceExisting: req.ReplaceExisting,
+		Load: &LoadSpec{CheckID: chk.ID, SheetID: chk.SheetID, SheetName: sheet.Name, Columns: sheet.Columns, Programs: req.Programs, KeyFields: chk.Keys,
+			Mapping: chk.Mapping, Fields: chk.Fields, Today: chk.Today, FileLocations: chk.Summary.FileLocations}}
 	for _, f := range fields {
 		if k, _ := fieldKind(f); k == kindFile {
 			spec.Fields = append(spec.Fields, JobField{ID: f.ID, Label: f.Label, ImageOnly: f.TypeID == fieldTypeImage})
 		}
 	}
 	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, Environment: conn.Environment}
+	if err := copyFileIndex(chk.ID, meta.ID); err != nil {
+		return JobSummary{}, err
+	}
 	j, err := insertJobItems(meta, spec, sheet.RowCount-len(skip), func(add func(JobItem) error) error {
 		for n := 0; n < sheet.RowCount; n++ {
 			if !skip[n] {

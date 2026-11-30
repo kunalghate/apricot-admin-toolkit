@@ -1,6 +1,6 @@
 {
   "name": "apricot-admin-toolkit",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
@@ -11,6 +11,7 @@
     "test": "bun test tests/ && bun scripts/go.ts test ./..."
   },
   "dependencies": {
+    "@tanstack/react-table": "^9.3.1",
     "lucide-react": "^1.79.0",
     "papaparse": "^5.7.1",
     "react": "^19.3.1",

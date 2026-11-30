@@ -101,7 +101,9 @@ func newConverter(fields []FieldInfo, m LoadMapping, today time.Time) *converter
 func checkMapping(fields []FieldInfo, m LoadMapping, columns int) []MappingProblem {
 	c := newConverter(fields, m, time.Now())
 	var out []MappingProblem
-	bad := func(id int, msg string, a ...any) { out = append(out, MappingProblem{FieldID: id, Message: fmt.Sprintf(msg, a...)}) }
+	bad := func(id int, msg string, a ...any) {
+		out = append(out, MappingProblem{FieldID: id, Message: fmt.Sprintf(msg, a...)})
+	}
 	col := func(id, n int) bool {
 		if n < 0 || n >= columns {
 			bad(id, "The spreadsheet doesn't have column %d.", n+1)
@@ -488,6 +490,11 @@ func (c *converter) convertValue(f FieldInfo, kind string, fm FieldMap, raw stri
 			return nil, ""
 		}
 		if !ok {
+			// A field that accepts other answers takes the value as it's written (verified: Apricot
+			// stores it as sent).
+			if f.Props["allow_other"] == "1" {
+				return raw, ""
+			}
 			return nil, "Isn't one of the options."
 		}
 		return opt, ""
@@ -557,6 +564,9 @@ func (c *converter) splitAnswers(f FieldInfo, fm FieldMap, raw string) (picked, 
 			continue
 		}
 		opt, ok, empty := c.resolveOption(f, fm, piece)
+		if !ok && !empty && f.Props["allow_other"] == "1" {
+			opt, ok = piece, true // an "Other" answer, as it's written
+		}
 		switch {
 		case empty:
 		case ok:
@@ -711,7 +721,7 @@ var (
 	reShortDate = regexp.MustCompile(`^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$`)
 	reSerial    = regexp.MustCompile(`^\d{5}(\.\d+)?$`)
 	months      = map[string]int{"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12}
-	reWordDate1 = regexp.MustCompile(`^(\d{1,2})[ -]([A-Za-z]+)\.?[ ,-]*(\d{4})$`)       // 4 Mar 2010
+	reWordDate1 = regexp.MustCompile(`^(\d{1,2})[ -]([A-Za-z]+)\.?[ ,-]*(\d{4})$`)                 // 4 Mar 2010
 	reWordDate2 = regexp.MustCompile(`^([A-Za-z]+)\.?[ -](\d{1,2})(?:st|nd|rd|th)?,?[ -](\d{4})$`) // March 4, 2010
 )
 

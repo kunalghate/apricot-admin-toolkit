@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -96,8 +97,145 @@ func serveDownload(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Section is a part of a form, as the Form Designer shows it.
+type Section struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Order int    `json:"order"`
+}
+
+func (c *ApricotClient) sections(formID int) ([]Section, error) {
+	body, err := c.request("GET", fmt.Sprintf("/forms/%d", formID), requestOpts{query: url.Values{"include": {"all"}}})
+	if err != nil {
+		return nil, err
+	}
+	out := []Section{}
+	list, _ := attrsOf(firstResource(body))["sections"].([]any)
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		if m == nil {
+			continue
+		}
+		name := stringify(m["name"])
+		if name == "" {
+			name = stringify(m["label"])
+		}
+		out = append(out, Section{ID: toInt(m["id"]), Name: name, Order: toInt(m["sort_order"])})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].Order < out[b].Order })
+	return out, nil
+}
+
+// ColumnValue is one distinct value of a column, and how many rows have it.
+type ColumnValue struct {
+	Value string `json:"value"`
+	Rows  int    `json:"rows"`
+}
+
+const maxDistinct = 300
+
+// columnValues counts the distinct values of a column (each answer separately when sep is set).
+// Values are compared without case and spaces, the way option matching compares them.
+func columnValues(sheetID string, column int, sep string, empty map[string]bool) ([]ColumnValue, int, error) {
+	sr, err := openSheet(sheetID)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer sr.Close()
+	counts := map[string]*ColumnValue{}
+	distinct := 0
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" || empty[strings.ToLower(v)] {
+			return
+		}
+		k := looseKey(v)
+		if k == "" {
+			k = v
+		}
+		if c, ok := counts[k]; ok {
+			c.Rows++
+			return
+		}
+		distinct++
+		if len(counts) < maxDistinct*10 {
+			counts[k] = &ColumnValue{Value: v, Rows: 1}
+		}
+	}
+	err = sr.each(func(n int, row []string) error {
+		if column >= len(row) {
+			return nil
+		}
+		cell := row[column]
+		if sep == "" {
+			add(cell)
+			return nil
+		}
+		if sep == "\n" {
+			for _, p := range strings.FieldsFunc(cell, func(r rune) bool { return r == '\n' || r == '\r' }) {
+				add(p)
+			}
+			return nil
+		}
+		for _, p := range strings.Split(cell, sep) {
+			add(p)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]ColumnValue, 0, len(counts))
+	for _, c := range counts {
+		out = append(out, *c)
+	}
+	sort.SliceStable(out, func(a, b int) bool {
+		if out[a].Rows != out[b].Rows {
+			return out[a].Rows > out[b].Rows
+		}
+		return out[a].Value < out[b].Value
+	})
+	if len(out) > maxDistinct {
+		out = out[:maxDistinct]
+	}
+	return out, distinct, nil
+}
+
 func loadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /download/{token}", serveDownload)
+
+	mux.HandleFunc("GET /api/c/{cid}/forms/{fid}/sections", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		fid, err := pathInt(r, "fid")
+		if err != nil {
+			return nil, err
+		}
+		return c.sections(fid)
+	}))
+
+	// The distinct values of one column, for matching them to a field's options.
+	mux.HandleFunc("POST /api/sheets/{id}/values", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var body struct {
+			Column      int      `json:"column"`
+			Separator   string   `json:"separator"`
+			EmptyValues []string `json:"emptyValues"`
+		}
+		if err := decodeBody(r, &body); err != nil {
+			return nil, err
+		}
+		empty := map[string]bool{}
+		for _, v := range body.EmptyValues {
+			empty[strings.ToLower(strings.TrimSpace(v))] = true
+		}
+		values, distinct, err := columnValues(r.PathValue("id"), body.Column, body.Separator, empty)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"values": values, "distinct": distinct}, nil
+	}))
 
 	// The page sends the picked file as the request body. The toolkit keeps its own CSV copy.
 	mux.HandleFunc("POST /api/sheets", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -206,15 +344,26 @@ func loadRoutes(mux *http.ServeMux) {
 			return nil, err
 		}
 		var body struct {
-			FormID    int         `json:"formId"`
-			SheetID   string      `json:"sheetId"`
-			Mapping   LoadMapping `json:"mapping"`
-			KeyFields []MatchKey  `json:"keyFields"`
+			FormID         int              `json:"formId"`
+			SheetID        string           `json:"sheetId"`
+			Mapping        LoadMapping      `json:"mapping"`
+			KeyFields      []MatchKey       `json:"keyFields"`
+			Locations      []map[string]any `json:"locations"`
+			LocationLabels []string         `json:"locationLabels"`
+			FileLocations  map[int]int      `json:"fileLocations"`
 		}
 		if err := decodeBody(r, &body); err != nil {
 			return nil, err
 		}
-		return startCheck(c, cid, body.FormID, body.SheetID, body.Mapping, body.KeyFields)
+		files := CheckFiles{Labels: body.LocationLabels, FileLocations: body.FileLocations}
+		for _, raw := range body.Locations {
+			l, err := validLocation(raw)
+			if err != nil {
+				return nil, err
+			}
+			files.Locations = append(files.Locations, l)
+		}
+		return startCheck(c, cid, body.FormID, body.SheetID, body.Mapping, body.KeyFields, files)
 	}))
 
 	mux.HandleFunc("GET /api/checks/{id}", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -261,29 +410,11 @@ func loadRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		var body struct {
-			LoadRequest
-			RawLocation  map[string]any   `json:"location"`
-			RawLocations []map[string]any `json:"locations"`
-		}
+		var body LoadRequest
 		if err := decodeBody(r, &body); err != nil {
 			return nil, err
 		}
-		location := FileLocation{Kind: "web"} // no files: the location is never used
-		if body.RawLocation != nil {
-			if location, err = validLocation(body.RawLocation); err != nil {
-				return nil, err
-			}
-		}
-		var locations []FileLocation
-		for _, raw := range body.RawLocations {
-			l, err := validLocation(raw)
-			if err != nil {
-				return nil, err
-			}
-			locations = append(locations, l)
-		}
-		s, err := createLoadJob(c, cid, body.LoadRequest, location, locations)
+		s, err := createLoadJob(c, cid, body)
 		if err != nil {
 			return nil, err
 		}

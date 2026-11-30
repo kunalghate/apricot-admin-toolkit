@@ -53,6 +53,18 @@ type CheckSummary struct {
 	SheetID          string `json:"sheetId"`
 	FormID           int    `json:"formId"`
 	Today            string `json:"today"`
+	// Where each file field's files are: the upload uses the same locations, and the file list the
+	// check made of them.
+	Locations      []FileLocation `json:"locations,omitempty"`
+	LocationLabels []string       `json:"locationLabels,omitempty"`
+	FileLocations  map[int]int    `json:"fileLocations,omitempty"`
+}
+
+// CheckFiles says where the files named in file columns are.
+type CheckFiles struct {
+	Locations     []FileLocation
+	Labels        []string
+	FileLocations map[int]int // file field ID → index in Locations
 }
 
 type runningCheck struct {
@@ -69,7 +81,7 @@ const emptyRowMessage = "The row is empty."
 
 // startCheck reads the form once (fresh: an admin may have just changed it) and checks every row in
 // the background. The page asks for progress with checkStatus.
-func startCheck(c *ApricotClient, connectionID string, formID int, sheetID string, m LoadMapping, keys []MatchKey) (CheckSummary, error) {
+func startCheck(c *ApricotClient, connectionID string, formID int, sheetID string, m LoadMapping, keys []MatchKey, files CheckFiles) (CheckSummary, error) {
 	sheet, err := getSheet(sheetID)
 	if err != nil {
 		return CheckSummary{}, err
@@ -82,6 +94,9 @@ func startCheck(c *ApricotClient, connectionID string, formID int, sheetID strin
 	if keys == nil {
 		keys = defaultKeyFields(fields)
 	}
+	if keys == nil {
+		keys = []MatchKey{}
+	}
 	for _, k := range keys {
 		if !reMatchKey.MatchString(k.Key) {
 			return CheckSummary{}, httpErr(400, "The fields that identify records aren't valid.")
@@ -92,6 +107,19 @@ func startCheck(c *ApricotClient, connectionID string, formID int, sheetID strin
 		MappingProblems: checkMapping(fields, m, len(sheet.Columns)), RequiredFileFields: []int{}, SheetID: sheetID, FormID: formID, Today: today}
 	if s.MappingProblems == nil {
 		s.MappingProblems = []MappingProblem{}
+	}
+	// Every mapped file field needs to know where its files are.
+	s.Locations, s.LocationLabels, s.FileLocations = files.Locations, files.Labels, map[int]int{}
+	for _, fm := range m.Fields {
+		f := fieldByID(fields, fm.FieldID)
+		if f == nil || f.Kind != kindFile || fm.Column == nil {
+			continue
+		}
+		if i, ok := files.FileLocations[fm.FieldID]; ok && i >= 0 && i < len(files.Locations) {
+			s.FileLocations[fm.FieldID] = i
+		} else {
+			s.MappingProblems = append(s.MappingProblems, MappingProblem{FieldID: fm.FieldID, Message: "Select where the files are."})
+		}
 	}
 	for _, f := range requiredFileFields(fields) {
 		s.RequiredFileFields = append(s.RequiredFileFields, f.ID)
@@ -121,7 +149,7 @@ func (rc *runningCheck) get() CheckSummary {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	s := rc.summary
-	s.Groups = append([]ProblemGroup(nil), s.Groups...)
+	s.Groups = append([]ProblemGroup{}, s.Groups...) // never null: the page reads its length
 	return s
 }
 
@@ -142,6 +170,26 @@ type groupKey struct {
 func (rc *runningCheck) run(fields []FieldInfo, m LoadMapping, keys []MatchKey, today string) {
 	day, _ := time.Parse("2006-01-02", today)
 	conv := newConverter(fields, m, day)
+	// List the file locations once. The upload reuses this list.
+	var idx fileIndex
+	if len(rc.summary.FileLocations) > 0 {
+		rc.mu.Lock()
+		rc.summary.Message = "Finding the files…"
+		rc.mu.Unlock()
+		var err error
+		if idx, err = buildFileIndex(rc.summary.Locations); err != nil {
+			_, msg, _ := classify(err)
+			rc.finish("failed", "The files couldn't be listed: "+msg)
+			return
+		}
+		if err := saveFileIndex(rc.summary.ID, idx); err != nil {
+			rc.finish("failed", "The toolkit can't write to its data folder.")
+			return
+		}
+		rc.mu.Lock()
+		rc.summary.Message = ""
+		rc.mu.Unlock()
+	}
 	sr, err := openSheet(rc.summary.SheetID)
 	if err != nil {
 		rc.finish("failed", err.Error())
@@ -197,6 +245,16 @@ func (rc *runningCheck) run(fields []FieldInfo, m LoadMapping, keys []MatchKey, 
 		}
 		attrs, problems := conv.convertRow(row)
 		problems = append(problems, conv.fileProblems(row)...)
+		for id, cell := range conv.rowFiles(row) {
+			if loc, ok := rc.summary.FileLocations[id]; ok {
+				switch _, problem := idx.resolve(loc, cell); problem {
+				case "missing":
+					problems = append(problems, ValueProblem{FieldID: id, Value: cell, Message: "Isn't in the location."})
+				case "ambiguous":
+					problems = append(problems, ValueProblem{FieldID: id, Value: cell, Message: "Several folders in the location have a file with this name. Give its path instead."})
+				}
+			}
+		}
 		dupKey := ""
 		if m.updating() {
 			// Updating: rows are told apart by record ID.
@@ -469,4 +527,13 @@ func duplicateKey(keys []string) string {
 		parts[i] = k
 	}
 	return strings.Join(parts, keySep)
+}
+
+func fieldByID(fields []FieldInfo, id int) *FieldInfo {
+	for i := range fields {
+		if fields[i].ID == id {
+			return &fields[i]
+		}
+	}
+	return nil
 }

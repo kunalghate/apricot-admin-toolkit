@@ -35,7 +35,7 @@ func testFields() []FieldInfo {
 	}
 }
 
-func col(n int) *int        { return &n }
+func col(n int) *int         { return &n }
 func fixed(s string) *string { return &s }
 
 var testToday = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
@@ -88,7 +88,8 @@ func TestConvertValues(t *testing.T) {
 		{"dropdown exact", FieldMap{FieldID: 4, Column: col(0)}, "Spanish", "field_4", "Spanish", ""},
 		{"dropdown case", FieldMap{FieldID: 4, Column: col(0)}, "spanish", "field_4", "Spanish", ""},
 		{"dropdown mapped", FieldMap{FieldID: 4, Column: col(0), Values: map[string]string{"es": "Spanish"}}, "ES", "field_4", "Spanish", ""},
-		{"dropdown unknown", FieldMap{FieldID: 4, Column: col(0)}, "Klingon", "", nil, "options"},
+		{"other answer kept", FieldMap{FieldID: 4, Column: col(0)}, "Klingon", "field_4", "Klingon", ""},
+		{"radio unknown", FieldMap{FieldID: 5, Column: col(0)}, "Option 9", "", nil, "options"},
 		{"radio", FieldMap{FieldID: 5, Column: col(0)}, "option 2", "field_5", "Option 2", ""},
 		{"fixed value", FieldMap{FieldID: 5, Fixed: fixed("Option 1")}, "", "field_5", "Option 1", ""},
 		{"empty token", FieldMap{FieldID: 4, Column: col(0)}, "N/A", "", nil, ""},
@@ -185,10 +186,10 @@ func TestConvertAddress(t *testing.T) {
 func TestCheckMapping(t *testing.T) {
 	fields := testFields()
 	problems := checkMapping(fields, LoadMapping{Fields: []FieldMap{
-		{FieldID: 12, Column: col(0)},                                 // locked, dynamic
-		{FieldID: 4, Column: col(9)},                                  // no such column
+		{FieldID: 12, Column: col(0)}, // locked, dynamic
+		{FieldID: 4, Column: col(9)},  // no such column
 		{FieldID: 5, Column: col(0), Values: map[string]string{"a": "Option 3"}}, // not an option, no Other
-		{FieldID: 3, Column: col(1)},                                  // multi without a separator
+		{FieldID: 3, Column: col(1)}, // multi without a separator
 	}}, 3)
 	want := map[int]string{12: "can't fill", 4: "column 10", 5: "Option 3", 3: "separates", 1: "required", 2: "required"}
 	for id, text := range want {

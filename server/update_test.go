@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -128,5 +129,14 @@ func TestSSNRules(t *testing.T) {
 		if (len(p) == 0) != c.ok {
 			t.Errorf("%s: problems %+v", c.in, p)
 		}
+	}
+}
+
+func TestCheckWithNoProblemsHasEmptyLists(t *testing.T) {
+	_, c := setupLoadTest(t)
+	check := checkRows(t, c, updateCSV("25001,Jane,Doe,Soccer,a"), updateMapping(false))
+	b, _ := json.Marshal(check)
+	if strings.Contains(string(b), "null") {
+		t.Fatalf("the page reads these lists, so none may be null: %s", b)
 	}
 }

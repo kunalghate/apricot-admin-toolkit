@@ -1,7 +1,7 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
-  BrowseResult, Connection, Environment, FieldInfo, FileLocation, FileRef, FileServer, FormSummary, JobItemView, JobSpec,
-  JobSummary, MatchBy, MatchResult, Place, RecordMatch,
+  BrowseResult, CheckProblem, CheckSummary, Connection, Environment, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
+  JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -64,16 +64,52 @@ export const api = {
   addServer: (input: ServerInput) => call<FileServer>("POST", "/api/servers", input),
   removeServer: (id: string) => call<{ ok: true }>("DELETE", `/api/servers/${id}`),
 
+  // Creating and updating records
+  sections: (cid: string, formId: number) => call<{ id: number; name: string; order: number }[]>("GET", `/api/c/${cid}/forms/${formId}/sections`),
+  programs: (cid: string, formId: number) => call<{ id: number; name: string }[]>("GET", `/api/c/${cid}/forms/${formId}/programs`),
+  /** Sends a delimited file to the toolkit, which keeps its own copy. */
+  sendSheet: async (file: File): Promise<SheetInfo> => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/sheets?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "x-toolkit": "1" }, body: file });
+    } catch {
+      throw new Error("The toolkit stopped while the CSV file was being sent. Start the toolkit again, then select the CSV file again.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as { error?: string }).error || `The CSV file couldn't be sent (error ${res.status}).`);
+    return data as SheetInfo;
+  },
+  sheet: (id: string) => call<SheetInfo>("GET", `/api/sheets/${id}`),
+  columnValues: (sheetId: string, column: number, separator?: string, emptyValues?: string[]) =>
+    call<{ values: { value: string; rows: number }[]; distinct: number }>("POST", `/api/sheets/${sheetId}/values`, { column, separator, emptyValues }),
+  preview: (cid: string, body: { formId: number; sheetId: string; mapping: LoadMapping; rows: number[] }) =>
+    call<RowPreview[]>("POST", `/api/c/${cid}/load/preview`, body),
+  startCheck: (
+    cid: string,
+    body: { formId: number; sheetId: string; mapping: LoadMapping; locations?: FileLocation[]; locationLabels?: string[]; fileLocations?: Record<string, number> },
+  ) => call<CheckSummary>("POST", `/api/c/${cid}/load/check`, body),
+  checkStatus: (id: string) => call<CheckSummary>("GET", `/api/checks/${id}`),
+  checkProblems: (id: string, offset = 0, limit = 100, fieldId?: number) =>
+    call<{ total: number; problems: CheckProblem[] }>("GET", `/api/checks/${id}/problems?offset=${offset}&limit=${limit}${fieldId !== undefined ? `&fieldId=${fieldId}` : ""}`),
+  checkReport: (id: string) => call<{ url: string }>("POST", `/api/checks/${id}/report`, {}),
+  startLoad: (cid: string, body: LoadRequest) => call<JobSummary>("POST", `/api/c/${cid}/load`, body),
+  resultsFile: (runId: string) => call<{ url: string }>("POST", `/api/runs/${runId}/results`, {}),
+  restoreFile: (runId: string) => call<{ url: string }>("POST", `/api/runs/${runId}/restore`, {}),
+
   // Runs
   runs: () => call<JobSummary[]>("GET", "/api/runs"),
   run: (id: string) => call<JobSummary>("GET", `/api/runs/${id}`),
+  runSetup: (id: string) => call<JobSetup>("GET", `/api/runs/${id}/setup`),
   createRun: (spec: JobSpec) => call<JobSummary>("POST", "/api/runs", spec),
   startRun: (id: string, limit?: number) => call<JobSummary>("POST", `/api/runs/${id}/start`, { limit }),
   pauseRun: (id: string) => call<JobSummary>("POST", `/api/runs/${id}/pause`, {}),
   retryRun: (id: string) => call<JobSummary>("POST", `/api/runs/${id}/retry`, {}),
   deleteRun: (id: string) => call<{ ok: true }>("DELETE", `/api/runs/${id}`),
-  runItems: (id: string, filter: string, offset = 0, limit = 100) =>
-    call<{ total: number; items: JobItemView[] }>("GET", `/api/runs/${id}/items?filter=${filter}&offset=${offset}&limit=${limit}`),
+  runItems: (id: string, filter: string, offset = 0, limit = 100, opts: { sort?: string; dir?: string; q?: string } = {}) =>
+    call<{ total: number; items: JobItemView[] }>(
+      "GET",
+      `/api/runs/${id}/items?filter=${filter}&offset=${offset}&limit=${limit}&sort=${opts.sort ?? ""}&dir=${opts.dir ?? ""}&q=${encodeURIComponent(opts.q ?? "")}`,
+    ),
 };
 
 /** List every file in a location, reporting progress while the local server walks the folders. */
@@ -88,4 +124,14 @@ export async function scanFiles(location: FileLocation, onProgress: (n: number) 
       return { files: s.files ?? [], truncated: !!s.truncated };
     }
   }
+}
+
+/** Opens a one-time download link from the toolkit. The file streams to disk without passing through this page. */
+export function downloadFrom(url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }

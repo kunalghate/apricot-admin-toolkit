@@ -83,10 +83,34 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 - Never send a create twice blindly: records can't be deleted. `server/create.go` logs "send" before
   and "created" after each create, and looks a row up in Apricot before creating it again.
 
+## Shared screens and parts
+
+Every tool (Attach files, Create or update records, and the ones to come) is a set of steps that ends in a
+job. Build new tools from these parts instead of copying a tool's own code. If a part almost fits, extend it.
+
+| Part | Where | Use it for |
+|---|---|---|
+| Buttons, cards, badges, `Fact` (labeled line), `Chip`, `Callout`, `PageHeader`, `Steps` | `src/web/components/ui.tsx` | Every screen |
+| `DataTable` (TanStack Table) | `components/DataTable.tsx` | Any list or table: sorting, filters, search, paging; `mode="server"` for big lists |
+| `Combobox` | `components/Combobox.tsx` | Every dropdown (searchable). Don't use a plain `<select>` in new screens |
+| `SidePanel`, `Modal` | `components/Overlay.tsx` | Details next to the work (side panel) or a choice to make (modal). Never add content at the bottom of a page |
+| `useConfirm` | `components/Dialog.tsx` | Confirmations |
+| `FormList` | `components/FormList.tsx` | Picking a form |
+| `LocationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files) |
+| `StartPanel` | `components/StartPanel.tsx` | A tool's last step: Production confirmation, "as a test" or "all" |
+| `useLeaveGuard` | `lib/useLeaveGuard.ts` | Asking before steps with work in them are left |
+| Job page | `pages/jobs/JobPage.tsx` + `kinds.tsx` | One page for every kind of job. A new kind of job adds an entry to `kinds.tsx`, not a new page |
+| Job states and words | `pages/jobs/status.tsx` | Badges, filters and names of jobs |
+| Reusing a job | `pages/jobs/JobSetupCard.tsx`, `EarlierJobs.tsx`, `FromJobNote.tsx`, `lib/setup.ts` | "Run again", "Copy and change", "Start from an earlier job". A job keeps its setup (`GET /api/runs/{id}/setup`); spreadsheet columns are matched by name |
+
+Known gaps: the Attach files steps still parse spreadsheets in the page (they accept Excel) and use plain
+`<select>`s; records use the server's CSV copy and `Combobox`. Bring Attach files onto the shared parts when it
+is next changed.
+
 ## Conventions
 
 - **Words users see** follow [docs/writing-style.md](docs/writing-style.md): plain, short, specific, the fixed
-  glossary terms ("upload", not "run"), and none of the AI-sounding patterns it lists.
+  glossary terms ("job" for a whole piece of work, "upload" only for sending a file), and none of the AI-sounding patterns it lists.
 - **Errors:** server errors carry a code (`FileError.Code`, `ApricotError.Status`). Logic decides from the code,
   never from message text.
 - **Confirmations** use the in-app dialog (`useConfirm` in `src/web/components/Dialog.tsx`), never `confirm()` or `alert()`.
@@ -94,7 +118,9 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
   non-GET) an `Origin` of this page. `scripts/dev.ts` applies the same checks before forwarding. Keep both.
 - **Secrets** go to the OS credential store (`secrets.go`), never into JSON files or logs.
 - The toolkit's own data lives in one SQLite database, `toolkit.db`, in the user's data folder (`db.go`):
-  connections, file servers, uploads with their items and results, the create log, spreadsheets and checks.
+  connections, file servers, jobs with their items and results, the create log, spreadsheets and checks.
+  A job's setup (form, mapping, file locations, matching choices) is JSON in `jobs.spec`: nested, read whole,
+  and new settings need no schema change. Keep data that is sorted, filtered or counted in real columns.
   Users depend on it: change the schema only by adding a new entry to `schema` in `db.go`, never by
   editing an old one. Versions up to 0.3.3 wrote JSON files; `migrateJSON` imports them once and renames
   them `*.migrated`.

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -148,8 +149,9 @@ func (j *job) summaryLocked() JobSummary {
 		ID: j.meta.ID, CreatedAt: j.meta.CreatedAt, StartedAt: j.meta.StartedAt, FinishedAt: j.meta.FinishedAt,
 		State: j.meta.State, PausedReason: j.meta.PausedReason, PauseMessage: j.meta.PauseMessage, AutoResumeAt: autoResume,
 		ConnectionID: j.spec.ConnectionID, ConnectionName: j.meta.ConnectionName, Environment: j.meta.Environment,
-		FormName: j.spec.FormName, LocationLabel: j.spec.LocationLabel, ReplaceExisting: j.spec.ReplaceExisting,
+		FormID: j.spec.FormID, FormName: j.spec.FormName, LocationLabel: j.spec.LocationLabel, ReplaceExisting: j.spec.ReplaceExisting,
 		Total: j.total, Counts: counts, InProgress: len(j.inProgress), PerMinute: perMinute, EtaSeconds: eta, Kind: j.spec.Kind,
+		Mode: j.mode(),
 	}
 }
 
@@ -178,8 +180,27 @@ func (j *job) statusFilter(filter string) string {
 }
 
 func (j *job) items(filter string, offset, limit int) (int, []JobItemView) {
+	return j.itemsQuery(itemQuery{filter: filter, offset: offset, limit: limit})
+}
+
+// itemQuery is a page of a job's items, as the page's table asks for it.
+type itemQuery struct {
+	filter        string
+	sort, dir, q  string
+	offset, limit int
+}
+
+func (j *job) itemsQuery(iq itemQuery) (int, []JobItemView) {
+	filter, offset, limit := iq.filter, iq.offset, iq.limit
 	j.mu.Lock()
 	where := j.statusFilter(filter)
+	args := []any{j.meta.ID}
+	// Search: the row number, the record ID, Apricot's message, and (attach jobs) the file and record.
+	if q := strings.TrimSpace(iq.q); q != "" {
+		where += " AND (r.message LIKE ? OR CAST(r.record_id AS TEXT) = ? OR CAST(i.n + 2 AS TEXT) = ? OR i.data LIKE ?)"
+		like := "%" + strings.NewReplacer("%", "", "_", "").Replace(q) + "%"
+		args = append(args, like, q, q, like)
+	}
 	labels := map[int]string{}
 	for _, f := range j.spec.Fields {
 		labels[f.ID] = f.Label
@@ -189,13 +210,29 @@ func (j *job) items(filter string, offset, limit int) (int, []JobItemView) {
 	db := database()
 	from := "FROM job_items i LEFT JOIN job_results r ON r.job_id = i.job_id AND r.n = i.n WHERE i.job_id = ? AND " + where
 	total := 0
-	_ = db.QueryRow("SELECT COUNT(*) "+from, j.meta.ID).Scan(&total)
+	_ = db.QueryRow("SELECT COUNT(*) "+from, args...).Scan(&total)
 	order := "i.n"
 	if filter == "recent" {
 		order = "r.at DESC"
 	}
+	dir := "ASC"
+	if iq.dir == "desc" {
+		dir = "DESC"
+	}
+	switch iq.sort {
+	case "row":
+		order = "i.n " + dir
+	case "status":
+		order = "r.status " + dir + ", i.n"
+	case "record":
+		order = "r.record_id " + dir + ", i.n"
+	case "time":
+		order = "r.at " + dir + ", i.n"
+	case "file":
+		order = "json_extract(i.data, '$.name') " + dir + ", i.n"
+	}
 	views := []JobItemView{}
-	rows, err := db.Query("SELECT i.n, i.data, r.status, r.message, r.code, r.file, r.record_id, r.at "+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", j.meta.ID, limit, offset)
+	rows, err := db.Query("SELECT i.n, i.data, r.status, r.message, r.code, r.file, r.record_id, r.at "+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(args, limit, offset)...)
 	if err != nil {
 		return total, views
 	}
@@ -930,6 +967,65 @@ func deleteJob(id string) error {
 	if j.spec.Kind == "load" && j.spec.Load != nil {
 		removeSheetIfUnused(j.spec.Load.SheetID)
 		_ = os.Remove(j.restorePath())
+		removeFileIndex(id)
 	}
 	return nil
+}
+
+// setup is what this job was set up with, for starting another job from it.
+func (j *job) setup() JobSetup {
+	j.mu.Lock()
+	spec := j.spec
+	j.mu.Unlock()
+	s := JobSetup{Kind: "attach", ConnectionID: spec.ConnectionID, FormID: spec.FormID, FormName: spec.FormName,
+		ReplaceExisting: spec.ReplaceExisting, Locations: []SavedLocation{}, Attach: spec.Attach, FieldLabels: map[int]string{}}
+	for _, f := range spec.Fields {
+		s.FieldLabels[f.ID] = f.Label
+	}
+	locs := spec.Locations
+	if len(locs) == 0 && spec.Location.Kind != "" {
+		locs = []FileLocation{spec.Location}
+	}
+	labels := spec.LocationLabels
+	if len(labels) != len(locs) {
+		// Jobs from before 0.4 kept one label for all places, joined with " + ".
+		labels = strings.Split(spec.LocationLabel, " + ")
+	}
+	for i, l := range locs {
+		label := ""
+		if i < len(labels) {
+			label = labels[i]
+		}
+		s.Locations = append(s.Locations, SavedLocation{Location: l, Label: label})
+	}
+	if spec.Kind == "load" && spec.Load != nil {
+		ld := spec.Load
+		m := ld.Mapping
+		s.Kind, s.Mode, s.Mapping, s.FileLocations, s.Programs = "load", j.mode(), &m, ld.FileLocations, ld.Programs
+		s.SheetID, s.SheetName, s.Columns = ld.SheetID, ld.SheetName, ld.Columns
+		for _, f := range ld.Fields {
+			s.FieldLabels[f.ID] = f.Label
+		}
+		if sh, err := getSheet(ld.SheetID); err == nil {
+			s.SheetAvailable = true
+			if len(s.Columns) == 0 {
+				s.Columns = sh.Columns
+			}
+		}
+		if len(spec.Locations) == 0 {
+			s.Locations = []SavedLocation{} // no file fields: the location was never used
+		}
+	}
+	return s
+}
+
+// mode is "create" or "update" for record uploads, "" for attaching files.
+func (j *job) mode() string {
+	if j.spec.Kind != "load" || j.spec.Load == nil {
+		return ""
+	}
+	if j.spec.Load.Mapping.updating() {
+		return "update"
+	}
+	return "create"
 }

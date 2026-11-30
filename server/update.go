@@ -175,7 +175,7 @@ func (j *job) processUpdate(item JobItem, row *loadRow) (ItemResult, error) {
 		return ItemResult{N: item.N, Status: status, Message: message, RecordID: recordID, At: nowISO()}, nil
 	}
 	if row == nil {
-		return done("failed", "This row can't be read from the toolkit's copy of the spreadsheet.", 0)
+		return done("failed", "This row can't be read from the toolkit's copy of the CSV file.", 0)
 	}
 	if row.Problem != "" {
 		return done("failed", row.Problem, row.RecordID)
@@ -230,10 +230,16 @@ func (j *job) processUpdate(item JobItem, row *loadRow) (ItemResult, error) {
 			fail("this is an image field, so only images can go in it")
 			continue
 		}
-		loc := j.spec.Location
+		loc, li := j.spec.Location, 0
 		if i, ok := j.spec.Load.FileLocations[f.FieldID]; ok && i >= 0 && i < len(j.spec.Locations) {
-			loc = j.spec.Locations[i]
+			loc, li = j.spec.Locations[i], i
 		}
+		found, ok := j.resolveFile(li, f.Path)
+		if !ok {
+			fail("the file isn't in the location, or several folders have a file with this name")
+			continue
+		}
+		f.Path = found
 		status, msg, _, err := j.sendFile(c, row.RecordID, f.FieldID, loc, f.Path, f.Name)
 		if err != nil {
 			return ItemResult{}, err
@@ -260,7 +266,7 @@ func (j *job) processUpdate(item JobItem, row *loadRow) (ItemResult, error) {
 			if errors.As(err, &ae) && len(ae.Problems) > 0 && ae.Status >= 400 && ae.Status <= 500 {
 				msg := strings.Replace(createRefusal(ae, j.spec.Load.Fields), "Apricot refused the record.", "Apricot refused the change.", 1)
 				if reRequiredFile.MatchString(ae.Detail) || anyProblem(ae, reRequiredFile) {
-					msg = "Apricot refused the change: this record has no file in a required file field, and Apricot accepts no change until it has one. Add the file to the record, or include it in the spreadsheet."
+					msg = "Apricot refused the change: this record has no file in a required file field, and Apricot accepts no change until it has one. Add the file to the record, or include it in the CSV file."
 				}
 				return done("failed", msg, row.RecordID)
 			}
@@ -345,4 +351,3 @@ func writeRestoreFile(w io.Writer, j *job) error {
 	cw.Flush()
 	return cw.Error()
 }
-

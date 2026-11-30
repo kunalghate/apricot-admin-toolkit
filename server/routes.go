@@ -663,6 +663,12 @@ func routes(mux *http.ServeMux) {
 			}
 			spec.Locations = append(spec.Locations, l)
 		}
+		if len(spec.LocationLabels) != len(spec.Locations) {
+			spec.LocationLabels = nil
+		}
+		if len(spec.Attach) > 64<<10 || (len(spec.Attach) > 0 && !json.Valid(spec.Attach)) {
+			spec.Attach = nil // only kept for starting another job; never worth refusing the upload over
+		}
 		if spec.Locations != nil {
 			for _, it := range spec.Items {
 				if it.Loc != nil && (*it.Loc < 0 || *it.Loc >= len(spec.Locations)) {
@@ -683,6 +689,14 @@ func routes(mux *http.ServeMux) {
 			return nil, err
 		}
 		return j.summary(), nil
+	}))
+
+	mux.HandleFunc("GET /api/runs/{id}/setup", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		j, err := jobOr404(r)
+		if err != nil {
+			return nil, err
+		}
+		return j.setup(), nil
 	}))
 
 	mux.HandleFunc("DELETE /api/runs/{id}", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -713,7 +727,7 @@ func routes(mux *http.ServeMux) {
 		if limit > 100_000 {
 			limit = 100_000
 		}
-		total, items := j.items(filter, offset, limit)
+		total, items := j.itemsQuery(itemQuery{filter: filter, offset: offset, limit: limit, sort: q.Get("sort"), dir: q.Get("dir"), q: q.Get("q")})
 		return map[string]any{"total": total, "items": items}, nil
 	}))
 

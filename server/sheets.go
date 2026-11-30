@@ -48,7 +48,7 @@ func sheetPath(id string) string { return filepath.Join(sheetsDir(), id+".csv") 
 // importSheet saves a picked file as the toolkit's own UTF-8 CSV copy.
 func importSheet(name string, body io.Reader) (SheetInfo, error) {
 	if ext := strings.ToLower(filepath.Ext(name)); ext == ".xlsx" || ext == ".xls" || ext == ".xlsm" || ext == ".ods" {
-		return SheetInfo{}, fileErr("This is an Excel file. In Excel, choose File > Save As > CSV UTF-8, then pick the CSV file here.")
+		return SheetInfo{}, fileErr("This is an Excel file. In Excel, choose File > Save As > CSV UTF-8, then select the CSV file here.")
 	}
 	id := newID()
 	raw := filepath.Join(sheetsDir(), id+".upload")
@@ -78,7 +78,7 @@ func importSheet(name string, body io.Reader) (SheetInfo, error) {
 	n, _ := io.ReadFull(in, head)
 	head = head[:n]
 	if looksBinary(head) {
-		return SheetInfo{}, fileErr("This doesn't look like a CSV or text file. Save the spreadsheet as CSV, then pick that file.")
+		return SheetInfo{}, fileErr("This doesn't look like a CSV file. Save it as CSV, then select that file.")
 	}
 	if _, err := in.Seek(0, io.SeekStart); err != nil {
 		return SheetInfo{}, err
@@ -378,7 +378,7 @@ func getSheet(id string) (*SheetInfo, error) {
 	err := database().QueryRow("SELECT id, name, size, created_at, columns, row_count, delimiter, encoding FROM sheets WHERE id = ?", id).
 		Scan(&s.ID, &s.Name, &s.Size, &s.CreatedAt, &cols, &s.RowCount, &s.Delimiter, &s.Encoding)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, httpErr(404, "This spreadsheet is no longer in the toolkit. Pick it again.")
+		return nil, httpErr(404, "This CSV file is no longer in the toolkit. Select it again.")
 	}
 	if err != nil {
 		return nil, err
@@ -397,14 +397,14 @@ type sheetReader struct {
 func openSheet(id string) (*sheetReader, error) {
 	f, err := os.Open(sheetPath(id))
 	if err != nil {
-		return nil, fileErr("The toolkit's copy of the spreadsheet is missing. Pick the spreadsheet again.")
+		return nil, fileErr("The toolkit's copy of the CSV file is missing. Select the CSV file again.")
 	}
 	r := csv.NewReader(bufio.NewReaderSize(f, 256*1024))
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
 	if _, err := r.Read(); err != nil { // the header
 		f.Close()
-		return nil, fileErr("The toolkit's copy of the spreadsheet can't be read.")
+		return nil, fileErr("The toolkit's copy of the CSV file can't be read.")
 	}
 	return &sheetReader{f: f, r: r}, nil
 }

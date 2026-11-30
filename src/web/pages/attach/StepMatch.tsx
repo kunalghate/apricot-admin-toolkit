@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, Hash, Layers, Search } from "lucide-react";
 import { api } from "../../api";
-import { Button, Callout, Card, cx, Label, Progress, Select } from "../../components/ui";
+import { Button, Callout, Card, cx, formatDuration, Label, Progress, Select } from "../../components/ui";
 import { extractValue, guessSources, nameParts, parseSourceId, sourceId, type PartSource } from "../../lib/files";
 import { guessColumnFor, guessRecordIdColumn, sheetRowNumber } from "../../lib/mapping";
 import { displayKey, identifierOptions, joinKey, normalizeValue, type IdentifierOption } from "../../../shared/identifiers";
-import type { Connection, MatchBy, MatchResult } from "../../../shared/types";
+import { findColumn } from "../../lib/setup";
+import type { AttachSetup, Connection, MatchBy, MatchResult } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
-import type { Row, Source } from "./model";
+import type { MatchChoice, Row, Source } from "./model";
 
 type Mode = "record_id" | "fields";
 
@@ -42,29 +43,42 @@ export function StepMatch({
   connection,
   target,
   source,
+  preset,
   onBack,
   onMatched,
 }: {
   connection: Connection;
   target: Target;
   source: Source;
+  /** An earlier job's choices, used instead of guessing. */
+  preset?: AttachSetup;
   onBack: () => void;
-  onMatched: (rows: Row[]) => void;
+  onMatched: (rows: Row[], choice: MatchChoice) => void;
 }) {
   const options = useMemo(() => identifierOptions(target.fields), [target.fields]);
   const sheet = source.sheet?.sheet;
   const fileColIdx = source.sheet?.fileCols.map((c) => c.col) ?? [];
   const toIdent = (o: IdentifierOption): Ident => ({ key: o.key, label: o.label, kind: o.kind, fieldId: o.fieldId });
 
+  // From an earlier job: its identifiers that this form still has, and their columns by name.
+  const presetKeys = preset?.matchBy === "fields" ? preset.identKeys.filter((k) => options.some((o) => o.key === k)) : [];
+  const usePreset = !!preset && (preset.matchBy === "record_id" || presetKeys.length > 0);
+  const presetCols = sheet && usePreset ? (preset!.identColumns ?? []).map((name) => findColumn(sheet.header, name)) : [];
+  const presetIdents: Ident[] = usePreset ? (preset!.matchBy === "record_id" ? [RECORD_ID] : presetKeys.map((k) => toIdent(options.find((o) => o.key === k)!))) : [];
+
   const initialIdCol = sheet ? guessRecordIdColumn(sheet, fileColIdx) : null;
-  const [mode, setMode] = useState<Mode>(sheet && initialIdCol == null && options.length ? "fields" : "record_id");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [mode, setMode] = useState<Mode>(usePreset ? preset!.matchBy : sheet && initialIdCol == null && options.length ? "fields" : "record_id");
+  const [picked, setPicked] = useState<string[]>(presetKeys);
   const idents: Ident[] = mode === "record_id" ? [RECORD_ID] : picked.map((k) => toIdent(options.find((x) => x.key === k)!));
 
   // File names: where each value comes from.
-  const [sources, setSources] = useState<PartSource[]>(() => guessSources(source.files, [RECORD_ID]));
+  const [sources, setSources] = useState<PartSource[]>(() =>
+    usePreset && preset!.nameSources?.length === presetIdents.length ? preset!.nameSources!.map(parseSourceId) : guessSources(source.files, usePreset ? presetIdents : [RECORD_ID]),
+  );
   // Spreadsheet: which column has each value.
-  const [cols, setCols] = useState<number[]>(() => [initialIdCol ?? 0]);
+  const [cols, setCols] = useState<number[]>(() =>
+    usePreset && presetCols.length === presetIdents.length && presetCols.every((c) => c >= 0) ? presetCols : [initialIdCol ?? 0],
+  );
 
   const guessCols = (next: Ident[]) => {
     if (!sheet) return;
@@ -193,7 +207,13 @@ export function StepMatch({
       });
     }
     setProgress(null);
-    onMatched(rows);
+    onMatched(rows, {
+      matchBy: mode,
+      identKeys: mode === "fields" ? idents.map((i) => i.key) : [],
+      identLabels: idents.map((i) => i.label),
+      nameSources: sheet ? undefined : idents.map((_, i) => sourceId(sources[i] ?? { type: "whole" })),
+      identCols: sheet ? idents.map((_, i) => cols[i] ?? 0) : undefined,
+    });
   };
 
   const busy = progress !== null;
@@ -350,14 +370,6 @@ export function StepMatch({
       </Card>
     </div>
   );
-}
-
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`;
-  const m = Math.round(seconds / 60);
-  if (m < 60) return `${m} ${m === 1 ? "minute" : "minutes"}`;
-  const h = Math.floor(m / 60);
-  return `${h} ${h === 1 ? "hour" : "hours"} ${m % 60} minutes`;
 }
 
 function Preview({ rows, idents }: { rows: ({ id: string; label: string; title: string } & Keyed)[]; idents: Ident[] }) {

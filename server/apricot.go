@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -542,7 +543,7 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 	for _, f := range data {
 		a := attrsOf(f)
 		id := resourceID(f)
-		label := stringify(a["label"])
+		label := plainLabel(stringify(a["label"]))
 		if label == "" {
 			label = fmt.Sprintf("Field %d", id)
 		}
@@ -570,6 +571,8 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 		info := FieldInfo{ID: id, Label: label, TypeID: typeID, Required: flag(req), Active: active, Hidden: flag(a["is_hidden"]), Readonly: flag(a["is_readonly"]), SectionID: section, Order: order,
 			DuplicateCheck: flag(a["is_duplicate"]), Options: fieldOptions(a["field_options"]), Props: fieldProps(a["field_properties"])}
 		info.Secure = info.Props["secure_field"] == "1"
+		info.Kind, info.CantFill = fieldKind(info)
+		info.Parts = partsOf(info)
 		// The fields endpoint ignores paging and can send the same field on every page.
 		if !seen[id] {
 			seen[id] = true
@@ -580,6 +583,21 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 	c.fieldCache[formID] = fieldsEntry{at: time.Now(), fields: fields}
 	c.mu.Unlock()
 	return fields, nil
+}
+
+var reTag = regexp.MustCompile(`<[^>]*>`)
+
+// plainLabel: label fields on a form can hold HTML (a whole table, for example). Show plain text.
+func plainLabel(s string) string {
+	if !strings.Contains(s, "<") {
+		return s
+	}
+	s = html.UnescapeString(reTag.ReplaceAllString(s, " "))
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:79]) + "…"
+	}
+	return s
 }
 
 // forgetFields makes the next fields() call read the form again.

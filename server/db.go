@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	_ "modernc.org/sqlite"
@@ -178,13 +179,18 @@ func migrateJSON(db *sql.DB) {
 		}
 	}
 
+	// A test build before the release imported renamed folders again on every start, as jobs with
+	// IDs ending in ".migrated". Real job IDs never contain a dot: remove those copies.
+	_, _ = db.Exec(`DELETE FROM jobs WHERE id LIKE '%.migrated%'`)
+
 	runs := filepath.Join(dir, "runs")
 	entries, err := os.ReadDir(runs)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
-		if !e.IsDir() {
+		// Folders already imported are kept as a backup with ".migrated": never import them again.
+		if !e.IsDir() || strings.HasSuffix(e.Name(), ".migrated") || strings.Contains(e.Name(), ".") {
 			continue
 		}
 		path := filepath.Join(runs, e.Name())
