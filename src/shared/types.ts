@@ -29,7 +29,25 @@ export interface FieldInfo {
   readonly: boolean;
   sectionId: number | null;
   order: number;
+  /** Apricot checks for duplicate records on these fields (all of them together). */
+  duplicateCheck: boolean;
+  /** Field Level Access: our API user can't read the value back. */
+  secure: boolean;
+  /** Choices of dropdown, radio, checkbox and multi-select fields, in form order. */
+  options: { id: number; value: string }[];
+  /** Field settings from Apricot that matter for values, e.g. char_limit, phone_type, require_city. */
+  props: Record<string, string>;
+  /** What the field takes when records are created or updated (worked out by the server). */
+  kind?: FieldKind;
+  /** Name and address fields: the parts, e.g. first/middle/last. */
+  parts?: string[];
+  /** Why the toolkit can't fill this field. */
+  cantFill?: "apricot" | "api" | "unsupported" | "locked" | "hidden" | "inactive";
 }
+
+export type FieldKind =
+  | "text" | "longtext" | "name" | "number" | "date" | "time" | "email" | "phone" | "url" | "ssn" | "zip" | "state"
+  | "address" | "choice" | "multi" | "file";
 
 export interface FormDetail {
   form: FormSummary;
@@ -140,12 +158,191 @@ export interface JobSpec {
   locationLabel: string;
   /** When files come from several places (e.g. one folder per spreadsheet column). location = locations[0]. */
   locations?: FileLocation[];
+  /** A label for each of locations. */
+  locationLabels?: string[];
   fields: { id: number; label: string; imageOnly: boolean }[];
   replaceExisting: boolean;
   items: JobItem[];
+  /** "load" for creating records from a spreadsheet. Missing for attaching files. */
+  kind?: "load";
+  load?: LoadSpec;
+  /** Attach jobs: how the files were matched to records, so another job can start from it. */
+  attach?: AttachSetup;
 }
 
-export type ItemStatus = "verified" | "already" | "skipped" | "not_verified" | "failed";
+/** How an attach job matched files to records. Spreadsheet columns are kept by name. */
+export interface AttachSetup {
+  fileFieldId: number;
+  link: "names" | "sheet";
+  matchBy: "record_id" | "fields";
+  /** matchBy "fields": the identifying fields, as identifier keys, and their names. */
+  identKeys: string[];
+  identLabels: string[];
+  /** link "names": where each identifier comes from in a file name (a PartSource id). */
+  nameSources?: string[];
+  /** link "sheet": the file columns, the field each goes into, and its place in the job's locations (-1: links or full paths). */
+  fileColumns?: { column: string; fieldId: number; loc: number }[];
+  /** link "sheet": the column with each identifier. */
+  identColumns?: string[];
+}
+
+/** What a job was set up with, so another job can start from the same choices. */
+export interface JobSetup {
+  kind: "load" | "attach";
+  connectionId: string;
+  formId: number;
+  formName: string;
+  replaceExisting: boolean;
+  locations: { location: FileLocation; label: string }[];
+  /** The names of the fields the job filled, as they were then. */
+  fieldLabels: Record<string, string>;
+  // Record jobs
+  mode?: "create" | "update";
+  /** The file's column names; mapping refers to them by position. */
+  columns?: string[];
+  mapping?: LoadMapping;
+  fileLocations?: Record<string, number>;
+  programs?: number[];
+  sheetId?: string;
+  sheetName?: string;
+  /** The toolkit still has its copy of the job's CSV file. */
+  sheetAvailable?: boolean;
+  // Attach jobs
+  attach?: AttachSetup;
+}
+
+/** A record upload's settings. The rows themselves stay in the toolkit's CSV copy of the spreadsheet. */
+export interface LoadSpec {
+  checkId: string;
+  sheetId: string;
+  sheetName: string;
+  programs?: number[];
+  /** The file's column names. mapping refers to columns by position in this list. */
+  columns?: string[];
+  /** Fields that find a row's record in Apricot again, usually the form's duplicate-check fields. */
+  keyFields: { key: string; kind: "text" | "date" }[];
+  mapping: LoadMapping;
+  /** The form's fields as they were checked, and the day of the check. */
+  fields: FieldInfo[];
+  today: string;
+  fileLocations?: Record<string, number>;
+}
+
+/** Where one field's value comes from, when creating records. Exactly one source is set. */
+export interface FieldMap {
+  fieldId: number;
+  column?: number;
+  fixed?: string;
+  /** Name and address fields: part ("first", "city", ...) → column. */
+  parts?: Record<string, number>;
+  nameOrder?: "first_last" | "last_first";
+  /** Checkbox and multi-select: what separates several answers in one cell. */
+  separator?: string;
+  /** Checkbox and multi-select with one yes/no column per option: option → column. */
+  optionColumns?: Record<string, number>;
+  /** Choices: simplified spreadsheet value → option text. "" = leave the field empty. */
+  values?: Record<string, string>;
+  dateOrder?: "mdy" | "dmy";
+}
+
+export interface LoadMapping {
+  /** "create" new records (the default) or "update" existing ones, named by record ID. */
+  mode?: "create" | "update";
+  fields: FieldMap[];
+  emptyValues?: string[];
+  /** Updating: the column with each row's Apricot record ID. */
+  recordId?: number;
+  /** Updating: an empty cell clears the field in Apricot. Off: an empty cell leaves the value as it is. */
+  clearEmpty?: boolean;
+}
+
+/** fieldId of problems about the Record ID column. */
+export const RECORD_ID_FIELD = -1;
+
+export interface ValueProblem {
+  fieldId: number;
+  part?: string;
+  value?: string;
+  message: string;
+}
+
+/** A delimited file the user picked. The toolkit keeps its own UTF-8 CSV copy. */
+export interface SheetInfo {
+  id: string;
+  name: string;
+  size: number;
+  columns: string[];
+  rowCount: number;
+  delimiter: string;
+  encoding: string;
+  /** The first rows, for the mapping screen. */
+  sample?: string[][];
+  createdAt: string;
+}
+
+/** One row as Apricot will get it, for the record preview. sheetRow counts the header as row 1. */
+export interface RowPreview {
+  sheetRow: number;
+  attrs: Record<string, unknown>;
+  problems: ValueProblem[];
+}
+
+export interface ProblemGroup {
+  fieldId: number;
+  part?: string;
+  message: string;
+  rows: number;
+  examples: { sheetRow: number; value?: string }[];
+}
+
+export interface CheckSummary {
+  id: string;
+  state: "running" | "done" | "failed";
+  message?: string;
+  total: number;
+  checked: number;
+  ready: number;
+  withProblems: number;
+  duplicates: number;
+  empty: number;
+  /** Problems grouped by field and message, the biggest groups first. */
+  groups: ProblemGroup[];
+  mappingProblems: { fieldId: number; message: string }[];
+  keyFields: { key: string; kind: "text" | "date" }[];
+  requiredFileFields: number[];
+  /** The form has no duplicate-check fields, so Apricot won't stop a second copy of a record. */
+  noDuplicateCheck: boolean;
+  sheetId: string;
+  formId: number;
+  today: string;
+  /** Where the file fields' files are (labels for the screen). */
+  locationLabels?: string[];
+}
+
+export interface CheckProblem {
+  sheetRow: number;
+  fieldId: number;
+  part?: string;
+  value?: string;
+  message: string;
+  duplicateOf?: number;
+}
+
+/** Starts a record upload from a finished check. */
+export interface LoadRequest {
+  checkId: string;
+  formName: string;
+  programs?: number[];
+  /** Updating: replace a file the record already has. */
+  replaceExisting?: boolean;
+}
+
+export type ItemStatus =
+  | "verified" | "already" | "skipped" | "not_verified" | "failed"
+  /** Record uploads: created; created but some files didn't upload; outcome unclear, check in Apricot. */
+  | "created" | "files_missing" | "check"
+  /** Updating records: changed; already had these values. */
+  | "updated" | "unchanged";
 
 export interface ItemResult {
   n: number;
@@ -156,6 +353,8 @@ export interface ItemResult {
   /** What Apricot shows on the record afterwards. */
   file?: AttachedFile;
   at: string;
+  /** Record uploads: the record created, or the one already in Apricot. */
+  recordId?: number;
 }
 
 export type JobState = "ready" | "running" | "paused" | "interrupted" | "stopped" | "done";
@@ -167,13 +366,15 @@ export interface JobSummary {
   finishedAt: string | null;
   state: JobState;
   /** Set when a trial run ("Try 3 first") paused the job on purpose. */
-  pausedReason: "trial" | "user" | "error" | null;
+  /** "repeated": a record upload stopped because 5 rows in a row failed the same way. "vault": its saved row values can't be read. */
+  pausedReason: "trial" | "user" | "error" | "repeated" | "vault" | null;
   pauseMessage?: string;
   /** When a run paused by an outage will try again by itself. */
   autoResumeAt: string | null;
   connectionId: string;
   connectionName: string;
   environment: Environment;
+  formId: number;
   formName: string;
   locationLabel: string;
   replaceExisting: boolean;
@@ -183,6 +384,10 @@ export interface JobSummary {
   /** Files finished per minute over the recent past, and the estimated seconds left. */
   perMinute: number | null;
   etaSeconds: number | null;
+  /** "load" for record uploads. */
+  kind?: "load";
+  /** Record uploads: creating new records or updating existing ones. */
+  mode?: "create" | "update";
 }
 
 export interface JobItemView extends JobItem {

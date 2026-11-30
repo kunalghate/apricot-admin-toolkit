@@ -154,7 +154,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{title}</h1>
         {subtitle && <p className="mt-1 text-stone-500">{subtitle}</p>}
       </div>
-      {actions}
+      {actions && <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">{actions}</div>}
     </div>
   );
 }
@@ -197,3 +197,26 @@ export function formatBytes(n: number) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`;
+  const m = Math.round(seconds / 60);
+  if (m < 60) return `${m} ${m === 1 ? "minute" : "minutes"}`;
+  const h = Math.floor(m / 60);
+  return `${h} ${h === 1 ? "hour" : "hours"} ${m % 60} minutes`;
+}
+
+/** A labeled line: a short label on the left, the value on the right. Wrap several in <dl className="space-y-2 text-sm">. */
+export function Fact({ label, children, labelWidth = "6.5rem" }: { label: ReactNode; children: ReactNode; labelWidth?: string }) {
+  return (
+    <div className="grid gap-3 items-baseline" style={{ gridTemplateColumns: `${labelWidth} minmax(0,1fr)` }}>
+      <dt className="text-stone-500">{label}</dt>
+      <dd className="flex flex-wrap items-center gap-1.5 text-stone-700 min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+/** A small grey chip for a value: a column name, a file type. */
+export const Chip = ({ children, mono = true }: { children: ReactNode; mono?: boolean }) => (
+  <span className={cx("rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700", mono && "font-mono")}>{children}</span>
+);

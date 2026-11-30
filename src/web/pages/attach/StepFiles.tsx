@@ -11,25 +11,30 @@ import {
 import { fileExtension, fileTypeRisk, isAttachmentField, isImageField, isImageFile, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "../../../shared/fields";
 import type { FileLocation } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
-import type { Source } from "./model";
+import { findColumn } from "../../lib/setup";
+import { FromJobNote } from "../jobs/FromJobNote";
+import type { AttachPreset, Source } from "./model";
 
 type Mode = "names" | "sheet";
 
 export function StepFiles({
   target,
   initial,
+  preset,
   onBack,
   onNext,
   onDirty,
 }: {
   target: Target;
   initial: Source | null;
+  /** An earlier job's choices: how files are linked, its spreadsheet columns, and its locations listed again. */
+  preset?: AttachPreset;
   onBack: () => void;
   onNext: (s: Source) => void;
   /** Called with true once files or a spreadsheet are picked here, so the page can ask before they're lost. */
   onDirty: (dirty: boolean) => void;
 }) {
-  const [mode, setMode] = useState<Mode>(initial?.mode ?? "names");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? preset?.saved?.link ?? "names");
   return (
     <div className="space-y-6">
       <Card className="p-6">
@@ -54,9 +59,9 @@ export function StepFiles({
         </div>
       </Card>
       {mode === "names" ? (
-        <NamesFiles key="names" target={target} initial={initial?.mode === "names" ? initial : null} onBack={onBack} onNext={onNext} onDirty={onDirty} />
+        <NamesFiles key="names" target={target} initial={initial?.mode === "names" ? initial : null} preset={preset} onBack={onBack} onNext={onNext} onDirty={onDirty} />
       ) : (
-        <SheetFiles key="sheet" target={target} initial={initial?.mode === "sheet" ? initial : null} onBack={onBack} onNext={onNext} onDirty={onDirty} />
+        <SheetFiles key="sheet" target={target} initial={initial?.mode === "sheet" ? initial : null} preset={preset} onBack={onBack} onNext={onNext} onDirty={onDirty} />
       )}
     </div>
   );
@@ -64,7 +69,7 @@ export function StepFiles({
 
 // ── Files whose names identify the record ────────────────────────────────────
 
-type FilesProps = { target: Target; initial: Source | null; onBack: () => void; onNext: (s: Source) => void; onDirty: (dirty: boolean) => void };
+type FilesProps = { target: Target; initial: Source | null; preset?: AttachPreset; onBack: () => void; onNext: (s: Source) => void; onDirty: (dirty: boolean) => void };
 
 /** Tell the page whether anything is picked, and that nothing is once this step closes. */
 function useReportDirty(dirty: boolean, onDirty: (dirty: boolean) => void) {
@@ -72,15 +77,28 @@ function useReportDirty(dirty: boolean, onDirty: (dirty: boolean) => void) {
   useEffect(() => () => onDirty(false), []);
 }
 
-function NamesFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
+function NamesFiles({ target, initial, preset, onBack, onNext, onDirty }: FilesProps) {
   const [picked, setPicked] = useState<PickedFiles | null>(
-    initial ? { location: initial.location, label: initial.locationLabel, files: initial.files, truncated: false } : null,
+    initial
+      ? { location: initial.location, label: initial.locationLabel, files: initial.files, truncated: false }
+      : preset?.saved?.link === "names" && preset.places[0]?.files.length ? preset.places[0] : null,
   );
   useReportDirty(picked !== null, onDirty);
-  if (!picked) return <LocationPicker onPicked={setPicked} />;
+  const note = preset?.saved?.link === "names" && (
+    <FromJobNote
+      createdAt={preset.createdAt}
+      lines={
+        preset.places[0]?.files.length
+          ? [{ label: "Files", items: "Listed again now, from the job's location" }]
+          : [{ label: "Select the files again", items: [preset.labels[0] ?? "Files that were dropped"] }]
+      }
+    />
+  );
+  if (!picked) return <>{note}<LocationPicker onPicked={setPicked} /></>;
   const files = picked.files;
   return (
     <>
+      {note}
       <FileSummary files={files} label={picked.label} truncated={picked.truncated} imageOnly={isImageField(target.fileField)} fieldLabel={target.fileField.label} onChange={() => setPicked(null)} />
       <div className="flex justify-between">
         <Button variant="ghost" icon={<ArrowLeft className="size-4" />} onClick={onBack}>Back</Button>
@@ -174,7 +192,7 @@ interface PickState {
   own: Record<number, PickedFiles>;
 }
 
-function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
+function SheetFiles({ target, initial, preset, onBack, onNext, onDirty }: FilesProps) {
   const fileFields = target.fields.filter((f) => isAttachmentField(f) && f.active && !f.hidden);
   const restored = initial?.sheet?.pickState as PickState | undefined;
   const [sheet, setSheet] = useState<Sheet | null>(initial?.sheet?.sheet ?? null);
@@ -186,8 +204,37 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
   const [own, setOwn] = useState<Record<number, PickedFiles>>(restored?.own ?? {});
   const [pickingFor, setPickingFor] = useState<number | null>(null);
   const [fullPaths, setFullPaths] = useState<{ checking: boolean; files: FileItem[] | null; error?: string }>({ checking: false, files: null });
+  // Columns of the earlier job that this spreadsheet doesn't have.
+  const [missingColumns, setMissingColumns] = useState<string[] | null>(null);
   const sheetInput = useRef<HTMLInputElement>(null);
   const fieldLabel = (id: number) => fileFields.find((f) => f.id === id)?.label ?? `Field ${id}`;
+
+  /** The earlier job's file columns, found by name, and its folders for them. */
+  const applyPreset = (s: Sheet, p: AttachPreset) => {
+    const matched: { col: number; fieldId: number; loc: number }[] = [];
+    const missing: string[] = [];
+    for (const c of p.saved?.fileColumns ?? []) {
+      const col = findColumn(s.header, c.column);
+      if (col < 0 || matched.some((m) => m.col === col)) missing.push(c.column);
+      else if (fileFields.some((f) => f.id === c.fieldId)) matched.push({ col, fieldId: c.fieldId, loc: c.loc });
+    }
+    for (const name of p.saved?.identColumns ?? []) if (findColumn(s.header, name) < 0) missing.push(name);
+    setMissingColumns(missing);
+    if (matched.length === 0) return;
+    setFileCols(matched.map(({ col, fieldId }) => ({ col, fieldId })));
+    setSuggested([]);
+    // Links and full paths need no folder. The first folder is shared; a column with another folder keeps its own.
+    let first: PickedFiles | null = null;
+    const byCol: Record<number, PickedFiles> = {};
+    for (const m of matched) {
+      const place = m.loc >= 0 ? p.places[m.loc] : null;
+      if (!place || place.location.kind === "web" || (place.location.kind === "computer" && place.location.root === "")) continue;
+      if (!first) first = place;
+      else if (JSON.stringify(place.location) !== JSON.stringify(first.location)) byCol[m.col] = place;
+    }
+    setShared(first);
+    setOwn(byCol);
+  };
 
   const loadSheet = async (file: File) => {
     setSheetError(null);
@@ -218,6 +265,7 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
       setOwn({});
       setPickingFor(null);
       setFullPaths({ checking: false, files: null });
+      if (preset?.saved?.link === "sheet") applyPreset(s, preset);
     } catch (e) {
       setSheetError((e as Error).message || "The toolkit can't read this file. Use an Excel (.xlsx) or CSV file.");
     }
@@ -335,6 +383,16 @@ function SheetFiles({ target, initial, onBack, onNext, onDirty }: FilesProps) {
 
   return (
     <>
+      {preset?.saved?.link === "sheet" && (
+        <FromJobNote
+          createdAt={preset.createdAt}
+          lines={[
+            { label: "Spreadsheet", items: sheet ? [] : "Select the new spreadsheet. Its columns are matched to the job's by name." },
+            { label: "Not in this spreadsheet", items: missingColumns ?? [] },
+            { label: "Select the files again", items: preset.places.flatMap((p, i) => (p ? [] : [preset.labels[i] ?? "Files that were dropped"])) },
+          ]}
+        />
+      )}
       {/* 1. The spreadsheet */}
       <Card className="p-6">
         <Label hint="Excel (.xlsx) or CSV. Use it as you received it.">Spreadsheet</Label>

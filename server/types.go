@@ -35,6 +35,22 @@ type FieldInfo struct {
 	Readonly  bool   `json:"readonly"`
 	SectionID *int   `json:"sectionId"`
 	Order     int    `json:"order"`
+	// Used when creating records.
+	DuplicateCheck bool              `json:"duplicateCheck"`
+	Secure         bool              `json:"secure"`
+	Options        []FieldOption     `json:"options"`
+	Props          map[string]string `json:"props"`
+	// From fieldKind: what the field takes when records are created or updated, its parts, or why
+	// the toolkit can't fill it. Worked out by the server, so the page uses the same rules.
+	Kind     string   `json:"kind,omitempty"`
+	Parts    []string `json:"parts,omitempty"`
+	CantFill string   `json:"cantFill,omitempty"`
+}
+
+// FieldOption is one choice of a dropdown, radio, checkbox or multi-select field.
+type FieldOption struct {
+	ID    int    `json:"id"`
+	Value string `json:"value"`
 }
 
 type AttachedFile struct {
@@ -147,15 +163,45 @@ type JobField struct {
 }
 
 type JobSpec struct {
-	ConnectionID    string         `json:"connectionId"`
-	FormID          int            `json:"formId"`
-	FormName        string         `json:"formName"`
-	Location        FileLocation   `json:"location"`
-	LocationLabel   string         `json:"locationLabel"`
-	Locations       []FileLocation `json:"locations,omitempty"`
-	Fields          []JobField     `json:"fields"`
-	ReplaceExisting bool           `json:"replaceExisting"`
-	Items           []JobItem      `json:"items"`
+	ConnectionID  string         `json:"connectionId"`
+	FormID        int            `json:"formId"`
+	FormName      string         `json:"formName"`
+	Location      FileLocation   `json:"location"`
+	LocationLabel string         `json:"locationLabel"`
+	Locations     []FileLocation `json:"locations,omitempty"`
+	// LocationLabels names each of Locations, for the job's Setup and for starting another job from it.
+	LocationLabels  []string   `json:"locationLabels,omitempty"`
+	Fields          []JobField `json:"fields"`
+	ReplaceExisting bool       `json:"replaceExisting"`
+	Items           []JobItem  `json:"items"`
+	// Kind is "" for attaching files to existing records, "load" for creating records.
+	Kind string    `json:"kind,omitempty"`
+	Load *LoadSpec `json:"load,omitempty"`
+	// Attach jobs: how files were matched to records (AttachSetup in src/shared/types.ts). The server
+	// only keeps it, so another job can start from the same choices.
+	Attach json.RawMessage `json:"attach,omitempty"`
+}
+
+// LoadSpec is what a record upload needs besides the row values (which are kept encrypted, see vault.go).
+type LoadSpec struct {
+	// The check the rows came from, and the toolkit's copy of the spreadsheet.
+	CheckID   string `json:"checkId"`
+	SheetID   string `json:"sheetId"`
+	SheetName string `json:"sheetName"`
+	Programs  []int  `json:"programs,omitempty"`
+	// The file's column names. Mapping refers to columns by position in this list; another file is
+	// matched to it by name.
+	Columns []string `json:"columns,omitempty"`
+	// What the check used, so every row is converted exactly the same way: the mapping, the form's
+	// fields as they were then, and the day (for "no future dates").
+	Mapping LoadMapping `json:"mapping"`
+	Fields  []FieldInfo `json:"fields"`
+	Today   string      `json:"today"`
+	// File fields: field ID → index in JobSpec.Locations.
+	FileLocations map[int]int `json:"fileLocations,omitempty"`
+	// KeyFields find a row's record in Apricot again, for example after a create whose answer
+	// never arrived. Usually the form's duplicate-check fields.
+	KeyFields []MatchKey `json:"keyFields"`
 }
 
 type ItemResult struct {
@@ -165,6 +211,8 @@ type ItemResult struct {
 	Code    string        `json:"code,omitempty"`
 	File    *AttachedFile `json:"file,omitempty"`
 	At      string        `json:"at"`
+	// Record uploads: the record that was created, or the one already in Apricot.
+	RecordID int `json:"recordId,omitempty"`
 }
 
 type JobSummary struct {
@@ -179,6 +227,7 @@ type JobSummary struct {
 	ConnectionID    string         `json:"connectionId"`
 	ConnectionName  string         `json:"connectionName"`
 	Environment     string         `json:"environment"`
+	FormID          int            `json:"formId"`
 	FormName        string         `json:"formName"`
 	LocationLabel   string         `json:"locationLabel"`
 	ReplaceExisting bool           `json:"replaceExisting"`
@@ -187,6 +236,37 @@ type JobSummary struct {
 	InProgress      int            `json:"inProgress"`
 	PerMinute       *float64       `json:"perMinute"`
 	EtaSeconds      *int           `json:"etaSeconds"`
+	Kind            string         `json:"kind,omitempty"`
+	// Record uploads: "create" or "update".
+	Mode string `json:"mode,omitempty"`
+}
+
+// JobSetup is what a job was set up with, so another job can start from the same choices.
+type JobSetup struct {
+	Kind            string          `json:"kind"` // "load" or "attach"
+	ConnectionID    string          `json:"connectionId"`
+	FormID          int             `json:"formId"`
+	FormName        string          `json:"formName"`
+	ReplaceExisting bool            `json:"replaceExisting"`
+	Locations       []SavedLocation `json:"locations"`
+	// The names of the fields the job filled, as they were then.
+	FieldLabels map[int]string `json:"fieldLabels"`
+	// Record jobs.
+	Mode           string       `json:"mode,omitempty"`
+	Columns        []string     `json:"columns,omitempty"`
+	Mapping        *LoadMapping `json:"mapping,omitempty"`
+	FileLocations  map[int]int  `json:"fileLocations,omitempty"`
+	Programs       []int        `json:"programs,omitempty"`
+	SheetID        string       `json:"sheetId,omitempty"`
+	SheetName      string       `json:"sheetName,omitempty"`
+	SheetAvailable bool         `json:"sheetAvailable,omitempty"`
+	// Attach jobs.
+	Attach json.RawMessage `json:"attach,omitempty"`
+}
+
+type SavedLocation struct {
+	Location FileLocation `json:"location"`
+	Label    string       `json:"label"`
 }
 
 type JobItemView struct {

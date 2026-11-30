@@ -83,13 +83,15 @@ with a fact about this toolkit (a number, a place, a button name) or delete it.
 | A file field for pictures only | image field | photo field |
 | A computer file | file | document, attachment (as the thing on disk) |
 | A list in Excel/CSV | spreadsheet | sheet, mapping file, list, CSV file (in text) |
+| The input of Create or update records (CSV and other delimited text only) | CSV file | spreadsheet (it suggests Excel works) |
 | A line in the spreadsheet | row | line, entry |
 | A spreadsheet column | column | |
 | Where files are | location | place, source |
 | A folder | folder | directory |
 | SFTP/FTP computer | file server | server, host (in text) |
-| One upload job | upload | run, job, batch, task |
-| The list of upload jobs | Uploads | Runs, History |
+| One piece of work the toolkit does (attach files, create or update records) | job | run, batch, task, upload (for the whole job) |
+| The list of jobs | Jobs | Runs, History, Uploads |
+| Sending one file to Apricot | upload (verb) | send, push |
 | Apricot record number | record ID | ID number |
 | Make a file part of a record | attach | add, put |
 | Send a file to Apricot | upload | send, push |

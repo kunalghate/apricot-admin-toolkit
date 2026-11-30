@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
-import { PageHeader, Steps } from "../../components/ui";
+import { api } from "../../api";
+import { Callout, Card, PageHeader, Spinner, Steps } from "../../components/ui";
 import { StepForm } from "./StepForm";
 import { StepFiles } from "./StepFiles";
 import { StepMatch } from "./StepMatch";
 import { StepReview } from "./StepReview";
 import { StepStart } from "./StepStart";
-import type { Row, Source } from "./model";
-import type { Connection, FieldInfo, FormSummary } from "../../../shared/types";
-import { useConfirm } from "../../components/Dialog";
-import { setNavigationGuard } from "../../lib/nav";
+import type { AttachPreset, MatchChoice, Row, Source } from "./model";
+import type { FromJob } from "../../App";
+import type { Connection, FieldInfo, FormSummary, JobSummary } from "../../../shared/types";
+import { releaseLeaveGuard, useLeaveGuard } from "../../lib/useLeaveGuard";
+import { findForm, rescan } from "../../lib/setup";
+import { StartFromJobButton } from "../jobs/EarlierJobs";
+import { FromJobNote } from "../jobs/FromJobNote";
+import { isAttachmentField } from "../../../shared/fields";
 
 export interface Target {
   form: FormSummary;
@@ -18,108 +23,148 @@ export interface Target {
 
 const STEPS = ["Form", "Files", "Records", "Review", "Upload"];
 
-export function AttachFilesPage({ connection, onStarted }: { connection: Connection; onStarted: (runId: string) => void }) {
+export function AttachFilesPage({ connection, from, onStarted }: { connection: Connection; from?: FromJob; onStarted: (runId: string) => void }) {
   const [step, setStep] = useState(0);
   const [target, setTarget] = useState<Target | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [choice, setChoice] = useState<MatchChoice | null>(null);
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [filesPicked, setFilesPicked] = useState(false);
-  const confirm = useConfirm();
+  const [preset, setPreset] = useState<AttachPreset | undefined>(undefined);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Once files are chosen, ask before leaving or switching connections, so the work isn't lost by accident.
-  const hasWork = source !== null || filesPicked;
-  useEffect(() => {
-    if (!hasWork) return;
-    setNavigationGuard((reason) => {
-      if (reason.kind === "switch") {
-        const env = reason.to.environment === "production" ? "Production" : "Sandbox";
-        const where = reason.to.name.toLowerCase() === env.toLowerCase() ? env : `${reason.to.name} (${env})`;
-        return confirm({
-          title: `Switch to ${reason.to.name}?`,
-          body: `The attach steps start again for ${where}. The files and matches chosen here will be lost.`,
-          confirmLabel: "Switch",
-          cancelLabel: "Stay",
-          tone: "danger",
-        });
+  useLeaveGuard(source !== null || filesPicked, "The files and matches chosen here", "attach steps");
+
+  /** Starts from an earlier job: "again" goes to the Files step, "copy" opens the Form step with everything filled in. */
+  const startFromJob = async (jobId: string, how: "again" | "copy") => {
+    setError(null);
+    setBusy("Getting the job's setup…");
+    try {
+      const [saved, job] = await Promise.all([api.runSetup(jobId), api.run(jobId)]);
+      if (saved.kind !== "attach") throw new Error("This job created or updated records. Start it again from Create or update records.");
+      const form = await findForm(connection, saved);
+      setBusy(`Getting the fields of "${form.name}"…`);
+      const fields = await api.fields(connection.id, form.id);
+      const usable = fields.filter((f) => f.active && isAttachmentField(f));
+      const fileField = usable.find((f) => f.id === saved.attach?.fileFieldId) ?? usable.find((f) => f.id in saved.fieldLabels) ?? usable[0];
+      if (!fileField) throw new Error(`${form.name} has no file field now.`);
+      // The job's locations, listed again: files may have come or gone since.
+      const places = [];
+      for (const l of saved.attach ? saved.locations : []) {
+        setBusy(`Finding the files in ${l.label}…`);
+        places.push(await rescan(l, (n) => setBusy(`Finding the files in ${l.label}… ${n.toLocaleString()}`)).catch(() => null));
       }
-      return confirm({
-        title: "Leave this page?",
-        body: "The files and matches chosen for this upload will be lost.",
-        confirmLabel: "Leave",
-        cancelLabel: "Stay",
-        tone: "danger",
-      });
-    });
-    return () => setNavigationGuard(null);
-  }, [hasWork]);
+      setTarget({ form, fields, fileField });
+      setPreset({ saved: saved.attach, jobId, createdAt: job.createdAt, places, labels: saved.locations.map((l) => l.label) });
+      setReplaceExisting(saved.replaceExisting);
+      setSource(null);
+      setRows([]);
+      setStep(how === "again" ? 1 : 0);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  useEffect(() => {
+    if (from) startFromJob(from.id, from.how);
+  }, []);
+
+  const attachJobs = (j: JobSummary) => j.kind !== "load";
 
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Attach files to records" subtitle="Attach files to many records at once. Every file is verified after upload." />
+      <PageHeader
+        title="Attach files to records"
+        subtitle="Attach files to many records at once. Every file is verified after upload."
+        actions={step === 0 && !busy ? <StartFromJobButton which={attachJobs} onPick={(j) => startFromJob(j.id, "again")} /> : undefined}
+      />
       <Steps steps={STEPS} current={step} />
+      {error && <div className="mb-4"><Callout tone="red">{error}</Callout></div>}
 
-      {step === 0 && (
-        <StepForm
-          connection={connection}
-          initial={target}
-          onNext={(t) => {
-            if (t.form.id !== target?.form.id) setSource(null);
-            setTarget(t);
-            setStep(1);
-          }}
-        />
-      )}
-      {step === 1 && target && (
-        <StepFiles
-          target={target}
-          initial={source}
-          onBack={() => setStep(0)}
-          onNext={(s) => {
-            setSource(s);
-            setStep(2);
-          }}
-          onDirty={setFilesPicked}
-        />
-      )}
-      {step === 2 && target && source && (
-        <StepMatch
-          connection={connection}
-          target={target}
-          source={source}
-          onBack={() => setStep(1)}
-          onMatched={(r) => {
-            setRows(r);
-            setStep(3);
-          }}
-        />
-      )}
-      {step === 3 && target && source && (
-        <StepReview
-          connection={connection}
-          target={target}
-          source={source}
-          rows={rows}
-          setRows={setRows}
-          replaceExisting={replaceExisting}
-          setReplaceExisting={setReplaceExisting}
-          onBack={() => setStep(2)}
-          onNext={() => setStep(4)}
-        />
-      )}
-      {step === 4 && target && source && (
-        <StepStart
-          connection={connection}
-          target={target}
-          source={source}
-          rows={rows}
-          replaceExisting={replaceExisting}
-          onBack={() => setStep(3)}
-          onStarted={(id) => {
-            setNavigationGuard(null); // the upload is saved; nothing is lost by moving on
-            onStarted(id);
-          }}
-        />
+      {busy ? (
+        <Card className="p-10"><Spinner label={busy} /></Card>
+      ) : (
+        <>
+          {step === 0 && (
+            <StepForm
+              connection={connection}
+              initial={target}
+              onNext={(t) => {
+                if (t.form.id !== target?.form.id) {
+                  setSource(null);
+                  setPreset(undefined);
+                }
+                setTarget(t);
+                setStep(1);
+              }}
+            />
+          )}
+          {step === 1 && target && preset && !preset.saved && (
+            <div className="mb-6">
+              <FromJobNote createdAt={preset.createdAt} lines={[]} empty="The form and file field are filled in. This job was made before the toolkit kept file and matching choices, so select those again." />
+            </div>
+          )}
+          {step === 1 && target && (
+            <StepFiles
+              target={target}
+              initial={source}
+              preset={preset}
+              onBack={() => setStep(0)}
+              onNext={(s) => {
+                setSource(s);
+                setStep(2);
+              }}
+              onDirty={setFilesPicked}
+            />
+          )}
+          {step === 2 && target && source && (
+            <StepMatch
+              connection={connection}
+              target={target}
+              source={source}
+              preset={preset?.saved}
+              onBack={() => setStep(1)}
+              onMatched={(r, c) => {
+                setRows(r);
+                setChoice(c);
+                setStep(3);
+              }}
+            />
+          )}
+          {step === 3 && target && source && (
+            <StepReview
+              connection={connection}
+              target={target}
+              source={source}
+              rows={rows}
+              setRows={setRows}
+              replaceExisting={replaceExisting}
+              setReplaceExisting={setReplaceExisting}
+              onBack={() => setStep(2)}
+              onNext={() => setStep(4)}
+            />
+          )}
+          {step === 4 && target && source && choice && (
+            <StepStart
+              connection={connection}
+              target={target}
+              source={source}
+              rows={rows}
+              choice={choice}
+              replaceExisting={replaceExisting}
+              onBack={() => setStep(3)}
+              onStarted={(id) => {
+                releaseLeaveGuard(); // the job is saved; nothing is lost by moving on
+                onStarted(id);
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   );

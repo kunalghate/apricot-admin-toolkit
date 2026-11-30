@@ -5,6 +5,17 @@ type ApricotError struct {
 	Status int
 	Detail string
 	Msg    string
+	// Every entry of Apricot's error list. Record creates report one entry per field problem.
+	Problems []APIProblem
+	// Sent tells a create apart: false means Apricot never got the request, so sending it again is safe.
+	Sent bool
+}
+
+// APIProblem is one entry of Apricot's error list.
+type APIProblem struct {
+	FieldID int
+	Detail  string
+	Code    string
 }
 
 func (e *ApricotError) Error() string { return e.Msg }

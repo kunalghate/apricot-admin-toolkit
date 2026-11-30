@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { History, Home, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
+import { FilePlus2, History, Home, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { cx, EnvBadge, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
@@ -8,11 +8,15 @@ import { CommunityFooter, useCommunityNotice } from "./components/CommunityNotic
 import { canLeave } from "./lib/nav";
 import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
-import { RunPage, RunsPage } from "./pages/Runs";
+import { RecordsPage } from "./pages/records/RecordsPage";
+import { RunsPage } from "./pages/jobs/JobsList";
+import { JobPage, type Reuse } from "./pages/jobs/JobPage";
 import type { Connection, JobSummary } from "../shared/types";
 
-export type Page = "home" | "attach" | "connections" | "runs";
-export type Route = { page: Page } | { page: "run"; id: string };
+export type Page = "home" | "attach" | "records" | "connections" | "runs";
+/** Starting a job from an earlier one: "again" with new input, or "copy" to change its choices. */
+export type FromJob = { id: string; how: Reuse };
+export type Route = { page: Page; from?: FromJob } | { page: "run"; id: string };
 
 const ACTIVE_KEY = "aat.activeConnection";
 
@@ -20,7 +24,9 @@ function readRoute(): Route {
   const h = location.hash.replace(/^#\/?/, "");
   const run = h.match(/^runs\/([\w-]+)$/);
   if (run) return { page: "run", id: run[1]! };
-  return { page: h === "attach" || h === "connections" || h === "runs" ? h : "home" };
+  const from = h.match(/^(attach|records)\/(again|copy)\/([\w-]+)$/);
+  if (from) return { page: from[1] as Page, from: { id: from[3]!, how: from[2] as Reuse } };
+  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" ? h : "home" };
 }
 
 const safeGet = (k: string) => {
@@ -91,14 +97,14 @@ export function App() {
   };
 
   const go = async (r: string) => {
-    if (route.page === "attach" && r !== "attach" && !(await canLeave({ kind: "leave" }))) return;
+    if ((route.page === "attach" || route.page === "records") && location.hash.replace(/^#\/?/, "") !== r && !(await canLeave({ kind: "leave" }))) return;
     location.hash = `/${r}`;
   };
 
   /** Switching connections from the sidebar. Asks first if the attach steps have work in them. */
   const switchTo = async (id: string) => {
     const to = connections?.find((c) => c.id === id);
-    if (to && id !== activeId && route.page === "attach" && !(await canLeave({ kind: "switch", to }))) return;
+    if (to && id !== activeId && (route.page === "attach" || route.page === "records") && !(await canLeave({ kind: "switch", to }))) return;
     choose(id);
   };
 
@@ -141,7 +147,8 @@ export function App() {
   const nav: { id: Page; label: string; icon: typeof Home }[] = [
     { id: "home", label: "Home", icon: Home },
     { id: "attach", label: "Attach files", icon: Paperclip },
-    { id: "runs", label: "Uploads", icon: History },
+    { id: "records", label: "Create or update records", icon: FilePlus2 },
+    { id: "runs", label: "Jobs", icon: History },
     { id: "connections", label: "Connections", icon: PlugZap },
   ];
   const running = runs.filter((r) => r.state === "running").length;
@@ -209,9 +216,12 @@ export function App() {
         )}
         <div className="max-w-5xl mx-auto px-8 py-10">
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
-          {route.page === "attach" && <AttachFilesPage key={active.id} connection={active} onStarted={(id) => go(`runs/${id}`)} />}
+          {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
+          {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "runs" && <RunsPage open={(id) => go(`runs/${id}`)} />}
-          {route.page === "run" && <RunPage key={route.id} id={route.id} onBack={() => go("runs")} onAttachMore={() => go("attach")} />}
+          {route.page === "run" && (
+            <JobPage key={route.id} id={route.id} onBack={() => go("runs")} onReuse={(kind, how) => go(`${kind === "load" ? "records" : "attach"}/${how}/${route.id}`)} />
+          )}
           {route.page === "connections" && (
             <ConnectionsPage connections={connections} activeId={active.id} onChoose={choose} onChanged={refresh} />
           )}

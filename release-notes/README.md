@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.4.0](v0.4.0.md) | 29 November 2026 | Create or update records from a CSV file, reuse a job's setup, Jobs page |
 | [0.3.3](v0.3.3.md) | 29 November 2026 | Plainer wording, clearer message when the toolkit has stopped |
 | [0.3.2](v0.3.2.md) | 29 November 2026 | Clearer attach steps, test upload first, asks before work is lost |
 | [0.3.1](v0.3.1.md) | 28 November 2026 | Clear notice that this is a community tool, not supported by Bonterra |
