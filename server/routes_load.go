@@ -204,6 +204,131 @@ func columnValues(sheetID string, column int, sep string, empty map[string]bool)
 func loadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /download/{token}", serveDownload)
 
+	// ALPHA: creating a form through the Form Designer's calls (alpha_forms.go).
+	mux.HandleFunc("POST /api/c/{cid}/alpha/forms", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		var req AlphaFormRequest
+		if err := decodeBody(r, &req); err != nil {
+			return nil, err
+		}
+		return createFormAlpha(c, req)
+	}))
+	mux.HandleFunc("POST /api/c/{cid}/alpha/forms/definition", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		var req AlphaFormRequest
+		if err := decodeBody(r, &req); err != nil {
+			return nil, err
+		}
+		return alphaDefinition(c, req)
+	}))
+	// A form's fields with their GUIDs and types: what Auto Populate copies from (through a Link).
+	mux.HandleFunc("GET /api/c/{cid}/alpha/forms/{fid}/fields", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		fid, err := pathInt(r, "fid")
+		if err != nil {
+			return nil, err
+		}
+		list, err := c.listAll(fmt.Sprintf("/forms/%d/fields", fid), nil)
+		if err != nil {
+			return nil, err
+		}
+		out := []map[string]any{}
+		for _, f := range list {
+			a := attrsOf(f)
+			out = append(out, map[string]any{"id": resourceID(f), "guid": stringify(a["guid"]), "label": plainLabel(stringify(a["label"])), "type": toInt(a["field_type_id"])})
+		}
+		return out, nil
+	}))
+	// Live lists from the public API for settings that pick a user or a program.
+	mux.HandleFunc("GET /api/c/{cid}/alpha/users", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		list, err := c.listAll("/users", nil)
+		if err != nil {
+			return nil, err
+		}
+		out := []map[string]any{}
+		for _, u := range list {
+			a := attrsOf(u)
+			if isZeroOrFalse(a["active"]) {
+				continue
+			}
+			name := strings.TrimSpace(strings.Join(strings.Fields(stringify(a["name_first"])+" "+stringify(a["name_last"])), " "))
+			out = append(out, map[string]any{"id": resourceID(u), "name": name, "username": stringify(a["username"]), "type": stringify(a["user_type"])})
+		}
+		return out, nil
+	}))
+	mux.HandleFunc("GET /api/c/{cid}/alpha/programs", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		list, err := c.listAll("/programs", nil)
+		if err != nil {
+			return nil, err
+		}
+		out := []map[string]any{}
+		for _, p := range list {
+			a := attrsOf(p)
+			if isZeroOrFalse(a["active"]) {
+				continue
+			}
+			out = append(out, map[string]any{"id": resourceID(p), "name": stringify(a["name"])})
+		}
+		return out, nil
+	}))
+	mux.HandleFunc("GET /api/alpha/catalog", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := loadCatalog()
+		if err != nil {
+			return nil, err
+		}
+		if c == nil {
+			return map[string]any{"types": map[string]any{}}, nil
+		}
+		return c, nil
+	}))
+	// From the Apricot-tab script: the settings it learned, pasted into the toolkit.
+	mux.HandleFunc("PUT /api/alpha/catalog", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var c AlphaCatalog
+		if err := decodeBody(r, &c); err != nil {
+			return nil, httpErr(400, "That isn't the field settings the script copied.")
+		}
+		if c.LearnedAt == "" {
+			c.LearnedAt = nowISO()
+		}
+		return c, saveCatalog(c)
+	}))
+	mux.HandleFunc("POST /api/alpha/catalog/learn", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var body struct{ Base, Cookie string }
+		if err := decodeBody(r, &body); err != nil {
+			return nil, err
+		}
+		c, steps, err := learnCatalog(body.Base, body.Cookie)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"catalog": c, "steps": steps}, nil
+	}))
+	mux.HandleFunc("GET /api/c/{cid}/alpha/forms/find", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		id, ids := findFormByGUID(c, r.URL.Query().Get("guid"))
+		return map[string]any{"formId": id, "fieldIds": ids}, nil
+	}))
+
 	mux.HandleFunc("GET /api/c/{cid}/forms/{fid}/sections", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		c, err := clientFor(r.PathValue("cid"))
 		if err != nil {

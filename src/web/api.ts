@@ -1,5 +1,6 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
+  AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep,
   BrowseResult, CheckProblem, CheckSummary, Connection, Environment, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
   JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
@@ -95,6 +96,17 @@ export const api = {
   startLoad: (cid: string, body: LoadRequest) => call<JobSummary>("POST", `/api/c/${cid}/load`, body),
   resultsFile: (runId: string) => call<{ url: string }>("POST", `/api/runs/${runId}/results`, {}),
   restoreFile: (runId: string) => call<{ url: string }>("POST", `/api/runs/${runId}/restore`, {}),
+
+  // ALPHA: creating a form through the Form Designer's calls
+  alphaCreateForm: (cid: string, body: AlphaFormRequest) => call<AlphaFormResult>("POST", `/api/c/${cid}/alpha/forms`, body),
+  alphaDefinition: (cid: string, body: AlphaFormRequest) => call<AlphaDefinition>("POST", `/api/c/${cid}/alpha/forms/definition`, body),
+  alphaFormFields: (cid: string, formId: number) => call<{ id: number; guid: string; label: string; type: number }[]>("GET", `/api/c/${cid}/alpha/forms/${formId}/fields`),
+  alphaUsers: (cid: string) => call<{ id: number; name: string; username: string; type: string }[]>("GET", `/api/c/${cid}/alpha/users`),
+  alphaPrograms: (cid: string) => call<{ id: number; name: string }[]>("GET", `/api/c/${cid}/alpha/programs`),
+  alphaCatalog: () => call<AlphaCatalog>("GET", "/api/alpha/catalog"),
+  alphaSaveCatalog: (c: AlphaCatalog) => call<AlphaCatalog>("PUT", "/api/alpha/catalog", c),
+  alphaLearnCatalog: (base: string, cookie: string) => call<{ catalog: AlphaCatalog; steps: AlphaStep[] }>("POST", "/api/alpha/catalog/learn", { base, cookie }),
+  alphaFind: (cid: string, guid: string) => call<{ formId: number; fieldIds: Record<string, number> | null }>("GET", `/api/c/${cid}/alpha/forms/find?guid=${encodeURIComponent(guid)}`),
 
   // Runs
   runs: () => call<JobSummary[]>("GET", "/api/runs"),

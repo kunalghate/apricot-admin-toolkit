@@ -394,3 +394,113 @@ export interface JobItemView extends JobItem {
   result: ItemResult | null;
   fieldLabel: string;
 }
+
+// ── ALPHA: creating a form through the Form Designer's calls ─────────────────
+
+export interface AlphaFormField {
+  label: string;
+  /** Apricot field type ID (from the designer's field palette). */
+  type: number;
+  required: boolean;
+  duplicate: boolean;
+  /** Dropdown, Multi-Select, Radio Button and Checkbox. */
+  options?: string[];
+  /** Where the field sits in its section's grid. Fields in one row show side by side. */
+  row: number;
+  col: number;
+  /** The field's GUID, chosen on the canvas so calculations can point at it. */
+  guid?: string;
+  /** The settings every field has. */
+  settings?: AlphaFieldSettings;
+  /** The field type's own settings (special properties), by name, over the designer's defaults. */
+  props?: Record<string, string | number>;
+}
+
+export interface AlphaFieldSettings {
+  searchable: boolean;
+  quickView: boolean;
+  hidden: boolean;
+  readOnly: boolean;
+  clearOnCopy: boolean;
+  restricted: boolean;
+  tooltip: string;
+  referenceTag: string;
+  externalId: string;
+}
+
+/** One setting of a field type, as the designer's properties panel shows it. */
+export interface AlphaPropDef {
+  property: string;
+  kind: "checkbox" | "text" | "number" | "select" | "radio" | "textarea" | "hidden" | "field";
+  label: string;
+  default: string | number | null;
+  choices?: { value: string; label: string }[];
+  /** kind "field": the setting holds another field's GUID, of this kind: numeric, date, time, or a Link field. */
+  ref?: "numeric" | "date" | "time" | "link";
+}
+
+/** Each field type's settings, learned from this organization's Apricot. */
+export interface AlphaCatalog {
+  learnedAt?: string;
+  types: Record<string, AlphaPropDef[]>;
+  /** Queries by form ID, for Dynamic Dropdown and Checkboxes (the designer loads them per chosen form). */
+  queries?: Record<string, { value: string; label: string }[]>;
+}
+
+export interface AlphaSection {
+  name: string;
+  fields: AlphaFormField[];
+}
+
+export interface AlphaFormRequest {
+  base?: string;
+  cookie?: string;
+  name: string;
+  parentId: number;
+  sections: AlphaSection[];
+  publish: boolean;
+  /** Only the draft, the page and publish: no addfield or draft-save calls. */
+  minimal: boolean;
+}
+
+export interface AlphaStep {
+  name: string;
+  method: string;
+  path: string;
+  status: number;
+  ok: boolean;
+  detail?: string;
+  ms: number;
+}
+
+export interface AlphaFieldMatch {
+  label: string;
+  section: string;
+  type: number;
+  guid: string;
+  /** The designer's index for the field in the draft (addfield's field_id). */
+  index: number;
+  /** A required Name or Address field: its parts are required too. */
+  requireParts?: boolean;
+  /** Settings chosen for this field, over the panel's defaults. */
+  props?: Record<string, string | number>;
+  id?: number;
+}
+
+export interface AlphaFormResult {
+  stateId: string;
+  formGuid: string;
+  published: boolean;
+  formId?: number;
+  fields: AlphaFieldMatch[];
+  steps: AlphaStep[];
+  error?: string;
+  formData?: unknown;
+}
+
+export interface AlphaDefinition {
+  formData: Record<string, unknown>;
+  formGuid: string;
+  fields: AlphaFieldMatch[];
+  parentId: number;
+}

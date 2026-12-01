@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, History, Home, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
+import { FilePlus2, FlaskConical, History, Home, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { cx, EnvBadge, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
@@ -9,11 +9,12 @@ import { canLeave } from "./lib/nav";
 import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
 import { RecordsPage } from "./pages/records/RecordsPage";
+import { CreateFormAlpha } from "./pages/alpha/CreateForm";
 import { RunsPage } from "./pages/jobs/JobsList";
 import { JobPage, type Reuse } from "./pages/jobs/JobPage";
 import type { Connection, JobSummary } from "../shared/types";
 
-export type Page = "home" | "attach" | "records" | "connections" | "runs";
+export type Page = "home" | "attach" | "records" | "connections" | "runs" | "alpha-form";
 /** Starting a job from an earlier one: "again" with new input, or "copy" to change its choices. */
 export type FromJob = { id: string; how: Reuse };
 export type Route = { page: Page; from?: FromJob } | { page: "run"; id: string };
@@ -26,7 +27,7 @@ function readRoute(): Route {
   if (run) return { page: "run", id: run[1]! };
   const from = h.match(/^(attach|records)\/(again|copy)\/([\w-]+)$/);
   if (from) return { page: from[1] as Page, from: { id: from[3]!, how: from[2] as Reuse } };
-  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" ? h : "home" };
+  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "alpha-form" ? h : "home" };
 }
 
 const safeGet = (k: string) => {
@@ -144,10 +145,11 @@ export function App() {
   }
 
   const active = connections.find((c) => c.id === activeId) ?? connections[0]!;
-  const nav: { id: Page; label: string; icon: typeof Home }[] = [
+  const nav: { id: Page; label: string; icon: typeof Home; alpha?: boolean }[] = [
     { id: "home", label: "Home", icon: Home },
     { id: "attach", label: "Attach files", icon: Paperclip },
     { id: "records", label: "Create or update records", icon: FilePlus2 },
+    { id: "alpha-form", label: "Create a form", icon: FlaskConical, alpha: true },
     { id: "runs", label: "Jobs", icon: History },
     { id: "connections", label: "Connections", icon: PlugZap },
   ];
@@ -174,6 +176,7 @@ export function App() {
               )}
             >
               <n.icon className="size-4" /> {n.label}
+              {n.alpha && <span className="ml-auto rounded-md bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Alpha</span>}
               {n.id === "runs" && running > 0 && (
                 <span className="ml-auto flex items-center gap-1.5 text-xs text-sky-700">
                   <span className="size-2 rounded-full bg-sky-500 animate-pulse" /> {running}
@@ -214,10 +217,11 @@ export function App() {
             You're working in <strong>Production</strong>. Changes affect real records.
           </div>
         )}
-        <div className="max-w-5xl mx-auto px-8 py-10">
+        <div className={route.page === "alpha-form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
+          {route.page === "alpha-form" && <CreateFormAlpha key={active.id} connection={active} />}
           {route.page === "runs" && <RunsPage open={(id) => go(`runs/${id}`)} />}
           {route.page === "run" && (
             <JobPage key={route.id} id={route.id} onBack={() => go("runs")} onReuse={(kind, how) => go(`${kind === "load" ? "records" : "attach"}/${how}/${route.id}`)} />
