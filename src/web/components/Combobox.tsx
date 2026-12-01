@@ -68,7 +68,8 @@ export function Combobox({
     };
     // The page scrolled: follow the button, and close once it's out of sight.
     const move = (e: Event) => {
-      if (list.current?.contains(e.target as Node)) return;
+      // A scroll of the whole page comes from window or document, which the list never contains.
+      if (e.target instanceof Node && list.current?.contains(e.target)) return;
       const r = button.current?.getBoundingClientRect();
       if (!r || r.bottom < 0 || r.top > window.innerHeight) setOpen(false);
       else place();

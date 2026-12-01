@@ -1,0 +1,287 @@
+// The form on the canvas: sections of rows, each row holding up to 9 fields side by side.
+// Pure functions, so the drag and drop rules can be tested without a browser.
+import type { AlphaFieldSettings, AlphaSection } from "../../../shared/types";
+
+export const MAX_COLUMNS = 9;
+
+export interface DField {
+  id: string;
+  /** Apricot's GUID for the field, chosen here so calculations can point at it. */
+  guid: string;
+  label: string;
+  type: number;
+  required: boolean;
+  duplicate: boolean;
+  options?: string[];
+  settings: AlphaFieldSettings;
+  /** The type's own settings that differ from Apricot's defaults. */
+  props: Record<string, string | number>;
+}
+
+export interface DSection {
+  id: string;
+  name: string;
+  rows: DField[][];
+}
+
+/** Where a dragged field lands: into an existing row at a column, or as a new row at a position. */
+export type Drop =
+  | { section: string; kind: "row"; row: number; col: number }
+  | { section: string; kind: "newRow"; row: number };
+
+let counter = 0;
+export const newId = (p = "f") => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+export const FIELD_TYPES: { id: number; label: string; group: string }[] = [
+  { id: 1, label: "Text", group: "Text and numbers" },
+  { id: 4, label: "Multi-Line", group: "Text and numbers" },
+  { id: 3, label: "Append Only", group: "Text and numbers" },
+  { id: 2, label: "Numeric", group: "Text and numbers" },
+  { id: 13, label: "Decimal", group: "Text and numbers" },
+  { id: 14, label: "Currency", group: "Text and numbers" },
+  { id: 11, label: "Email", group: "Text and numbers" },
+  { id: 19, label: "Phone", group: "Text and numbers" },
+  { id: 7, label: "Website", group: "Text and numbers" },
+  { id: 16, label: "Social Security Number", group: "Text and numbers" },
+  { id: 17, label: "Date", group: "Dates and places" },
+  { id: 92, label: "Dropdown Date", group: "Dates and places" },
+  { id: 30, label: "Time", group: "Dates and places" },
+  { id: 32, label: "Scheduler", group: "Dates and places" },
+  { id: 5, label: "Name", group: "Dates and places" },
+  { id: 6, label: "Address", group: "Dates and places" },
+  { id: 69, label: "Address Lookup", group: "Dates and places" },
+  { id: 75, label: "Address Global Lookup", group: "Dates and places" },
+  { id: 100, label: "Universal Address Lookup", group: "Dates and places" },
+  { id: 8, label: "State", group: "Dates and places" },
+  { id: 9, label: "Zip", group: "Dates and places" },
+  { id: 22, label: "Dropdown", group: "Choices" },
+  { id: 23, label: "Multi-Select Dropdown", group: "Choices" },
+  { id: 24, label: "Radio Button", group: "Choices" },
+  { id: 26, label: "Checkbox", group: "Choices" },
+  { id: 76, label: "Masked Dropdown", group: "Choices" },
+  { id: 77, label: "Masked Radio Button", group: "Choices" },
+  { id: 62, label: "Likert Scale", group: "Choices" },
+  { id: 31, label: "Milestones/Goals", group: "Choices" },
+  { id: 88, label: "User List", group: "Choices" },
+  { id: 101, label: "Smart List", group: "Choices" },
+  { id: 45, label: "Calculation (+) Add", group: "Calculations" },
+  { id: 46, label: "Calculation (-) Subtract", group: "Calculations" },
+  { id: 47, label: "Calculation (×) Multiply", group: "Calculations" },
+  { id: 48, label: "Calculation (÷) Divide", group: "Calculations" },
+  { id: 68, label: "Calculation Round", group: "Calculations" },
+  { id: 56, label: "Calculation Date After", group: "Calculations" },
+  { id: 57, label: "Calculation Date Before", group: "Calculations" },
+  { id: 58, label: "Calculation Date Difference", group: "Calculations" },
+  { id: 93, label: "Calculation Time Difference", group: "Calculations" },
+  { id: 38, label: "Link", group: "Links and automation" },
+  { id: 64, label: "Auto Populate", group: "Links and automation" },
+  { id: 49, label: "Dynamic Dropdown", group: "Links and automation" },
+  { id: 50, label: "Dynamic Checkboxes", group: "Links and automation" },
+  { id: 89, label: "Dynamic Number", group: "Links and automation" },
+  { id: 91, label: "Dynamic Text", group: "Links and automation" },
+  { id: 40, label: "Email Trigger", group: "Links and automation" },
+  { id: 67, label: "User Creation", group: "Links and automation" },
+  { id: 70, label: "Record Lock", group: "Links and automation" },
+  { id: 27, label: "Label", group: "Other" },
+  { id: 28, label: "Label (HTML)", group: "Other" },
+  { id: 29, label: "Attach Doc", group: "Other" },
+  { id: 102, label: "Attach Docs - Multiple", group: "Other" },
+  { id: 72, label: "Image", group: "Other" },
+  { id: 61, label: "Signature", group: "Other" },
+];
+
+/** How a type's options are written (alpha_forms.go alphaOptionStyle). */
+export type OptionStyle = "plain" | "paired" | "milestones" | null;
+export const optionStyle = (t: number): OptionStyle =>
+  [22, 23, 24, 26].includes(t) ? "plain" : [62, 76, 77].includes(t) ? "paired" : t === 31 ? "milestones" : null;
+export const hasOptions = (t: number) => optionStyle(t) !== null;
+/** Labels, files, triggers and locks hold no value: they can't be required, searched or in Quick View. */
+export const holdsValue = (t: number) => ![27, 28, 29, 40, 67, 70, 72, 102].includes(t);
+
+/** What a calculation can read, by kind (calculations.js numeric_type_ids, date_type_ids, time_type_ids). */
+export const REF_TYPES: Record<string, number[]> = {
+  numeric: [2, 13, 14, 31, 45, 46, 47, 48, 49, 50, 58, 62, 68, 76, 77, 89, 93],
+  date: [17, 56, 57, 92],
+  time: [30],
+  link: [38],
+};
+/** One input of a calculation: the setting that holds the field's GUID, and what kind of field it reads. */
+export interface CalcSlot {
+  key: string;
+  ref: "numeric" | "date" | "time";
+  label: string;
+}
+/**
+ * Each calculation's inputs, as Apricot's panel names them (learned 2026-12-01). Used when no learned
+ * settings say otherwise. Add and Multiply can take more fields (calc_field_2, calc_field_3 …).
+ */
+export const CALC_INPUTS: Record<number, { slots: CalcSlot[]; more?: boolean }> = {
+  45: { slots: [{ key: "calc_field_0", ref: "numeric", label: "Field 1" }, { key: "calc_field_1", ref: "numeric", label: "Field 2" }], more: true },
+  46: { slots: [{ key: "calc_field_0", ref: "numeric", label: "Field 1" }, { key: "calc_field_1", ref: "numeric", label: "Minus" }] },
+  47: { slots: [{ key: "calc_field_0", ref: "numeric", label: "Field 1" }, { key: "calc_field_1", ref: "numeric", label: "Field 2" }], more: true },
+  48: { slots: [{ key: "calc_field_0", ref: "numeric", label: "Field 1" }, { key: "calc_field_1", ref: "numeric", label: "Divided by" }] },
+  68: { slots: [{ key: "calc_field", ref: "numeric", label: "Input" }] },
+  56: { slots: [{ key: "calc_field_date", ref: "date", label: "Initial Date" }, { key: "calc_field_span", ref: "numeric", label: "Time Span" }] },
+  57: { slots: [{ key: "calc_field_date", ref: "date", label: "Initial Date" }, { key: "calc_field_span", ref: "numeric", label: "Time Span" }] },
+  58: { slots: [{ key: "calc_field_0", ref: "date", label: "Initial Date" }, { key: "calc_field_1", ref: "date", label: "Follow-up Date" }] },
+  93: { slots: [{ key: "calc_field_0", ref: "time", label: "Initial Time" }, { key: "calc_field_1", ref: "time", label: "Follow-up Time" }] },
+};
+
+/** A calculation's inputs: from its learned settings when they name them, otherwise the ones above. */
+export function calcSlots(type: number, defs?: { property: string; kind: string; ref?: string; label: string }[]): CalcSlot[] {
+  const learned = (defs ?? []).filter((d) => d.kind === "field" && d.property.startsWith("calc_field") && ["numeric", "date", "time"].includes(d.ref ?? ""));
+  if (learned.length) {
+    const fallback = CALC_INPUTS[type]?.slots ?? [];
+    // The panel's labels for numbered inputs are raw ("calc field 0"); keep the friendlier ones.
+    return learned.map((d) => ({ key: d.property, ref: d.ref as CalcSlot["ref"], label: /^calc field \d+$/i.test(d.label) ? fallback.find((x) => x.key === d.property)?.label ?? d.label : d.label }));
+  }
+  return CALC_INPUTS[type]?.slots ?? [];
+}
+
+/** Is this a calculation input (any calc_field setting)? */
+export const isCalcInput = (prop: string) => prop.startsWith("calc_field");
+
+const newGuid = () => crypto.randomUUID();
+
+export const typeName = (t: number) => FIELD_TYPES.find((x) => x.id === t)?.label ?? `Type ${t}`;
+
+export const defaultSettings = (type: number): AlphaFieldSettings => ({
+  searchable: holdsValue(type),
+  quickView: false,
+  hidden: false,
+  readOnly: false,
+  clearOnCopy: false,
+  restricted: false,
+  tooltip: "",
+  referenceTag: "",
+  externalId: "",
+});
+
+/** Address Lookup's parts that can be required. */
+export const LOOKUP_PARTS = ["line1", "line2", "city", "state", "county", "zip", "country", "neighborhood"];
+
+/**
+ * What a field that isn't required asks of its parts: none required. (Apricot's panel starts
+ * Address Lookup with line 1, city and zip required even when the field isn't.)
+ */
+export const noRequiredParts = (type: number): Record<string, number> =>
+  type === 69 ? Object.fromEntries(LOOKUP_PARTS.map((p) => [`require_${p}`, 0])) : {};
+
+/** The options a new field of this type starts with. */
+export function startOptions(type: number): string[] | undefined {
+  switch (optionStyle(type)) {
+    case "plain":
+      return ["Option 1", "Option 2"];
+    case "paired":
+      return type === 62 ? ["Disagree|1", "Neutral|2", "Agree|3"] : ["Option 1|1", "Option 2|2"];
+    case "milestones":
+      // Values 10 down to 1, as Apricot stores them; the defaults match Apricot's own example.
+      return ["", "", "", "", "", "", "No Progress Made", "On Hold", "Fallen Behind", "On Track"];
+  }
+  return undefined;
+}
+
+export function newField(type: number): DField {
+  return {
+    id: newId(),
+    guid: newGuid(),
+    label: type === 28 ? "<p>Label text</p>" : typeName(type),
+    type,
+    required: false,
+    duplicate: false,
+    options: startOptions(type),
+    settings: defaultSettings(type),
+    props: noRequiredParts(type),
+  };
+}
+
+/** A copy of a field, with its own ids. */
+export const copyField = (f: DField, label: string): DField => ({ ...f, id: newId(), guid: newGuid(), label });
+
+export function findField(sections: DSection[], id: string) {
+  for (const s of sections)
+    for (let r = 0; r < s.rows.length; r++) {
+      const c = s.rows[r]!.findIndex((f) => f.id === id);
+      if (c >= 0) return { section: s, row: r, col: c, field: s.rows[r]![c]! };
+    }
+  return null;
+}
+
+/** Can this drop happen? A row holds at most 9 fields (moving within the same row is always fine). */
+export function canDrop(sections: DSection[], drop: Drop, movingId?: string) {
+  if (drop.kind === "newRow") return true;
+  const row = sections.find((s) => s.id === drop.section)?.rows[drop.row];
+  if (!row) return false;
+  return row.some((f) => f.id === movingId) || row.length < MAX_COLUMNS;
+}
+
+const without = (sections: DSection[], id: string) => sections.map((s) => ({ ...s, rows: s.rows.map((r) => r.filter((f) => f.id !== id)) }));
+const tidy = (sections: DSection[]) => sections.map((s) => ({ ...s, rows: s.rows.filter((r) => r.length > 0) }));
+
+/**
+ * Puts a field at a drop. A moved field leaves its old place first; the drop's row and column
+ * are adjusted for that, so dropping a field next to itself leaves it where it was.
+ */
+export function place(sections: DSection[], field: DField, drop: Drop): DSection[] {
+  const from = findField(sections, field.id);
+  let next = from ? without(sections, field.id) : sections.map((s) => ({ ...s, rows: s.rows.map((r) => [...r]) }));
+  let { row } = drop;
+  let col = drop.kind === "row" ? drop.col : 0;
+  if (from && from.section.id === drop.section) {
+    const oldRowEmptied = from.section.rows[from.row]!.length === 1;
+    if (drop.kind === "row" && from.row === drop.row && from.col < col) col--;
+    // The old row disappears when its only field leaves, so later rows move up one.
+    if (oldRowEmptied && from.row < row) row--;
+    next = tidy(next);
+    if (oldRowEmptied && drop.kind === "row" && from.row === drop.row) return insertNewRow(next, drop.section, row, field);
+  } else {
+    next = tidy(next);
+  }
+  if (drop.kind === "newRow") return insertNewRow(next, drop.section, row, field);
+  return next.map((s) => {
+    if (s.id !== drop.section) return s;
+    const rows = s.rows.map((r) => [...r]);
+    if (!rows[row]) rows.splice(row, 0, []);
+    rows[row]!.splice(Math.min(col, rows[row]!.length), 0, field);
+    return { ...s, rows };
+  });
+}
+
+function insertNewRow(sections: DSection[], sectionId: string, row: number, field: DField) {
+  return sections.map((s) => {
+    if (s.id !== sectionId) return s;
+    const rows = s.rows.map((r) => [...r]);
+    rows.splice(Math.max(0, Math.min(row, rows.length)), 0, [field]);
+    return { ...s, rows };
+  });
+}
+
+export function removeField(sections: DSection[], id: string) {
+  return tidy(without(sections, id));
+}
+
+export function updateField(sections: DSection[], id: string, patch: Partial<DField>) {
+  return sections.map((s) => ({ ...s, rows: s.rows.map((r) => r.map((f) => (f.id === id ? { ...f, ...patch } : f))) }));
+}
+
+/** The sections as the server gets them: each field with its row and column. */
+export function toRequestSections(sections: DSection[]): AlphaSection[] {
+  return sections.map((s) => ({
+    name: s.name,
+    fields: s.rows.flatMap((r, row) =>
+      r.map((f, col) => ({
+        label: f.label,
+        type: f.type,
+        required: f.required,
+        duplicate: f.duplicate,
+        options: f.options,
+        row,
+        col,
+        settings: f.settings,
+        // An input added to a calculation but not picked yet isn't sent.
+        props: Object.fromEntries(Object.entries(f.props).filter(([k, v]) => !(isCalcInput(k) && v === ""))),
+        guid: f.guid,
+      })),
+    ),
+  }));
+}

@@ -83,6 +83,22 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 - Never send a create twice blindly: records can't be deleted. `server/create.go` logs "send" before
   and "created" after each create, and looks a row up in Apricot before creating it again.
 
+## Create a form (Alpha)
+
+`server/alpha_forms.go` and `src/web/pages/alpha/` create forms through the Apricot Form Designer's internal web
+calls, because there is no form API. Facts verified against the live designer:
+- Flow: `GET /formdesign/new/state_id/new` (redirects to the draft's `state_id`), the CSRF token from the
+  designer page, `addfield` for each field (its answer is the field's properties panel), `save/type/save`,
+  then `save/type/publish` (this creates the form). Body: `form_data=<json>`, urlencoded.
+- The form and its fields keep the GUIDs the toolkit chooses, so the public API finds them afterwards.
+- A field's `sort_order` is `"row.column"` (column in two digits); up to 9 fields in a row.
+- Settings (`special_properties`) are every panel input whose name *starts with* `special_property`.
+  Calculations point at other fields by GUID (`calc_field…` inputs carry `calc_type`).
+- Each type's settings are built in (`builtin-catalog.ts`, learned from a Sandbox) and can be learned again
+  from the user's Apricot. Keep organization data (lookup lists, users, queries) out of the built-in file.
+- It runs either as a script in the user's signed-in Apricot tab, or from the server with a pasted Cookie
+  header that is never saved or logged.
+
 ## Shared screens and parts
 
 Every tool (Attach files, Create or update records, and the ones to come) is a set of steps that ends in a
