@@ -163,7 +163,8 @@ Attach files (`pages/attach/`), one question per step. With a mapping CSV (the u
 Form → Mapping CSV (`StepMapping`: a role under each column, the main ones guessed) → Files (`StepLocate`: asked
 only when the CSV has bare names or relative paths) → Check → Start. By file names (a link on the Mapping CSV
 step): Form → Files (`StepNameFiles`) → File names (`StepNames`) → Check → Start. Records are found in
-`lookup.ts`. Known gap: the mapping CSV is still read in the page; records use the server's CSV copy.
+`lookup.ts`; `recordFields` lists the form's duplicate-check fields first (Apricot tells records apart by them):
+without a record ID column they're guessed by column name, and they're marked in the column roles and the file-name chips. Known gap: the mapping CSV is still read in the page; records use the server's CSV copy.
 
 ## Conventions
 

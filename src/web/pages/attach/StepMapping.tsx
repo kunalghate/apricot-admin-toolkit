@@ -12,7 +12,7 @@ import { findColumn } from "../../lib/setup";
 import { identifierOptions } from "../../../shared/identifiers";
 import { isAttachmentField, isImageField } from "../../../shared/fields";
 import { FromJobNote } from "../jobs/FromJobNote";
-import { identOf, MAX_IDENTS, RECORD_ID, type Ident } from "./lookup";
+import { identOf, MAX_IDENTS, RECORD_ID, recordFields, type Ident } from "./lookup";
 import type { Target } from "./AttachFiles";
 import type { AttachPreset } from "./model";
 
@@ -80,7 +80,8 @@ export function StepMapping({
   onDirty: (dirty: boolean) => void;
 }) {
   const fileFields = target.fields.filter((f) => isAttachmentField(f) && f.active && !f.hidden);
-  const options = identifierOptions(target.fields);
+  const options = recordFields(target.fields);
+  const dupOptions = options.filter((o) => o.duplicateCheck);
   const [mapping, setMapping] = useState<Mapping | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [missingColumns, setMissingColumns] = useState<string[] | null>(null);
@@ -108,7 +109,18 @@ export function StepMapping({
     const idCol = guessRecordIdColumn(sheet, taken);
     if (idCol != null) roles[idCol] = { kind: "record_id" };
     else {
-      // No record ID: a column named like one of the form's fields, if there's a clear one.
+      // No record ID: the form's duplicate-check fields, the way Apricot tells records apart, by column name.
+      const used = [...taken];
+      for (const o of dupOptions.slice(0, MAX_IDENTS)) {
+        const col = guessColumnFor(sheet, o, used);
+        if (col != null && roles[col]!.kind === "none") {
+          roles[col] = { kind: "ident", key: o.key };
+          used.push(col);
+        }
+      }
+    }
+    if (idCol == null && !roles.some((r) => r.kind === "ident")) {
+      // Otherwise a column named exactly like one of the form's fields, if there's one.
       for (const o of options) {
         const col = guessColumnFor(sheet, o, taken);
         if (col != null && roles[col]!.kind === "none" && sheet.header[col] && sheet.header[col]!.toLowerCase().replace(/[^a-z0-9]/g, "") === o.label.toLowerCase().replace(/[^a-z0-9]/g, "")) {
@@ -183,7 +195,7 @@ export function StepMapping({
       { value: "record_id", label: "Record: Apricot record ID" },
       ...options.map((o) => ({
         value: `ident:${o.key}`,
-        label: `Record: ${o.label}`,
+        label: `Record: ${o.label}${o.duplicateCheck ? " (duplicate check)" : ""}`,
         disabled: identCount >= MAX_IDENTS && roles[col]!.kind !== "ident",
       })),
     ];
@@ -247,6 +259,8 @@ export function StepMapping({
         ? 'Choose "Record: …" under the column that says the record.'
         : null;
   const preview = sheet.rows.slice(0, 4);
+  // "Pet Name + Date of Birth": the duplicate-check fields, a Name field counted once.
+  const dupLabel = [...new Set(target.fields.filter((f) => f.duplicateCheck && f.active).map((f) => f.label))].join(" + ");
 
   return (
     <div>
@@ -325,6 +339,15 @@ export function StepMapping({
           ))}
           .
         </div>
+      )}
+      {!missing && (
+        <p className="mt-2 text-xs text-stone-500">
+          {result.idents[0]?.kind === "record_id"
+            ? <>To find records by fields instead{dupOptions.length ? <>, such as this form's duplicate check ({dupLabel})</> : <>, such as last name and date of birth</>}, choose "Record: …" under those columns.</>
+            : result.idents.length > 1
+              ? <>A record matches only when all {result.idents.length} are the same. To use the Apricot record ID instead, choose "Record: Apricot record ID" under that column.</>
+              : <>To use the Apricot record ID instead, choose "Record: Apricot record ID" under that column.</>}
+        </p>
       )}
 
       <StepBar onBack={onBack} next="Next: find the files" missing={missing} onNext={() => onNext(mapping)} />
