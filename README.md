@@ -14,10 +14,11 @@ The toolkit runs on your own computer and opens in your web browser.
 
 - **Attach files to records in bulk, thousands at a time.** The toolkit matches each file to the right
   Apricot record, shows you what will happen, uploads the files, and verifies every one landed.
-  - Match by record ID or by fields (for example last name + date of birth), using the file names or a
-    customer's mapping spreadsheet as it is, including one with several file columns.
+  - Usually with a mapping CSV: one row per file, saying which record it goes on (by record ID, or by
+    fields such as last name + date of birth). Several file columns can fill several file fields.
+    Without a mapping CSV, the file names can say the record.
   - Files can be on this computer, a network drive, a synced SharePoint or OneDrive folder, in a zip
-    file, on an SFTP/FTP server, or behind web links in the spreadsheet.
+    file, on an SFTP/FTP server, or behind web links in the mapping CSV.
 
 - **Create or update records from a CSV file.** Load historical data into an Apricot form: new records,
   or changes to existing records by record ID.
@@ -44,8 +45,8 @@ rows go up. Keep the toolkit window open (you can minimize it). While a job runs
   select **Continue**: it carries on where it stopped and never uploads a file or creates a record twice;
 - if Apricot or the file server stops responding, the job pauses and tries again by itself.
 
-Each job has a downloadable report. For spreadsheets, the Review step can also give back the
-customer's own spreadsheet with a status on every row, so problems can be fixed in Excel.
+Each job has a downloadable report. With a mapping CSV, the Check step can also give back the
+customer's own CSV with a status on every row, so problems can be fixed and the job run again.
 
 ## Good to know
 

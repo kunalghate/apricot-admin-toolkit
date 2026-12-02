@@ -707,7 +707,7 @@ func (j *job) process(item JobItem, row *loadRow) (ItemResult, error) {
 	}
 	existing := attachedFile(rec.Attributes, item.FieldID)
 	if existing != nil && sameFile(existing, item.Name, item.Size) {
-		return done("already", "The record already has this file.", existing, "")
+		return done("already", "The record already has this exact file (same name and size), so it wasn't uploaded again.", existing, "")
 	}
 	if existing != nil && !j.spec.ReplaceExisting {
 		return done("skipped", fmt.Sprintf("Skipped: the record already has %q.", existing.Filename), existing, "")

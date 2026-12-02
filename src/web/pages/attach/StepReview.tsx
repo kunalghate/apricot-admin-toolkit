@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Download, FileIcon, RefreshCw, Search, Undo2, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, Download, FileIcon, RefreshCw, Search, Undo2, X } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Card, cx, Input, plural } from "../../components/ui";
-import { downloadSheet } from "../../lib/sheets";
+import { downloadCsv } from "../../lib/sheets";
+import { StepBar, StepTitle } from "../../components/StepNav";
 import { isImageField } from "../../../shared/fields";
 import type { Connection } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
@@ -45,7 +46,10 @@ export function StepReview({
 
   const ready = states.filter(willUpload).length;
   const attention = states.filter((s) => ATTENTION_STATES.includes(s)).length;
-  const existing = states.filter((s) => s === "has_file" || s === "replace").length;
+  const existing = states.filter((s) => s === "has_file" || s === "replace" || s === "same_file").length;
+  // Files that differ from the one on the record: only these can be kept or replaced.
+  const different = states.filter((s) => s === "has_file" || s === "replace").length;
+  const same = states.filter((s) => s === "same_file").length;
 
   const [filter, setFilter] = useState<Filter>(attention > 0 ? "attention" : "all");
   const [query, setQuery] = useState("");
@@ -56,7 +60,7 @@ export function StepReview({
     return rows
       .map((r, i) => ({ r, s: states[i]! }))
       .filter(({ s }) =>
-        filter === "all" ? true : filter === "attention" ? ATTENTION_STATES.includes(s) : filter === "ready" ? willUpload(s) : s === "has_file" || s === "replace",
+        filter === "all" ? true : filter === "attention" ? ATTENTION_STATES.includes(s) : filter === "ready" ? willUpload(s) : s === "has_file" || s === "replace" || s === "same_file",
       )
       .filter(
         ({ r }) =>
@@ -80,7 +84,7 @@ export function StepReview({
       return { status: copy.label, detail: [target, detail].filter(Boolean).join(": ") };
     };
     if (source.sheet) {
-      // The customer's own spreadsheet, with a status for each row added at the end.
+      // The customer's own mapping CSV, with a status for each row added at the end.
       const { sheet } = source.sheet;
       const byRow = new Map<number, { status: string; detail: string }[]>();
       rows.forEach((r, i) => {
@@ -90,24 +94,22 @@ export function StepReview({
         list.push({ status: label + d.status, detail: label + d.detail });
         byRow.set(r.sheetRow!, list);
       });
-      downloadSheet(
-        `${sheet.name.replace(/\.(xlsx|csv)$/i, "")} - examined ${stamp}.xlsx`,
+      downloadCsv(
+        `${sheet.name.replace(/\.csv$/i, "")} - checked ${stamp}.csv`,
         [...sheet.header, "Status", "Details"],
         sheet.rows.map((cells, i) => {
           const s = byRow.get(i + 2) ?? [{ status: "No file", detail: "This row has no file." }];
           return [...sheet.header.map((_, c) => cells[c] ?? ""), s.map((x) => x.status).join("; "), s.map((x) => x.detail).join("; ")];
         }),
-        [...sheet.header.map(() => 18), 24, 70],
       );
     } else {
-      downloadSheet(
-        `Attach files - review - ${target.form.name} - ${stamp}.xlsx`,
+      downloadCsv(
+        `Attach files - check - ${target.form.name} - ${stamp}.csv`,
         ["File", "Path", "Matched on", "Record ID", "Record", "Status", "Details"],
         rows.map((r, i) => {
           const d = describe(r, states[i]!);
           return [r.file?.name ?? "", r.file?.path ?? "", r.key ?? "", r.record?.id ?? null, r.record?.label ?? "", d.status, d.detail];
         }),
-        [32, 40, 24, 12, 28, 20, 60],
       );
     }
   };
@@ -121,15 +123,23 @@ export function StepReview({
 
   return (
     <div className="space-y-6">
+      <StepTitle title="Check before you start">
+        Which files go where, which records already have a file, and what needs a fix. Nothing changes in Apricot until you start.
+      </StepTitle>
       <div className="grid sm:grid-cols-3 gap-4">
         <Summary tone="green" icon={<CheckCircle2 className="size-5" />} n={ready} label="ready to attach" />
         <Summary tone="amber" icon={<RefreshCw className="size-5" />} n={existing} label="already have a file" />
         <Summary tone={attention ? "red" : "neutral"} icon={<CircleAlert className="size-5" />} n={attention} label="need attention" />
       </div>
 
-      {existing > 0 && (
+      {same > 0 && (
+        <Callout tone="neutral">
+          {same === 1 ? "1 record already has" : `${same.toLocaleString()} records already have`} the same file (same name and size). {same === 1 ? "It isn't" : "These aren't"} uploaded again.
+        </Callout>
+      )}
+      {different > 0 && (
         <Card className="p-5">
-          <div className="text-sm font-medium mb-3">If a record already has a file in that field:</div>
+          <div className="text-sm font-medium mb-3">If a record already has a different file in that field:</div>
           <div className="grid sm:grid-cols-2 gap-2">
             {[
               { v: false, title: "Keep it (recommended)", desc: "Skip the new file. Nothing is lost." },
@@ -168,7 +178,7 @@ export function StepReview({
               <Search className="size-4 text-stone-400 absolute left-2.5 top-2" />
               <Input className="h-8 w-56 pl-8" placeholder="Search" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} />
             </div>
-            <Button variant="secondary" size="sm" icon={<Download className="size-3.5" />} onClick={downloadList} title="Download every row with its status, to fix problems in Excel">
+            <Button variant="secondary" size="sm" icon={<Download className="size-3.5" />} onClick={downloadList} title="Download every row with its status, as a CSV">
               Download this list
             </Button>
           </div>
@@ -192,16 +202,11 @@ export function StepReview({
 
       {attention > 0 && ready > 0 && (
         <Callout tone="neutral">
-          You can continue now. Rows that need attention are skipped. {source.sheet ? "If there are many, download the list, fix the spreadsheet, and start again." : ""}
+          You can go on now: rows that need attention are skipped. {source.sheet ? "If there are many, download the list, fix the mapping CSV, and start again." : ""}
         </Callout>
       )}
 
-      <div className="flex justify-between">
-        <Button variant="ghost" icon={<ArrowLeft className="size-4" />} onClick={onBack}>Back</Button>
-        <Button disabled={ready === 0} icon={<ArrowRight className="size-4" />} onClick={onNext}>
-          Continue with {plural(ready, "file")}
-        </Button>
-      </div>
+      <StepBar onBack={onBack} next={`Next: start with ${plural(ready, "file")}`} missing={ready > 0 ? null : same > 0 && different === 0 && attention === 0 ? "Every file is already on its record." : different > 0 && !replaceExisting ? "These records already have a file. Choose Replace it to upload the new files." : "No file is ready to attach yet."} onNext={onNext} />
     </div>
   );
 }
@@ -259,7 +264,7 @@ function ReviewRow({
   return (
     <div className={cx("px-5 py-3 text-sm", row.excluded && "opacity-50")}>
       <div className="flex items-center gap-3">
-        {row.sheetRow ? <span className="text-xs text-stone-400 w-12 shrink-0 tabular-nums">Row {row.sheetRow}</span> : <FileIcon className="size-4 text-stone-400 shrink-0" />}
+        {row.sheetRow ? <span className="text-xs text-stone-400 w-16 shrink-0 tabular-nums whitespace-nowrap">Row {row.sheetRow}</span> : <FileIcon className="size-4 text-stone-400 shrink-0" />}
         <div className="flex-1 min-w-0">
           <div className="truncate text-stone-800" title={row.file?.path ?? row.fileWanted}>
             {row.file?.name ?? row.fileWanted}
@@ -295,7 +300,7 @@ function ReviewRow({
       )}
       {state === "file_ambiguous" && row.fileCandidates && (
         <div className="mt-2 ml-[60px] space-y-1">
-          <div className="text-xs text-stone-500">Which file does the spreadsheet mean?</div>
+          <div className="text-xs text-stone-500">Which file does the mapping CSV mean?</div>
           <div className="flex flex-wrap gap-2">
             {row.fileCandidates.map((f) => (
               <Button key={f.id} variant="secondary" size="sm" className="font-mono text-xs" onClick={() => update(row.id, { file: f, fileIssue: undefined })}>

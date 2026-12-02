@@ -1,6 +1,6 @@
 {
   "name": "apricot-admin-toolkit",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
@@ -15,9 +15,7 @@
     "lucide-react": "^1.79.0",
     "papaparse": "^5.7.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "read-excel-file": "^9.3.20",
-    "write-excel-file": "^4.1.1"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/bun": "latest",

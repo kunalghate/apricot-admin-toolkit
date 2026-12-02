@@ -3,7 +3,7 @@ import { MonitorCheck, TriangleAlert, Upload } from "lucide-react";
 import { api } from "../../api";
 import { Callout, plural } from "../../components/ui";
 import { StartPanel, TRIAL } from "../../components/StartPanel";
-import { shortPlace } from "./StepFiles";
+import { shortPlace } from "./StepLocate";
 import { notifyUploadsChanged } from "../../lib/nav";
 import { isImageField } from "../../../shared/fields";
 import type { Connection, JobItem } from "../../../shared/types";
