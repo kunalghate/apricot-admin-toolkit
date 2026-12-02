@@ -1,6 +1,6 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
-  AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep,
+  AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep, FormDesign, FormDesignSummary,
   BrowseResult, CheckProblem, CheckSummary, Connection, Environment, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
   JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
@@ -107,6 +107,14 @@ export const api = {
   alphaSaveCatalog: (c: AlphaCatalog) => call<AlphaCatalog>("PUT", "/api/alpha/catalog", c),
   alphaLearnCatalog: (base: string, cookie: string) => call<{ catalog: AlphaCatalog; steps: AlphaStep[] }>("POST", "/api/alpha/catalog/learn", { base, cookie }),
   alphaFind: (cid: string, guid: string) => call<{ formId: number; fieldIds: Record<string, number> | null }>("GET", `/api/c/${cid}/alpha/forms/find?guid=${encodeURIComponent(guid)}`),
+  // Forms designed in the toolkit
+  designs: () => call<FormDesignSummary[]>("GET", "/api/alpha/designs"),
+  design: (id: string) => call<FormDesign>("GET", `/api/alpha/designs/${id}`),
+  addDesign: (connectionId: string, design: unknown) => call<FormDesign>("POST", "/api/alpha/designs", { connectionId, design }),
+  saveDesign: (id: string, design: unknown) => call<FormDesign>("PUT", `/api/alpha/designs/${id}`, { design }),
+  copyDesign: (id: string) => call<FormDesign>("POST", `/api/alpha/designs/${id}/copy`),
+  removeDesign: (id: string) => call<{ ok: true }>("DELETE", `/api/alpha/designs/${id}`),
+  designMade: (id: string, body: { connectionId: string; formId: number; formGuid: string }) => call<FormDesign>("POST", `/api/alpha/designs/${id}/made`, body),
 
   // Runs
   runs: () => call<JobSummary[]>("GET", "/api/runs"),

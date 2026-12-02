@@ -461,6 +461,8 @@ export interface AlphaFormRequest {
   publish: boolean;
   /** Only the draft, the page and publish: no addfield or draft-save calls. */
   minimal: boolean;
+  /** Form-level settings (the designer's Form Properties), by form_data name. */
+  formProps?: Record<string, string | number>;
 }
 
 export interface AlphaStep {
@@ -503,4 +505,34 @@ export interface AlphaDefinition {
   formGuid: string;
   fields: AlphaFieldMatch[];
   parentId: number;
+}
+
+// ── ALPHA: forms designed in the toolkit and kept for later (server/form_designs.go) ──
+
+/** A form created in Apricot from a design. */
+export interface FormDesignMade {
+  connectionId: string;
+  connectionName: string;
+  environment: Environment;
+  formId: number;
+  formGuid: string;
+  at: string;
+}
+
+export interface FormDesignSummary {
+  id: string;
+  name: string;
+  /** The connection it was designed with: the forms, users and programs it points at are there. */
+  connectionId: string;
+  /** Empty when that connection was removed. */
+  connectionName: string;
+  fieldCount: number;
+  createdAt: string;
+  updatedAt: string;
+  made: FormDesignMade[];
+}
+
+/** The design itself is the canvas page's own JSON (src/web/pages/alpha/layout.ts: Design). */
+export interface FormDesign extends FormDesignSummary {
+  design: unknown;
 }

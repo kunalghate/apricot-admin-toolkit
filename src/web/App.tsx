@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, FlaskConical, History, Home, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
+import { FilePlus2, History, Home, LayoutTemplate, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { cx, EnvBadge, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
@@ -10,14 +10,21 @@ import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
 import { RecordsPage } from "./pages/records/RecordsPage";
 import { CreateFormAlpha } from "./pages/alpha/CreateForm";
+import { FormsPage } from "./pages/alpha/FormsPage";
 import { RunsPage } from "./pages/jobs/JobsList";
 import { JobPage, type Reuse } from "./pages/jobs/JobPage";
 import type { Connection, JobSummary } from "../shared/types";
 
-export type Page = "home" | "attach" | "records" | "connections" | "runs" | "alpha-form";
+export type Page = "home" | "attach" | "records" | "connections" | "runs" | "forms";
 /** Starting a job from an earlier one: "again" with new input, or "copy" to change its choices. */
 export type FromJob = { id: string; how: Reuse };
-export type Route = { page: Page; from?: FromJob } | { page: "run"; id: string };
+/**
+ * A form in the designer: a saved one (id) or a new one. n counts visits, so opening the designer
+ * again starts it fresh, while a new form getting its ID once saved doesn't.
+ */
+export type Route = { page: Page; from?: FromJob } | { page: "run"; id: string } | { page: "form"; id?: string; n: number };
+
+let formVisits = 0;
 
 const ACTIVE_KEY = "aat.activeConnection";
 
@@ -27,7 +34,10 @@ function readRoute(): Route {
   if (run) return { page: "run", id: run[1]! };
   const from = h.match(/^(attach|records)\/(again|copy)\/([\w-]+)$/);
   if (from) return { page: from[1] as Page, from: { id: from[3]!, how: from[2] as Reuse } };
-  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "alpha-form" ? h : "home" };
+  const form = h.match(/^forms\/([\w-]+)$/);
+  if (form) return { page: "form", id: form[1] === "new" ? undefined : form[1], n: ++formVisits };
+  if (h === "alpha-form") return { page: "form", n: ++formVisits };
+  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "forms" ? h : "home" };
 }
 
 const safeGet = (k: string) => {
@@ -149,12 +159,12 @@ export function App() {
     { id: "home", label: "Home", icon: Home },
     { id: "attach", label: "Attach files", icon: Paperclip },
     { id: "records", label: "Create or update records", icon: FilePlus2 },
-    { id: "alpha-form", label: "Create a form", icon: FlaskConical, alpha: true },
+    { id: "forms", label: "Forms", icon: LayoutTemplate, alpha: true },
     { id: "runs", label: "Jobs", icon: History },
     { id: "connections", label: "Connections", icon: PlugZap },
   ];
   const running = runs.filter((r) => r.state === "running").length;
-  const navActive = (id: Page) => route.page === id || (id === "runs" && route.page === "run");
+  const navActive = (id: Page) => route.page === id || (id === "runs" && route.page === "run") || (id === "forms" && route.page === "form");
 
   return (
     <div className="h-full flex">
@@ -217,11 +227,25 @@ export function App() {
             You're working in <strong>Production</strong>. Changes affect real records.
           </div>
         )}
-        <div className={route.page === "alpha-form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
+        <div className={route.page === "form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
-          {route.page === "alpha-form" && <CreateFormAlpha key={active.id} connection={active} />}
+          {route.page === "forms" && <FormsPage open={(id) => go(`forms/${id}`)} create={() => go("forms/new")} />}
+          {route.page === "form" && (
+            <CreateFormAlpha
+              key={`${active.id}|${route.n}`}
+              connection={active}
+              designId={route.id}
+              onSaved={(id) => {
+                // The new form has an ID now: put it in the address without opening the page again.
+                history.replaceState(null, "", `#/forms/${id}`);
+                setRoute((r) => (r.page === "form" ? { ...r, id } : r));
+              }}
+              onBack={() => go("forms")}
+              onOpen={(id) => go(`forms/${id}`)}
+            />
+          )}
           {route.page === "runs" && <RunsPage open={(id) => go(`runs/${id}`)} />}
           {route.page === "run" && (
             <JobPage key={route.id} id={route.id} onBack={() => go("runs")} onReuse={(kind, how) => go(`${kind === "load" ? "records" : "attach"}/${how}/${route.id}`)} />

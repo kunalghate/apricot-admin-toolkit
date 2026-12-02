@@ -1,7 +1,7 @@
 package main
 
 // The toolkit's own data lives in one SQLite database, toolkit.db, in the user's data folder:
-// connections, file servers, uploads with their items and results, spreadsheets, and checks.
+// connections, file servers, uploads with their items and results, spreadsheets, checks, and form designs.
 // Secrets never go here; they stay in the OS credential store (secrets.go).
 //
 // Versions up to 0.3.3 wrote JSON files (connections.json, file-servers.json, runs/<id>/...).
@@ -105,6 +105,16 @@ var schema = []string{
 		message TEXT NOT NULL, duplicate_of INTEGER);
 	CREATE INDEX check_problems_row ON check_problems (check_id, n);
 	CREATE INDEX check_problems_field ON check_problems (check_id, field_id, message);`,
+	// Version 2: forms designed in the toolkit (form_designs.go). design is the page's JSON; forms
+	// created in Apricot from it are listed with the connection's name at the time.
+	`CREATE TABLE form_designs (
+		id TEXT PRIMARY KEY, name TEXT NOT NULL, connection_id TEXT NOT NULL DEFAULT '',
+		field_count INTEGER NOT NULL, design TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+	CREATE TABLE form_design_forms (
+		design_id TEXT NOT NULL REFERENCES form_designs(id) ON DELETE CASCADE,
+		connection_id TEXT NOT NULL, connection_name TEXT NOT NULL, environment TEXT NOT NULL,
+		form_id INTEGER NOT NULL, form_guid TEXT NOT NULL, at TEXT NOT NULL);
+	CREATE INDEX form_design_forms_design ON form_design_forms (design_id, at);`,
 }
 
 func migrateSchema(db *sql.DB) error {
