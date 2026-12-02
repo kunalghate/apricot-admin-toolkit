@@ -35,7 +35,7 @@ export interface MatchChoice {
   identLabels: string[];
   /** File names: where each identifier comes from (PartSource ids). */
   nameSources?: string[];
-  /** Spreadsheet: the column with each identifier. */
+  /** Mapping CSV: the column with each identifier. */
   identCols?: number[];
 }
 
@@ -68,14 +68,14 @@ export function attachSetupOf(fileFieldId: number, source: Source, choice: Match
 export interface Row {
   id: string;
   file: FileItem | null;
-  /** When a spreadsheet names a file that couldn't be found, or matches several. */
+  /** When the mapping CSV names a file that couldn't be found, or matches several. */
   fileIssue?: "missing" | "ambiguous";
   fileWanted?: string;
   fileCandidates?: FileItem[];
   fieldId: number;
   /** Which of Source.locations the file is in (default 0). */
   loc?: number;
-  /** Spreadsheet row number (the header is row 1). */
+  /** Mapping CSV row number (the header is row 1). */
   sheetRow?: number;
   key: string | null;
   lookup: "found" | "not_found" | "multiple" | "error" | "no_key";
@@ -90,6 +90,7 @@ export type RowState =
   | "ready"
   | "replace"
   | "has_file"
+  | "same_file"
   | "duplicate"
   | "no_key"
   | "not_found"
@@ -132,6 +133,18 @@ export function duplicateIds(rows: Row[]): Set<string> {
 
 export const existingFile = (r: Row) => r.record?.files[r.fieldId] ?? null;
 
+/**
+ * The record already has this very file: the same name (ignoring case and punctuation) and, when both are
+ * known, the same size. The upload engine uses the same rule (sameFile in jobs.go) and doesn't upload it again.
+ */
+const simplify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+export function sameAsExisting(r: Row): boolean {
+  const e = existingFile(r);
+  if (!e || !r.file) return false;
+  if (simplify(e.filename) !== simplify(r.file.name)) return false;
+  return e.size == null || r.file.size == null || e.size === r.file.size;
+}
+
 export function rowState(r: Row, replaceExisting: boolean, dupes: Set<string>, imageFields: Set<number>): RowState {
   if (r.excluded) return "excluded";
   if (!r.file) return r.fileIssue === "ambiguous" ? "file_ambiguous" : "file_missing";
@@ -145,6 +158,7 @@ export function rowState(r: Row, replaceExisting: boolean, dupes: Set<string>, i
     return "not_found";
   }
   if (dupes.has(r.id)) return "duplicate";
+  if (sameAsExisting(r)) return "same_file";
   if (existingFile(r)) return replaceExisting ? "replace" : "has_file";
   return "ready";
 }
@@ -153,13 +167,14 @@ export const STATE_COPY: Record<RowState, { label: string; tone: "green" | "ambe
   ready: { label: "Ready", tone: "green", help: "This file will be attached." },
   replace: { label: "Will replace", tone: "amber", help: "This record already has a file here. It will be replaced, and the old file can't be restored." },
   has_file: { label: "Already has a file", tone: "neutral", help: "Skipped so the existing file is kept." },
+  same_file: { label: "Already there", tone: "neutral", help: "The record already has this exact file (same name and size), so it won't be uploaded again." },
   duplicate: { label: "Duplicate", tone: "amber", help: "Another file is going into this field on this record. A field holds one file, so remove one of them." },
   no_key: { label: "Details missing", tone: "red", help: "Nothing identifies the record. Enter the record ID." },
   not_found: { label: "Record not found", tone: "red", help: "No record matches. Check the details, or enter the record ID." },
   multiple: { label: "Several records", tone: "amber", help: "More than one record matches. Select the right one." },
   error: { label: "Search failed", tone: "red", help: "Something went wrong while finding the record." },
-  file_missing: { label: "File not found", tone: "red", help: "The spreadsheet lists a file that isn't in the selected location." },
-  file_ambiguous: { label: "Several files", tone: "amber", help: "More than one file matches the spreadsheet. Select the right one." },
+  file_missing: { label: "File not found", tone: "red", help: "The mapping CSV lists a file that isn't in the chosen folder." },
+  file_ambiguous: { label: "Several files", tone: "amber", help: "More than one file matches the mapping CSV. Choose the right one." },
   blocked_type: { label: "Unsafe file type", tone: "red", help: "Program files like .exe can't be attached." },
   too_large: { label: "File too large", tone: "red", help: `The Apricot API accepts files up to ${MAX_UPLOAD_LABEL}. Make it smaller, or attach it in Apricot.` },
   not_image: { label: "Not an image", tone: "red", help: "This is an image field, so only images (.jpg, .png, .gif…) can go here." },

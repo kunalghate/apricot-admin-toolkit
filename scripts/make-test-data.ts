@@ -11,7 +11,6 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import writeXlsxFile from "write-excel-file/node";
 import { mockPeople } from "../tests/mock-apricot";
 import { ApricotClient, type FieldInfo } from "./lib/apricot";
 
@@ -263,13 +262,10 @@ if (roles.docs.length && entities.length >= 3) {
   sheetA.push([entities[2]!.id, "Too big", "Extras\\huge-scan.pdf", ...blank(rest)]);
 }
 
-const toRows = (rows: Cell[][]) => rows.map((r, i) => r.map((value) => (i === 0 ? { value: String(value), fontWeight: "bold" as const } : { value })));
-await writeXlsxFile(toRows(sheetA) as never, { columns: sheetA[0]!.map(() => ({ width: 30 })) }).toFile(join(out, "A - mapping by record ID.xlsx"));
-await writeXlsxFile(toRows(sheetB) as never, { columns: sheetB[0]!.map(() => ({ width: 30 })) }).toFile(join(out, `B - mapping by ${roles.name.split ? "name" : roles.name.label.toLowerCase()} and ${roles.date.label.toLowerCase()}.xlsx`));
-writeFileSync(
-  join(out, "A - mapping by record ID.csv"),
-  sheetA.map((r) => r.map((v) => (v == null ? "" : /[",]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n"),
-);
+// Mapping CSVs (the toolkit takes CSV only).
+const csv = (rows: Cell[][]) => rows.map((r) => r.map((v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n");
+writeFileSync(join(out, "A - mapping by record ID.csv"), csv(sheetA));
+writeFileSync(join(out, `B - mapping by ${roles.name.split ? "name" : roles.name.label.toLowerCase()} and ${roles.date.label.toLowerCase()}.csv`), csv(sheetB));
 
 const fileList = [...roles.docs.map((d) => d.label), ...(roles.photo ? [`${roles.photo.label} (every third row)`] : [])].join(", ");
 writeFileSync(
@@ -279,7 +275,7 @@ writeFileSync(
 Customer export/        The files, in subfolders, as a customer might send them.
 Named by record ID/     ${named.length} files named <record ID>_….pdf, for the "file names say" option.
 
-A - mapping by record ID.xlsx (and .csv)
+A - mapping by record ID.csv
   Record ID + relative Windows-style paths. File columns: ${fileList}.
   Choose the "Customer export" folder as the location. Planted problems:
    - about 1% of ${roles.docs[0]?.label ?? "document"} files are missing from the folder

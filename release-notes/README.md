@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.9.0](v0.9.0.md) | 2 December 2026 | Attach files redesigned (one question per step, mapping CSV first), CSV only |
 | [0.8.1](v0.8.1.md) | 1 December 2026 | Forms (Alpha) on the Home page |
 | [0.8.0](v0.8.0.md) | 1 December 2026 | Connections are organizations, one safety check for every organization |
 | [0.7.0](v0.7.0.md) | 1 December 2026 | Tier 2 forms, Import from Apricot, sample forms (Alpha) |

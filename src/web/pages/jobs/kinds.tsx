@@ -5,7 +5,7 @@ import { CircleAlert, FilePen, FilePlus2, Undo2, Upload } from "lucide-react";
 import { api } from "../../api";
 import { Badge, plural } from "../../components/ui";
 import type { Column } from "../../components/DataTable";
-import { downloadSheet } from "../../lib/sheets";
+import { downloadCsv } from "../../lib/sheets";
 import { problemsOf, when } from "./status";
 import type { ItemStatus, JobItemView, JobSummary } from "../../../shared/types";
 
@@ -109,21 +109,21 @@ function attachView(run: JobSummary, items: JobItemView[]): KindView {
 
 function AttachStatus({ status: s }: { status?: string }) {
   return s === "verified" ? <Badge tone="green">Attached</Badge>
-    : s === "already" ? <Badge tone="green">Attached before</Badge>
+    : s === "already" ? <Badge tone="green">Already there</Badge>
     : s === "skipped" ? <Badge>Skipped</Badge>
     : s === "not_verified" ? <Badge tone="amber">Not verified</Badge>
     : s === "failed" ? <Badge tone="red"><CircleAlert className="size-3" /> Failed</Badge>
     : <Badge>Not started</Badge>;
 }
 
-/** The report of an attach job, made in the page as an Excel file. */
+/** The report of an attach job, made in the page as a CSV file. */
 async function attachReport(id: string, run: JobSummary) {
   const all = await api.runItems(id, "all", 0, run.total);
   const sheetRows = all.items.some((i) => i.sheetRow);
-  const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Attached before", skipped: "Skipped", not_verified: "Not verified", failed: "Failed", created: "Created", files_missing: "Created, files missing", check: "Check in Apricot", updated: "Updated", unchanged: "No change" };
+  const label: Record<ItemStatus, string> = { verified: "Attached and verified", already: "Already there", skipped: "Skipped", not_verified: "Not verified", failed: "Failed", created: "Created", files_missing: "Created, files missing", check: "Check in Apricot", updated: "Updated", unchanged: "No change" };
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
-  downloadSheet(
-    `Upload report - ${run.formName} - ${stamp}.xlsx`,
+  downloadCsv(
+    `Upload report - ${run.formName} - ${stamp}.csv`,
     [...(sheetRows ? ["Spreadsheet row"] : []), "File", "Path", "Field", "Record ID", "Record", "Result", "Details", "Date and time"],
     all.items.map((i) => [
       ...(sheetRows ? [i.sheetRow ?? null] : []),
@@ -136,7 +136,6 @@ async function attachReport(id: string, run: JobSummary) {
       i.result?.message ?? (i.result?.file ? `The record shows "${i.result.file.filename}"` : ""),
       i.result ? when(i.result.at) : "",
     ]),
-    [...(sheetRows ? [10] : []), 32, 40, 20, 12, 26, 16, 60, 20],
   );
 }
 

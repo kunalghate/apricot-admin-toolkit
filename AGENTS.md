@@ -10,7 +10,7 @@ made or supported by Bonterra. It runs on the user's own computer: a small local
 install it with one command and start it by hand.
 
 The first tool attaches files to existing Apricot records in bulk (thousands at a time), matched by file name
-or by a customer's mapping spreadsheet.
+or by a customer's mapping CSV.
 
 ## Layout
 
@@ -156,9 +156,14 @@ job. Build new tools from these parts instead of copying a tool's own code. If a
 | Job states and words | `pages/jobs/status.tsx` | Badges, filters and names of jobs |
 | Reusing a job | `pages/jobs/JobSetupCard.tsx`, `EarlierJobs.tsx`, `FromJobNote.tsx`, `lib/setup.ts` | "Run again", "Copy and change", "Start from an earlier job". A job keeps its setup (`GET /api/runs/{id}/setup`); spreadsheet columns are matched by name |
 
-Known gaps: the Attach files steps still parse spreadsheets in the page (they accept Excel) and use plain
-`<select>`s; records use the server's CSV copy and `Combobox`. Bring Attach files onto the shared parts when it
-is next changed.
+Every step frame uses `StepTitle` and `StepBar` (`components/StepNav.tsx`): the step's question as the heading,
+and a button that names the next step and says what's missing. The toolkit takes CSV only, no Excel.
+
+Attach files (`pages/attach/`), one question per step. With a mapping CSV (the usual way, and the default):
+Form → Mapping CSV (`StepMapping`: a role under each column, the main ones guessed) → Files (`StepLocate`: asked
+only when the CSV has bare names or relative paths) → Check → Start. By file names (a link on the Mapping CSV
+step): Form → Files (`StepNameFiles`) → File names (`StepNames`) → Check → Start. Records are found in
+`lookup.ts`. Known gap: the mapping CSV is still read in the page; records use the server's CSV copy.
 
 ## Conventions
 

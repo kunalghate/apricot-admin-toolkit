@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, ImageIcon, Info, Paperclip } from "lucide-react";
+import { ImageIcon, Info, Paperclip } from "lucide-react";
 import { api } from "../../api";
-import { Badge, Button, Callout, Card, cx, Spinner } from "../../components/ui";
+import { Badge, Callout, Card, cx, Spinner } from "../../components/ui";
+import { StepBar, StepTitle } from "../../components/StepNav";
 import { FormList } from "../../components/FormList";
 import { isAttachmentField, isImageField, isMultiAttachmentField } from "../../../shared/fields";
 import type { Connection, FieldInfo, FormSummary } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
 
-export function StepForm({ connection, initial, onNext }: { connection: Connection; initial: Target | null; onNext: (t: Target) => void }) {
+export function StepForm({ connection, initial, next, onNext }: { connection: Connection; initial: Target | null; next: string; onNext: (t: Target) => void }) {
   const [forms, setForms] = useState<FormSummary[] | null>(null);
   const [form, setForm] = useState<FormSummary | null>(initial?.form ?? null);
   const [fields, setFields] = useState<FieldInfo[] | null>(initial?.fields ?? null);
@@ -36,14 +37,16 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
   const chosen = attachFields.find((f) => f.id === fileFieldId);
 
   return (
+    <div>
+    <StepTitle title="Where should the files go?">Choose the form, then the file field the files go into.</StepTitle>
     <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6">
       <FormList connection={connection} form={form} onPick={pick} onForms={setForms} />
       <Card className="p-6">
         <div className="text-sm font-medium text-stone-800 mb-4">
-          Select the file field
+          File field
           {form && (
             <span className="text-stone-500 font-normal">
-              {" "}on {form.name} <span className="font-mono text-xs text-stone-400">· form ID {form.id}</span>
+              {" "}on {form.name}
             </span>
           )}
         </div>
@@ -82,7 +85,7 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
                     <input type="radio" className="accent-brand-800 size-4" checked={fileFieldId === f.id} onChange={() => setFileFieldId(f.id)} />
                     {isImageField(f) ? <ImageIcon className="size-4 text-stone-400" /> : <Paperclip className="size-4 text-stone-400" />}
                     <span className="flex-1 font-medium text-sm">
-                      {f.label} <span className="ml-1 font-normal font-mono text-xs text-stone-400">ID {f.id}</span>
+                      {f.label}
                     </span>
                     {isImageField(f) && <Badge tone="blue">Image field</Badge>}
                     {f.required && <Badge tone="amber">Required</Badge>}
@@ -98,18 +101,19 @@ export function StepForm({ connection, initial, onNext }: { connection: Connecti
                   </div>
                 ))}
                 <p className="text-xs text-stone-500 pt-1">
-                  A file field holds one file for each record. To attach files to more fields, use a spreadsheet on the next step.
+                  A file field holds one file for each record. A mapping CSV can fill more file fields at once: you can add them on the next step.
                 </p>
               </div>
             )}
           </div>
         )}
-        <div className="flex justify-end mt-6">
-          <Button disabled={!chosen} onClick={() => chosen && form && fields && onNext({ form, fields, fileField: chosen })} icon={<ArrowRight className="size-4" />}>
-            Continue
-          </Button>
-        </div>
       </Card>
+    </div>
+    <StepBar
+      next={next}
+      missing={!form ? "Choose the form first." : !chosen ? "Choose the file field." : null}
+      onNext={() => chosen && form && fields && onNext({ form, fields, fileField: chosen })}
+    />
     </div>
   );
 }
