@@ -31,7 +31,12 @@ export interface Design {
   sections: DSection[];
   /** Form-level settings changed from Apricot's defaults, by form_data name (FORM_SETTINGS). */
   formProps?: Record<string, string | number>;
+  /** Tier 2 chosen before its parent form (parentId 0), as in a sample. */
+  tier2?: boolean;
 }
+
+/** A Tier 2 form, with or without its parent picked. */
+export const isTier2 = (d: Pick<Design, "parentId" | "tier2">) => d.parentId > 0 || !!d.tier2;
 
 export interface FormSettingDef {
   key: string;
@@ -72,6 +77,11 @@ export const FORM_SETTINGS: FormSettingDef[] = [
   { key: "is_qv_expanded", label: "Expand Quick View", kind: "flag", default: 0 },
   { key: "exclude_from_ai_snapshot", label: "Exclude from AI Snapshot", kind: "flag", default: 0 },
 ];
+
+/** Field types that can't have a duplicate check on a Tier 2 form (form.js; tier2NoDuplicate in alpha_forms.go). */
+export const TIER2_NO_DUPLICATE = [3, 4, 26, 27, 28, 29, 32, 40, 45, 46, 47, 48, 56, 57, 58, 61, 68, 69, 70, 72, 75, 93];
+/** Whether the field can have a duplicate check, on a Tier 2 form or not. */
+export const canDuplicate = (type: number, tier2: boolean) => holdsValue(type) && !(tier2 && TIER2_NO_DUPLICATE.includes(type));
 
 /** Field types Apricot offers as the Record Name Field, when the field is required (form.js). */
 export const RECORD_NAME_TYPES = [

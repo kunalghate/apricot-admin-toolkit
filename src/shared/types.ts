@@ -494,6 +494,8 @@ export interface AlphaFormResult {
   formGuid: string;
   published: boolean;
   formId?: number;
+  /** The created form's parent, as the API reports it (0: Tier 1). */
+  parentId: number;
   fields: AlphaFieldMatch[];
   steps: AlphaStep[];
   error?: string;

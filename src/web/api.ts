@@ -106,7 +106,8 @@ export const api = {
   alphaCatalog: () => call<AlphaCatalog>("GET", "/api/alpha/catalog"),
   alphaSaveCatalog: (c: AlphaCatalog) => call<AlphaCatalog>("PUT", "/api/alpha/catalog", c),
   alphaLearnCatalog: (base: string, cookie: string) => call<{ catalog: AlphaCatalog; steps: AlphaStep[] }>("POST", "/api/alpha/catalog/learn", { base, cookie }),
-  alphaFind: (cid: string, guid: string) => call<{ formId: number; fieldIds: Record<string, number> | null }>("GET", `/api/c/${cid}/alpha/forms/find?guid=${encodeURIComponent(guid)}`),
+  alphaFind: (cid: string, guid: string) => call<{ formId: number; parentId: number; fieldIds: Record<string, number> | null }>("GET", `/api/c/${cid}/alpha/forms/find?guid=${encodeURIComponent(guid)}`),
+  alphaExport: (cid: string, formId: number) => call<import("./pages/alpha/import").ExportedForm>("GET", `/api/c/${cid}/alpha/forms/${formId}/export`),
   // Forms designed in the toolkit
   designs: () => call<FormDesignSummary[]>("GET", "/api/alpha/designs"),
   design: (id: string) => call<FormDesign>("GET", `/api/alpha/designs/${id}`),

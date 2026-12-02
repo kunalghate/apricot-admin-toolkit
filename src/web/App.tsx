@@ -231,7 +231,7 @@ export function App() {
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
-          {route.page === "forms" && <FormsPage open={(id) => go(`forms/${id}`)} create={() => go("forms/new")} />}
+          {route.page === "forms" && <FormsPage connection={active} open={(id) => go(`forms/${id}`)} create={() => go("forms/new")} />}
           {route.page === "form" && (
             <CreateFormAlpha
               key={`${active.id}|${route.n}`}

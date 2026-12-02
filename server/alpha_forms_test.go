@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +20,11 @@ type fakeDesigner struct {
 	calls     []string
 	published map[string]any // the form_data of the publish call
 	guids     []string
+	// tier2Path: the address that opens a Tier 2 draft (draft 225, under the parent in the path).
+	// Empty: every address opens a Tier 1 draft. The published form's parent is the draft's.
+	tier2Path   string
+	draftParent string
+	pubParent   string
 }
 
 func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
@@ -39,9 +46,14 @@ func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
 	case p == "/v1/oauth/token":
 		reply(map[string]any{"access_token": "t", "expires_in": 3600})
 	case p == "/v1/apricot/forms":
-		data := []any{map[string]any{"id": "7", "attributes": map[string]any{"name": "Parent", "sort_order": 9, "guid": "parent-guid", "parent_id": 0}}}
+		data := []any{
+			map[string]any{"id": "7", "attributes": map[string]any{"name": "Parent", "sort_order": 9, "guid": "parent-guid", "parent_id": 0}},
+			map[string]any{"id": "8", "attributes": map[string]any{"name": "Child", "sort_order": 1, "guid": "child-guid", "parent_id": 7}},
+			map[string]any{"id": "84", "attributes": map[string]any{"name": "Old form", "sort_order": 2, "guid": nil, "parent_id": 0}},
+		}
 		if f.published != nil {
-			data = append(data, map[string]any{"id": "121", "attributes": map[string]any{"name": f.published["name"], "sort_order": 10, "guid": f.published["guid"], "parent_id": 0}})
+			parent, _ := strconv.Atoi(f.pubParent)
+			data = append(data, map[string]any{"id": "121", "attributes": map[string]any{"name": f.published["name"], "sort_order": 10, "guid": f.published["guid"], "parent_id": parent}})
 		}
 		reply(map[string]any{"data": data, "meta": map[string]any{"total-pages": 1}})
 	case p == "/v1/apricot/forms/121/fields":
@@ -50,10 +62,15 @@ func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
 			data = append(data, map[string]any{"id": 2496 + i, "attributes": map[string]any{"guid": g}})
 		}
 		reply(map[string]any{"data": data, "meta": map[string]any{"total-pages": 1}})
-	case p == "/formdesign/new/state_id/new":
+	case f.tier2Path != "" && p == f.tier2Path:
+		f.draftParent = strings.TrimPrefix(regexp.MustCompile(`parent_id/\d+`).FindString(p), "parent_id/")
+		http.Redirect(w, r, "/formdesign/index/state_id/225", http.StatusFound)
+	case strings.HasPrefix(p, "/formdesign/new/"):
 		http.Redirect(w, r, "/formdesign/index/state_id/224", http.StatusFound)
 	case p == "/formdesign/index/state_id/224":
-		_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok123"></head></html>`))
+		_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok123"></head><input type="hidden" id="parent_id" name="parent_id" value="0"/><input type="hidden" id="tier2" name="tier2" value=""/><input type="hidden" id="form_sort_order" value="45"/></html>`))
+	case p == "/formdesign/index/state_id/225":
+		_, _ = w.Write([]byte(`<html><head><meta name="csrf-token" content="tok123"></head><input type="hidden" id="parent_id" name="parent_id" value="` + f.draftParent + `"/><input type="hidden" id="tier2" name="tier2" value="1"/><input type="hidden" id="form_sort_order" value ="3"/></html>`))
 	case strings.HasPrefix(p, "/formdesign/getqueries/form_id/"):
 		if r.Method != "POST" {
 			w.WriteHeader(405)
@@ -64,7 +81,7 @@ func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
 		}
 	case p == "/formdesign/addsection":
 		_ = r.ParseForm()
-		if r.PostForm.Get("state_id") != "224" || r.PostForm.Get("section_id") == "" {
+		if (r.PostForm.Get("state_id") != "224" && r.PostForm.Get("state_id") != "225") || r.PostForm.Get("section_id") == "" {
 			w.WriteHeader(400)
 			return
 		}
@@ -93,6 +110,10 @@ func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		if strings.Contains(p, "/type/publish/") {
 			f.published = fd
+			f.pubParent = "0"
+			if strings.Contains(p, "/state_id/225/") {
+				f.pubParent = f.draftParent
+			}
 			for _, s := range fd["sections"].([]any) {
 				for _, x := range s.(map[string]any)["fields"].([]any) {
 					f.guids = append(f.guids, x.(map[string]any)["guid"].(string))
@@ -613,5 +634,80 @@ func TestFormProps(t *testing.T) {
 		if _, err := build(16, props); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+func TestAlphaTier2(t *testing.T) {
+	f, c, base := setupDesigner(t)
+	f.tier2Path = "/formdesign/new/parent_id/7/state_id/new" // the second address the toolkit tries
+	res, err := createFormAlpha(c, AlphaFormRequest{Base: base, Cookie: "sess=abc", Name: "Visits", ParentID: 7, Publish: true,
+		Sections: []AlphaSection{{Name: "Visit", Fields: []AlphaFormField{{Label: "Visit type", Type: 1, Duplicate: true}, {Label: "Notes", Type: 4, Duplicate: true}}}}})
+	if err != nil || res.Error != "" {
+		t.Fatalf("err %v, result error %q, steps %+v", err, res.Error, res.Steps)
+	}
+	if res.StateID != "225" || res.FormID != 121 || res.ParentID != 7 {
+		t.Fatalf("result: %+v", res)
+	}
+	calls := strings.Join(f.calls, "\n")
+	for _, want := range []string{
+		"GET /formdesign/new/state_id/new/parent_id/7", // tried first: a Tier 1 draft, passed over
+		"GET /formdesign/new/parent_id/7/state_id/new",
+		"POST /formdesign/addfield/field_type/1/field_id/6/tier2/1",
+		"POST /formdesign/save/type/publish/state_id/225/parent_id/7/modify_template/false",
+	} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("missing call %q in:\n%s", want, calls)
+		}
+	}
+	fd := f.published
+	if fd["parent_id"] != "7" || fd["parent_guid"] != "parent-guid" || fd["sort_order"] != "3" || fd["state_id"] != "225" {
+		t.Fatalf("form_data: parent %v, parent guid %v, sort %v, state %v", fd["parent_id"], fd["parent_guid"], fd["sort_order"], fd["state_id"])
+	}
+	fields := fd["sections"].([]any)[0].(map[string]any)["fields"].([]any)
+	if fields[0].(map[string]any)["is_duplicate"] != float64(1) || fields[1].(map[string]any)["is_duplicate"] != float64(0) {
+		t.Fatalf("duplicate checks: text %v, multi-line %v (Tier 2 allows none on Multi-Line)", fields[0].(map[string]any)["is_duplicate"], fields[1].(map[string]any)["is_duplicate"])
+	}
+}
+
+func TestAlphaTier2WithoutATier2DraftPublishesNothing(t *testing.T) {
+	f, c, base := setupDesigner(t)
+	res, err := createFormAlpha(c, AlphaFormRequest{Base: base, Cookie: "sess=abc", Name: "Visits", ParentID: 7, Publish: true,
+		Sections: []AlphaSection{{Name: "Visit", Fields: []AlphaFormField{{Label: "Visit type"}}}}})
+	if err != nil || !strings.Contains(res.Error, "Tier 2 draft") || res.Published {
+		t.Fatalf("err %v, result %+v", err, res)
+	}
+	for _, c := range f.calls {
+		if strings.Contains(c, "/save/") || strings.Contains(c, "/addfield/") {
+			t.Fatalf("a call after no Tier 2 draft: %s", c)
+		}
+	}
+	if n := strings.Count(strings.Join(f.calls, "\n"), "GET /formdesign/new/"); n != 3 {
+		t.Fatalf("tried %d addresses, want 3", n)
+	}
+}
+
+func TestAlphaTier2ParentMustBeTier1(t *testing.T) {
+	_, c, base := setupDesigner(t)
+	_, err := alphaDefinition(c, AlphaFormRequest{Base: base, Name: "X", ParentID: 8, Sections: []AlphaSection{{Name: "A", Fields: []AlphaFormField{{Label: "A"}}}}})
+	if err == nil || !strings.Contains(err.Error(), "Tier 2 form") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestHiddenValues(t *testing.T) {
+	v := hiddenValues(`<input type="hidden" id="parent_id" name="parent_id" value="16"/><input type="hidden" id="restricted" value ="0"/><input type="text" id="form_label" value="x"/><input type="hidden" id="tier2" name="tier2" value=""/>`)
+	if v["parent_id"] != "16" || v["restricted"] != "0" || v["tier2"] != "" || len(v) != 3 {
+		t.Fatalf("%v", v)
+	}
+}
+
+func TestAlphaTier2UnderAnOlderFormWithoutAGUID(t *testing.T) {
+	_, c, base := setupDesigner(t)
+	def, err := alphaDefinition(c, AlphaFormRequest{Base: base, Name: "X", ParentID: 84, Sections: []AlphaSection{{Name: "A", Fields: []AlphaFormField{{Label: "A"}}}}})
+	if err != nil || def.FormData["parent_id"] != "84" || def.FormData["parent_guid"] != "" {
+		t.Fatalf("err %v, parent %v, parent guid %q", err, def.FormData["parent_id"], def.FormData["parent_guid"])
+	}
+	if _, err := alphaDefinition(c, AlphaFormRequest{Base: base, Name: "X", ParentID: 999, Sections: []AlphaSection{{Name: "A", Fields: []AlphaFormField{{Label: "A"}}}}}); err == nil {
+		t.Fatal("a parent that isn't in the organization should fail")
 	}
 }

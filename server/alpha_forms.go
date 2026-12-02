@@ -118,8 +118,10 @@ type AlphaFormResult struct {
 	FormGUID  string            `json:"formGuid"`
 	Published bool              `json:"published"`
 	FormID    int               `json:"formId,omitempty"`
-	Fields    []AlphaFieldMatch `json:"fields"`
-	Steps     []AlphaStep       `json:"steps"`
+	// The created form's parent, as the API reports it (0: Tier 1).
+	ParentID int               `json:"parentId"`
+	Fields   []AlphaFieldMatch `json:"fields"`
+	Steps    []AlphaStep       `json:"steps"`
 	Error     string            `json:"error,omitempty"`
 	// The exact form_data sent, for comparing with a capture from the browser.
 	FormData json.RawMessage `json:"formData,omitempty"`
@@ -196,6 +198,39 @@ func validDesignerBase(raw string) (string, error) {
 }
 
 // cleanSections keeps sections and fields that have a name, and options that aren't empty.
+// hiddenValues: the designer page's hidden inputs by id (state_id, parent_id, tier2, form_sort_order…).
+func hiddenValues(page string) map[string]string {
+	out := map[string]string{}
+	for _, tag := range inputTag.FindAllString(page, -1) {
+		a := tagAttrs(tag)
+		if strings.EqualFold(a["type"], "hidden") && a["id"] != "" {
+			out[a["id"]] = a["value"]
+		}
+	}
+	return out
+}
+
+// draftPaths: where a new draft is opened. The Tier 1 address is verified. For Tier 2 the toolkit tries
+// addresses that carry the parent form (Apricot's URLs take key/value pairs, as the save call's
+// parent_id does) and keeps the first draft whose page says parent_id is that form. Keep this list the
+// same as DRAFT_PATHS in send.tsx.
+func draftPaths(parentID int) []string {
+	if parentID <= 0 {
+		return []string{"/formdesign/new/state_id/new"}
+	}
+	p := strconv.Itoa(parentID)
+	return []string{
+		"/formdesign/new/state_id/new/parent_id/" + p,
+		"/formdesign/new/parent_id/" + p + "/state_id/new",
+		"/formdesign/new/state_id/new/tier2/1/parent_id/" + p,
+	}
+}
+
+// tier2NoDuplicate: field types that can't have a duplicate check on a Tier 2 form (form.js
+// nondupecheck_t2_field_type_ids).
+var tier2NoDuplicate = map[int]bool{3: true, 4: true, 26: true, 27: true, 28: true, 29: true, 32: true, 40: true, 45: true, 46: true, 47: true, 48: true,
+	56: true, 57: true, 58: true, 61: true, 68: true, 69: true, 70: true, 72: true, 75: true, 93: true}
+
 func cleanSections(in []AlphaSection) ([]AlphaSection, error) {
 	out := []AlphaSection{}
 	for _, s := range in {
@@ -582,26 +617,54 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 		return out, nil
 	}
 
-	// 1. A new draft.
-	status, _, hdr, err := d.do("Open a new draft", "GET", "/formdesign/new/state_id/new", nil)
-	if err != nil {
-		return finish("Can't reach " + base + ".")
+	// 1 and 2. A new draft, and its designer page (the CSRF token, and the draft's tier).
+	var page, pageHTML string
+	var hidden map[string]string
+	opened := false
+	for _, path := range draftPaths(req.ParentID) {
+		status, _, hdr, err := d.do("Open a new draft", "GET", path, nil)
+		if err != nil {
+			return finish("Can't reach " + base + ".")
+		}
+		loc := hdr.Get("Location")
+		m := stateInURL.FindStringSubmatch(loc)
+		if status < 300 || status >= 400 || m == nil {
+			d.note(fmt.Sprintf("Expected a redirect to /formdesign/index/state_id/…, got %d %s", status, loc), false)
+			continue
+		}
+		opened = true
+		page = "/formdesign/index/state_id/" + m[1]
+		if u, err := url.Parse(loc); err == nil && strings.HasPrefix(u.Path, "/formdesign/index/") {
+			page = u.Path
+		}
+		_, text, _, err := d.do("Open the designer page", "GET", page, nil)
+		if err != nil {
+			return finish("Can't open the designer page.")
+		}
+		hidden = hiddenValues(text)
+		if req.ParentID > 0 && hidden["parent_id"] != strconv.Itoa(req.ParentID) {
+			d.note(fmt.Sprintf("Draft %s is not under form %d (parent_id %q, tier2 %q)", m[1], req.ParentID, hidden["parent_id"], hidden["tier2"]), false)
+			continue
+		}
+		out.StateID, pageHTML = m[1], text
+		break
 	}
-	loc := hdr.Get("Location")
-	m := stateInURL.FindStringSubmatch(loc)
-	if status < 300 || status >= 400 || m == nil {
-		d.note(fmt.Sprintf("Expected a redirect to /formdesign/index/state_id/…, got %d %s", status, loc), false)
+	if !opened {
 		return finish("The cookie isn't signed in to Apricot, or the session ended. Copy a fresh Cookie header.")
 	}
-	out.StateID = m[1]
+	if out.StateID == "" {
+		return finish(fmt.Sprintf("Apricot didn't open a Tier 2 draft under form %d at any address the toolkit knows. Nothing was saved or published. Record a HAR of creating a Tier 2 form in Apricot and share it, so the toolkit can learn the address.", req.ParentID))
+	}
 	def.FormData["state_id"] = out.StateID
-	d.note("Draft "+out.StateID, true)
-
-	// 2. The designer page, for the CSRF token.
-	page := "/formdesign/index/state_id/" + out.StateID
-	_, pageHTML, _, err := d.do("Open the designer page", "GET", page, nil)
-	if err != nil {
-		return finish("Can't open the designer page.")
+	tier2 := hidden["tier2"]
+	if req.ParentID > 0 {
+		// The designer's own position for the new form among its parent's Tier 2 forms.
+		if n, err := strconv.Atoi(hidden["form_sort_order"]); err == nil {
+			def.FormData["sort_order"] = strconv.Itoa(n)
+		}
+		d.note(fmt.Sprintf("Draft %s, Tier 2 under form %d (tier2 %q)", out.StateID, req.ParentID, tier2), true)
+	} else {
+		d.note("Draft "+out.StateID, true)
 	}
 	t := csrfMeta.FindStringSubmatch(pageHTML)
 	if t == nil {
@@ -629,7 +692,7 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 			}
 		}
 		for _, f := range def.Fields {
-			_, panel, _, err := d.do("Add "+alphaFieldTypes[f.Type]+": "+f.Label, "POST", fmt.Sprintf("/formdesign/addfield/field_type/%d/field_id/%d/tier2/", f.Type, f.Index), url.Values{"guid": {f.GUID}})
+			_, panel, _, err := d.do("Add "+alphaFieldTypes[f.Type]+": "+f.Label, "POST", fmt.Sprintf("/formdesign/addfield/field_type/%d/field_id/%d/tier2/%s", f.Type, f.Index, url.PathEscape(tier2)), url.Values{"guid": {f.GUID}})
 			if err != nil {
 				return finish("A call failed: " + err.Error())
 			}
@@ -666,35 +729,43 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 			return finish("Apricot didn't publish the form.")
 		}
 		out.Published = true
-		id, ids := findFormByGUID(c, out.FormGUID)
+		id, parent, ids := findFormByGUID(c, out.FormGUID)
 		if id == 0 {
 			return finish("Apricot said the form is published, but the API can't find a form with its GUID. Is the cookie from the same organization as this connection?")
 		}
-		out.FormID = id
+		out.FormID, out.ParentID = id, parent
 		for i := range out.Fields {
 			out.Fields[i].ID = ids[out.Fields[i].GUID]
+		}
+		if parent != req.ParentID {
+			return finish(fmt.Sprintf("Form %d was created, but Apricot put it under form %d instead of form %d (0 means Tier 1).", id, parent, req.ParentID))
 		}
 	}
 	return finish("")
 }
 
-// formDefaults: the next position in the forms list, and the parent form's GUID (Tier 2), from the public API.
+// formDefaults: the next position in the forms list, and the parent form's GUID (Tier 2; empty for older
+// forms that have none), from the public API.
 func formDefaults(c *ApricotClient, parentID int) (int, string, error) {
 	list, err := c.listAll("/forms", nil)
 	if err != nil {
 		return 0, "", err
 	}
-	sortOrder, parentGUID := 0, ""
+	sortOrder, parentGUID, found := 0, "", false
 	for _, f := range list {
 		a := attrsOf(f)
 		if n := toInt(a["sort_order"]); n >= sortOrder {
 			sortOrder = n + 1
 		}
 		if parentID > 0 && resourceID(f) == parentID {
-			parentGUID = stringify(a["guid"])
+			if toInt(a["parent_id"]) != 0 {
+				return 0, "", httpErr(400, fmt.Sprintf("Form %d is a Tier 2 form. A Tier 2 form goes under a Tier 1 form.", parentID))
+			}
+			// Older forms have no GUID (the API gives null); the designer then sends an empty parent_guid.
+			found, parentGUID = true, stringify(a["guid"])
 		}
 	}
-	if parentID > 0 && parentGUID == "" {
+	if parentID > 0 && !found {
 		return 0, "", httpErr(400, fmt.Sprintf("Form %d isn't in this connection's organization.", parentID))
 	}
 	return sortOrder, parentGUID, nil
@@ -729,11 +800,12 @@ func alphaDefinition(c *ApricotClient, req AlphaFormRequest) (AlphaDefinition, e
 	return AlphaDefinition{FormData: fd, FormGUID: fd["guid"].(string), Fields: matches, ParentID: req.ParentID}, nil
 }
 
-// findFormByGUID returns the form's ID and its fields' IDs by GUID, through the public API.
-func findFormByGUID(c *ApricotClient, guid string) (int, map[string]int) {
+// findFormByGUID returns the form's ID, its parent (0: Tier 1) and its fields' IDs by GUID, through the
+// public API.
+func findFormByGUID(c *ApricotClient, guid string) (int, int, map[string]int) {
 	list, err := c.listAll("/forms", nil)
 	if err != nil {
-		return 0, nil
+		return 0, 0, nil
 	}
 	for _, f := range list {
 		if stringify(attrsOf(f)["guid"]) != guid {
@@ -746,9 +818,9 @@ func findFormByGUID(c *ApricotClient, guid string) (int, map[string]int) {
 				ids[stringify(attrsOf(x)["guid"])] = resourceID(x)
 			}
 		}
-		return id, ids
+		return id, toInt(attrsOf(f)["parent_id"]), ids
 	}
-	return 0, nil
+	return 0, 0, nil
 }
 
 // textProps are a Text field's properties, as captured. Used for Text fields when addfield is skipped.
@@ -961,7 +1033,8 @@ func buildFormData(name, stateID string, parentID int, parentGUID string, sortOr
 				props = textProps(index)
 			}
 			holds := alphaHoldsValue(f.Type)
-			flags := map[string]any{"is_required": b(f.Required), "is_duplicate": b(f.Duplicate), "is_searchable": b(holds), "is_quick_view": b(first && holds)}
+			dupe := f.Duplicate && !(parentID > 0 && tier2NoDuplicate[f.Type])
+			flags := map[string]any{"is_required": b(f.Required), "is_duplicate": b(dupe), "is_searchable": b(holds), "is_quick_view": b(first && holds)}
 			if st := f.Settings; st != nil {
 				flags["is_searchable"], flags["is_quick_view"], flags["is_hidden"], flags["is_readonly"] = b(st.Searchable && holds), b(st.QuickView && holds), b(st.Hidden), b(st.ReadOnly)
 				flags["is_clear_on_copy"], flags["is_restricted"] = b(st.ClearOnCopy), b(st.Restricted)
