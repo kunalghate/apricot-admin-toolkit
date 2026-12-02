@@ -249,6 +249,47 @@ func loadRoutes(mux *http.ServeMux) {
 		return out, nil
 	}))
 	// Live lists from the public API for settings that pick a user or a program.
+	// A form as the API has it, for importing it into the designer: the form's settings, its sections and
+	// its fields with their options and properties. Read-only.
+	mux.HandleFunc("GET /api/c/{cid}/alpha/forms/{fid}/export", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		c, err := clientFor(r.PathValue("cid"))
+		if err != nil {
+			return nil, err
+		}
+		fid, err := pathInt(r, "fid")
+		if err != nil {
+			return nil, err
+		}
+		var form map[string]any
+		forms, err := c.listAll("/forms", nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range forms {
+			if resourceID(f) == fid {
+				form = attrsOf(f)
+			}
+		}
+		if form == nil {
+			return nil, httpErr(404, fmt.Sprintf("Form %d isn't in this connection's organization.", fid))
+		}
+		sections, err := c.sections(fid)
+		if err != nil {
+			return nil, err
+		}
+		list, err := c.listAll(fmt.Sprintf("/forms/%d/fields", fid), nil)
+		if err != nil {
+			return nil, err
+		}
+		fields := []map[string]any{}
+		for _, f := range list {
+			a := attrsOf(f)
+			a["id"] = resourceID(f)
+			fields = append(fields, a)
+		}
+		resolveLinkedFieldGUIDs(c, fields)
+		return map[string]any{"id": fid, "form": form, "sections": sections, "fields": fields}, nil
+	}))
 	mux.HandleFunc("GET /api/c/{cid}/alpha/users", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		c, err := clientFor(r.PathValue("cid"))
 		if err != nil {
@@ -325,8 +366,8 @@ func loadRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		id, ids := findFormByGUID(c, r.URL.Query().Get("guid"))
-		return map[string]any{"formId": id, "fieldIds": ids}, nil
+		id, parent, ids := findFormByGUID(c, r.URL.Query().Get("guid"))
+		return map[string]any{"formId": id, "parentId": parent, "fieldIds": ids}, nil
 	}))
 
 	mux.HandleFunc("GET /api/c/{cid}/forms/{fid}/sections", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -567,4 +608,55 @@ func loadRoutes(mux *http.ServeMux) {
 		token := newDownload(name, func(w http.ResponseWriter) error { return writeLoadResults(w, j) })
 		return map[string]string{"url": "/download/" + token}, nil
 	}))
+}
+
+// resolveLinkedFieldGUIDs: Auto Populate fields saved by older versions of Apricot name the field they
+// copy only by ID (linked_field_id). The designer page works with its GUID, so it's looked up on the
+// form the Link points at and added as linked_field_guid.
+func resolveLinkedFieldGUIDs(c *ApricotClient, fields []map[string]any) {
+	prop := func(f map[string]any, name string) (map[string]any, string) {
+		list, _ := f["field_properties"].([]any)
+		for _, x := range list {
+			if p, ok := x.(map[string]any); ok && p["type"] == name {
+				return p, stringify(p["value"])
+			}
+		}
+		return nil, ""
+	}
+	byGUID := map[string]map[string]any{}
+	for _, f := range fields {
+		byGUID[stringify(f["guid"])] = f
+	}
+	cache := map[string]map[int]string{}
+	for _, f := range fields {
+		if toInt(f["field_type_id"]) != 64 {
+			continue
+		}
+		p, guid := prop(f, "linked_field_guid")
+		_, id := prop(f, "linked_field_id")
+		_, via := prop(f, "linking_field_guid")
+		link := byGUID[via]
+		if guid != "" || id == "" || link == nil || toInt(link["field_type_id"]) != 38 {
+			continue
+		}
+		_, form := prop(link, "link_to")
+		if _, ok := cache[form]; !ok && form != "" {
+			ids := map[int]string{}
+			if list, err := c.listAll("/forms/"+form+"/fields", nil); err == nil {
+				for _, x := range list {
+					ids[resourceID(x)] = stringify(attrsOf(x)["guid"])
+				}
+			}
+			cache[form] = ids
+		}
+		n, _ := strconv.Atoi(id)
+		if g := cache[form][n]; g != "" {
+			if p != nil {
+				p["value"] = g
+			} else {
+				list, _ := f["field_properties"].([]any)
+				f["field_properties"] = append(list, map[string]any{"type": "linked_field_guid", "value": g})
+			}
+		}
+	}
 }

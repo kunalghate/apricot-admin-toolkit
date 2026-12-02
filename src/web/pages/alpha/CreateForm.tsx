@@ -24,8 +24,8 @@ import { FromTab, FromToolkit, learnScript } from "./send";
 import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
 import {
   CALC_INPUTS, calcSlots, canDrop, copyField, isCalcInput, defaultSettings, FIELD_TYPES, findField, hasOptions, holdsValue, LOOKUP_PARTS, MAX_COLUMNS, newField, newId, noRequiredParts, optionStyle, place, REF_TYPES, removeField, startOptions,
-  toRequestSections, typeName, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
-  updateField, withNewGuids, type Design, type FormSettingDef, type DField, type Drop, type DSection,
+  toRequestSections, typeName, canDuplicate, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
+  updateField, withNewGuids, isTier2, type Design, type FormSettingDef, type DField, type Drop, type DSection,
 } from "./layout";
 import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormDesign, FormSummary } from "../../../shared/types";
 
@@ -101,12 +101,14 @@ const withNiceLabels = (defs?: AlphaPropDef[]) => defs?.map((d) => ({ ...d, labe
 const CatalogContext = createContext<AlphaCatalog | null>(null);
 /** Every field's label by GUID, for previews that name other fields (calculations, Auto Populate). */
 const LabelsContext = createContext<Map<string, string>>(new Map());
+/** The form is Tier 2: some types can't have a duplicate check. */
+const Tier2Context = createContext(false);
 
 const firstDesign = (): Design => ({ name: "", parentId: 0, sections: [{ id: newId("s"), name: "Main", rows: [] }] });
 /** A saved design, with anything missing filled in. */
 const readDesign = (d: unknown): Design => {
   const x = (d ?? {}) as Partial<Design>;
-  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {} };
+  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {}, tier2: x.tier2 ?? (x.parentId ?? 0) > 0 };
 };
 
 /** Undo and redo. Typing into one box counts as one change until you pause. */
@@ -585,6 +587,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
   const allFields = sections.flatMap((s) => s.rows.flat());
   const problems = [
     !design.name.trim() && "Give the form a name.",
+    design.tier2 && !design.parentId && "Pick the Tier 1 form this Tier 2 form goes under, or switch back to Tier 1.",
     allFields.length === 0 && "Add at least one field.",
     ...allFields.filter((f) => !f.label.trim()).map(() => "A field has no label."),
     ...allFields.filter((f) => optionStyle(f.type) === "plain" && !(f.options ?? []).some((o) => o.trim())).map((f) => `${f.label} needs at least one option.`),
@@ -599,7 +602,8 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
     ...allFields
       .filter((f) => Object.entries(f.props).some(([k, v]) => (isCalcInput(k) || k === "linking_field_guid") && v && !allFields.some((g) => g.guid === v)))
       .map((f) => `${f.label} points at a field that's no longer on the form.`),
-    ...allFields.filter((f) => f.type === 64 && (!f.props.linking_field_guid || !f.props.linked_field_guid)).map((f) => `Pick the Link and the field ${f.label} copies.`),
+    // Older Apricot forms name the copied field by ID only.
+    ...allFields.filter((f) => f.type === 64 && (!f.props.linking_field_guid || !(f.props.linked_field_guid || f.props.linked_field_id))).map((f) => `Pick the Link and the field ${f.label} copies.`),
     ...allFields.filter((f) => f.type === 38 && !f.props.link_to).map((f) => `Pick the form ${f.label} links to.`),
     // The Record Name Field must be a required field Apricot offers for it.
     (() => {
@@ -637,6 +641,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
   return (
     <CatalogContext.Provider value={catalog}>
     <LabelsContext.Provider value={new Map(sections.flatMap((x) => x.rows.flat().map((g) => [g.guid, g.label] as [string, string])))}>
+    <Tier2Context.Provider value={isTier2(design)}>
     <div className="animate-fade-up">
       {/* Top bar */}
       <div className="flex items-center gap-3 mb-4 min-w-0">
@@ -713,7 +718,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
             <div className="text-sm text-stone-600 mb-1 whitespace-pre-line">{design.formProps.description}</div>
           )}
           <div className="text-xs text-stone-500 mb-5">
-            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : "Tier 1"} · {plural(allFields.length, "field")}
+            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : design.tier2 ? "Tier 2, parent form not picked yet" : "Tier 1"} · {plural(allFields.length, "field")}
           </div>
           {autosave.saved && autosave.saved.connectionId && autosave.saved.connectionId !== connection.id && (
             <div className="mb-5 -mt-2">
@@ -857,17 +862,40 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
                 <Fact label="Name" labelWidth="4.5rem">
                   <Input className="h-9" value={design.name} placeholder="Form name" onChange={(e) => commit({ ...design, name: e.target.value }, "form-name")} />
                 </Fact>
-                <Fact label="Tier" labelWidth="4.5rem">
-                  <div className="w-full">
+              </dl>
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-1 text-sm" role="radiogroup" aria-label="Tier">
+                  {([["Tier 1", false], ["Tier 2", true]] as const).map(([label, two]) => {
+                    const chosen = two === isTier2(design);
+                    return (
+                      <button
+                        key={label}
+                        role="radio"
+                        aria-checked={chosen}
+                        className={cx("rounded-md py-1.5 cursor-pointer transition", chosen ? "bg-white shadow-sm font-medium text-stone-900" : "text-stone-500 hover:text-stone-800")}
+                        onClick={() => {
+                          if (two !== isTier2(design)) commit({ ...design, tier2: two, parentId: two ? design.parentId : 0 });
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {isTier2(design) && (
+                  <div>
+                    <div className="text-xs text-stone-500 mb-1">Goes under</div>
                     <Combobox
-                      value={String(design.parentId)}
-                      placeholder="Tier 1"
-                      options={[{ value: "0", label: "Tier 1 (no parent form)" }, ...forms.filter((f) => f.parentFormId === 0).map((f) => ({ value: String(f.id), label: `Tier 2 under ${f.name}` }))]}
+                      value={design.parentId ? String(design.parentId) : ""}
+                      placeholder="Pick a Tier 1 form"
+                      searchable
+                      noun="form"
+                      options={forms.filter((f) => f.parentFormId === 0).map((f) => ({ value: String(f.id), label: f.name }))}
                       onChange={(v) => commit({ ...design, parentId: Number(v) || 0 })}
                     />
                   </div>
-                </Fact>
-              </dl>
+                )}
+              </div>
               <FormSettings design={design} fields={allFields} onChange={(formProps, typingKey) => commit({ ...design, formProps }, typingKey)} />
               <MadeList saved={autosave.saved} connection={connection} />
               <div className="rounded-xl bg-stone-50 p-3 space-y-1.5 text-xs text-stone-600">
@@ -899,6 +927,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
           connection={connection}
           request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(sections), formProps: design.formProps }}
           problems={problems}
+          parentName={forms.find((f) => f.id === design.parentId)?.name}
           onClose={() => setSending(false)}
           onCreated={async (formId, formGuid) => {
             // Noted on the saved form. Creating the form doesn't depend on it.
@@ -909,6 +938,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       )}
       {learning && <LearnWindow onClose={() => setLearning(false)} onLearned={(c) => setLearned(c)} />}
     </div>
+    </Tier2Context.Provider>
     </LabelsContext.Provider>
     </CatalogContext.Provider>
   );
@@ -930,13 +960,14 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
 const PanelTitle = ({ children }: { children: React.ReactNode }) => <div className="text-xs font-semibold uppercase tracking-wide text-stone-400">{children}</div>;
 
 function CardBody({ field: f, name }: { field: DField; name?: React.ReactNode }) {
+  const tier2 = useContext(Tier2Context);
   return (
     <>
       {f.type !== 27 && f.type !== 28 && (
         <div className="flex items-baseline gap-1 mb-1.5">
           {name ?? <span className="text-sm font-medium text-stone-800 truncate">{f.label || <span className="text-stone-400">No label</span>}</span>}
           {f.required && <span className="text-red-600">*</span>}
-          {f.duplicate && <span className="text-[10px] rounded bg-sky-50 text-sky-700 px-1">Duplicate check</span>}
+          {f.duplicate && canDuplicate(f.type, tier2) && <span className="text-[10px] rounded bg-sky-50 text-sky-700 px-1">Duplicate check</span>}
           {f.settings.hidden && <span className="text-[10px] rounded bg-stone-100 text-stone-500 px-1">Hidden</span>}
         </div>
       )}
@@ -1271,6 +1302,8 @@ function FieldProperties({
   queries?: Record<string, { value: string; label: string }[]>;
 }) {
   const holds = holdsValue(f.type);
+  const tier2 = useContext(Tier2Context);
+  const dupeOK = canDuplicate(f.type, tier2);
   const set = (patch: Partial<AlphaFieldSettings>, typingKey?: string) => onChange({ settings: { ...f.settings, ...patch } }, typingKey);
   const prop = (d: AlphaPropDef) => f.props[d.property] ?? effectiveDefault(f.type, d) ?? "";
   const setProp = (d: AlphaPropDef, v: string | number, typingKey?: string) => {
@@ -1409,7 +1442,8 @@ function FieldProperties({
       <Group title="Rules">
         <div className="grid grid-cols-2 gap-y-2">
           <Check label="Required" checked={f.required} disabled={!holds} onChange={setRequired} />
-          <Check label="Duplicate check" checked={f.duplicate} disabled={!holds} onChange={(v) => onChange({ duplicate: v })} />
+          <Check label="Duplicate check" checked={f.duplicate && dupeOK} disabled={!dupeOK} onChange={(v) => onChange({ duplicate: v })} />
+          {holds && !dupeOK && <div className="col-span-2 text-xs text-stone-500">Apricot doesn't allow a duplicate check on this type in a Tier 2 form.</div>}
           <Check label="Searchable" checked={f.settings.searchable} disabled={!holds} onChange={(v) => set({ searchable: v })} />
           <Check label="Quick view" checked={f.settings.quickView} disabled={!holds} onChange={(v) => set({ quickView: v })} />
           <Check label="Read only" checked={f.settings.readOnly} onChange={(v) => set({ readOnly: v })} />
@@ -1806,12 +1840,14 @@ function SendWindow({
   problems,
   onClose,
   onCreated,
+  parentName,
 }: {
   connection: Connection;
   request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number> };
   problems: string[];
   onClose: () => void;
   onCreated: (formId: number, formGuid: string) => void;
+  parentName?: string;
 }) {
   // New field GUIDs for each form made, so a saved form can be created again (or in another
   // organization). They stay the same while the design doesn't change, so a made script stays valid.
@@ -1828,6 +1864,12 @@ function SendWindow({
   return (
     <Modal title={`Create ${request.name || "the form"} in Apricot`} subtitle="Sandbox only, for now: forms can't be deleted through the API." onClose={onClose} width="60rem">
       <div className="space-y-5">
+        {request.parentId > 0 && (
+          <Callout tone="neutral" title={`Tier 2 under ${parentName ?? `form ${request.parentId}`}`}>
+            The draft is opened under the parent form, and used only if Apricot's designer page says so. If it doesn't, nothing is saved or published,
+            and the steps show what Apricot answered. Creating Tier 2 forms is new and not yet tested in Apricot.
+          </Callout>
+        )}
         {problems.length > 0 && (
           <Callout tone="amber" title="Before it can go to Apricot">
             {[...new Set(problems)].map((p) => <div key={p}>{p}</div>)}
@@ -1912,7 +1954,7 @@ function MadeList({ saved, connection }: { saved: FormDesign | null; connection:
  */
 function FormSettings({ design, fields, onChange }: { design: Design; fields: DField[]; onChange: (props: Record<string, string | number>, typingKey?: string) => void }) {
   const props = design.formProps ?? {};
-  const tier2 = design.parentId > 0;
+  const tier2 = isTier2(design);
   const value = (d: FormSettingDef) => props[d.key] ?? d.default;
   const set = (patch: Record<string, string | number>, typingKey?: string) => {
     const next = { ...props, ...patch };

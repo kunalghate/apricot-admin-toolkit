@@ -24,6 +24,7 @@ export function Combobox({
   className,
   ariaLabel,
   searchable,
+  noun = "column",
 }: {
   value: string;
   options: ComboOption[];
@@ -34,6 +35,8 @@ export function Combobox({
   ariaLabel?: string;
   /** Show the search box. By default only for lists longer than 7. */
   searchable?: boolean;
+  /** What the list holds, for the search box: "Find a column", "No column has …". */
+  noun?: string;
 }) {
   const withSearch = searchable ?? options.length > 7;
   const [open, setOpen] = useState(false);
@@ -163,12 +166,12 @@ export function Combobox({
                   setActive(0);
                 }}
                 onKeyDown={onKey}
-                placeholder="Find a column"
+                placeholder={`Find a ${noun}`}
                 className="w-full h-8 rounded-md bg-stone-50 pl-8 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
               />
             </div>}
             <div data-scroll className="max-h-64 overflow-y-auto py-1 relative">
-              {shown.length === 0 && <div className="px-3 py-2 text-sm text-stone-500">No column has "{query}" in its name.</div>}
+              {shown.length === 0 && <div className="px-3 py-2 text-sm text-stone-500">No {noun} has "{query}" in its name.</div>}
               {shown.map((o, i) => (
                 <div key={o.value}>
                   {o.extra && !shown[i - 1]?.extra && <div className="my-1 border-t border-stone-100" />}
@@ -183,14 +186,14 @@ export function Combobox({
                     }}
                     aria-disabled={o.disabled || undefined}
                     className={cx(
-                      "flex items-center gap-2 px-3 py-1.5 text-sm",
+                      "flex items-start gap-2 px-3 py-1.5 text-sm leading-snug",
                       o.disabled ? "text-stone-400 cursor-not-allowed" : "cursor-pointer",
                       i === active && !o.disabled && "bg-brand-50",
                       o.extra && !o.disabled && "text-stone-600",
                     )}
                   >
-                    <span className="flex-1 truncate">{o.label}</span>
-                    {o.value === value && <Check className="size-4 text-brand-700 shrink-0" />}
+                    <span className="flex-1 min-w-0 break-words">{o.label}</span>
+                    {o.value === value && <Check className="size-4 mt-0.5 text-brand-700 shrink-0" />}
                   </div>
                 </div>
               ))}

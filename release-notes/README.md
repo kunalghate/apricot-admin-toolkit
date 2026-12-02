@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.7.0](v0.7.0.md) | 1 December 2026 | Tier 2 forms, Import from Apricot, sample forms (Alpha) |
 | [0.6.0](v0.6.0.md) | 1 December 2026 | Saved forms with copies, form settings, rename in place (Alpha) |
 | [0.5.0](v0.5.0.md) | 1 December 2026 | Create a form on a canvas (Alpha), dropdown fix |
 | [0.4.0](v0.4.0.md) | 29 November 2026 | Create or update records from a CSV file, reuse a job's setup, Jobs page |

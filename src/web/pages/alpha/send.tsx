@@ -85,12 +85,29 @@ const readDefs = (panel) => {
   return out;
 };
 if (!/socialsolutions\\.com|bonterra/.test(location.hostname)) throw new Error("Open a signed-in Apricot tab first, then run this there.");
-const r1 = await fetch("/formdesign/new/state_id/new", { credentials: "include" });
-const m = r1.url.match(/state_id\\/(\\d+)/);
-if (!m) throw new Error("No draft. Are you signed in? Ended at " + r1.url);
-const st = m[1];
-say("Draft " + st);
-const html = await r1.text();
+// A new draft. A Tier 2 form needs a draft under its parent: the first address whose page says so
+// (DRAFT_PATHS, the same list as draftPaths in alpha_forms.go).
+const PID = Number((typeof D !== "undefined" && D.parentId) || 0);
+const hidden = (h) => {
+  const o = {};
+  for (const el of parse(h).querySelectorAll('input[type="hidden"][id]')) o[el.id] = el.getAttribute("value") ?? "";
+  return o;
+};
+let st = "", html = "", page = {}, opened = false, ended = "";
+for (const path of (PID ? DRAFT_PATHS.map((p) => p.replace("{parent}", String(PID))) : ["/formdesign/new/state_id/new"])) {
+  const r1 = await fetch(path, { credentials: "include" });
+  const m = r1.url.match(/state_id\\/(\\d+)/);
+  if (!m) { ended = r1.url; say(path + " -> no draft, ended at " + r1.url); continue; }
+  opened = true;
+  const h = await r1.text();
+  const hv = hidden(h);
+  if (PID && hv.parent_id !== String(PID)) { say(path + " -> draft " + m[1] + " is not under form " + PID + " (parent_id " + hv.parent_id + ")"); continue; }
+  st = m[1]; html = h; page = hv;
+  say("Draft " + st + (PID ? ", Tier 2 under form " + PID + " (tier2 '" + (hv.tier2 || "") + "')" : ""));
+  break;
+}
+if (!opened) throw new Error("No draft. Are you signed in? Ended at " + ended);
+if (!st) throw new Error("Apricot didn't open a Tier 2 draft under form " + PID + " at any address the toolkit knows. Nothing was saved or published. Record a HAR of creating a Tier 2 form in Apricot and share it, so the toolkit can learn the address.");
 const t = (html.match(/<meta\\s+name="csrf-token"\\s+content="([^"]+)"/) || [])[1] || document.querySelector('meta[name="csrf-token"]')?.content;
 if (!t) throw new Error("No CSRF token on the designer page.");
 const H = { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "X-CSRF-Token": t };
@@ -119,13 +136,15 @@ const applyProps = (props, f) => {
   return props;
 };
 D.formData.state_id = st;
+// A Tier 2 form takes the designer's own position among its parent's forms.
+if (PID && /^\\d+$/.test(page.form_sort_order || "")) D.formData.sort_order = page.form_sort_order;
 let fd = "form_data=" + encodeURIComponent(JSON.stringify(D.formData));
 const save = (kind) => "/formdesign/save/type/" + kind + "/state_id/" + st + "/parent_id/" + D.parentId + "/modify_template/false";
 if (!D.minimal) {
   // Like the designer: register each section after the first (form.js addSection), then add the fields.
   for (let i = 2; i < D.formData.sections.length; i++) await post("/formdesign/addsection", "state_id=" + st + "&section_id=" + i);
   for (const f of D.fields) {
-    const panel = await post("/formdesign/addfield/field_type/" + f.type + "/field_id/" + f.index + "/tier2/", "guid=" + encodeURIComponent(f.guid));
+    const panel = await post("/formdesign/addfield/field_type/" + f.type + "/field_id/" + f.index + "/tier2/" + encodeURIComponent(page.tier2 || ""), "guid=" + encodeURIComponent(f.guid));
     const props = applyProps(readProps(panel, f.index), f);
     fieldByGuid(f.guid).special_properties = props;
     say(f.label + ": " + props.length + " properties: " + props.map((p) => p.type).join(", "));
@@ -177,8 +196,19 @@ row.append(copy, close);
 box.append(ta, row);
 document.body.append(box);`;
 
+/**
+ * Where a Tier 2 draft may open: Apricot's URLs take key/value pairs, as the save call's parent_id does.
+ * Not verified yet; the script keeps the first draft whose page says it's under the parent. Same list
+ * as draftPaths in alpha_forms.go.
+ */
+export const DRAFT_PATHS = [
+  "/formdesign/new/state_id/new/parent_id/{parent}",
+  "/formdesign/new/parent_id/{parent}/state_id/new",
+  "/formdesign/new/state_id/new/tier2/1/parent_id/{parent}",
+];
+
 const wrap = (data: unknown, body: string) =>
-  `(async () => {\nconst D = ${JSON.stringify(data)};\ntry {${SCRIPT_COMMON}${body}\n} catch (e) {\n  alert("Toolkit alpha: " + e.message + "\\n\\n" + (typeof log !== "undefined" ? log.join("\\n") : ""));\n}\n})();`;
+  `(async () => {\nconst D = ${JSON.stringify(data)};\nconst DRAFT_PATHS = ${JSON.stringify(DRAFT_PATHS)};\ntry {${SCRIPT_COMMON}${body}\n} catch (e) {\n  alert("Toolkit alpha: " + e.message + "\\n\\n" + (typeof log !== "undefined" ? log.join("\\n") : ""));\n}\n})();`;
 
 export function scriptFor(def: AlphaDefinition, publish: boolean, minimal: boolean) {
   return wrap({ formData: def.formData, fields: def.fields, parentId: def.parentId, publish, minimal }, SCRIPT_CREATE);
@@ -192,7 +222,7 @@ export function FromTab({ connection, request, ready, onError, onShowSent, onCre
   const [def, setDef] = useState<AlphaDefinition | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [found, setFound] = useState<{ formId: number; fields: AlphaFieldMatch[] } | null>(null);
+  const [found, setFound] = useState<{ formId: number; parentId: number; fields: AlphaFieldMatch[] } | null>(null);
   const [looking, setLooking] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
   const script = useMemo(() => (def ? scriptFor(def, request.publish, request.minimal) : ""), [def, request.publish, request.minimal]);
@@ -227,7 +257,7 @@ export function FromTab({ connection, request, ready, onError, onShowSent, onCre
     try {
       const r = await api.alphaFind(connection.id, def.formGuid);
       if (r.formId) {
-        setFound({ formId: r.formId, fields: def.fields.map((f) => ({ ...f, id: r.fieldIds?.[f.guid] })) });
+        setFound({ formId: r.formId, parentId: r.parentId, fields: def.fields.map((f) => ({ ...f, id: r.fieldIds?.[f.guid] })) });
         onCreated?.(r.formId, def.formGuid);
       }
       else onError("No form with this GUID yet. Run the script in the Apricot tab first, with Publish on.");
@@ -275,7 +305,7 @@ export function FromTab({ connection, request, ready, onError, onShowSent, onCre
             <Fact label="Form GUID"><Chip>{def.formGuid}</Chip></Fact>
           </dl>
           <Button variant="ghost" size="sm" onClick={() => onShowSent(def.formData)}>Show form_data</Button>
-          {found && <Found formId={found.formId} fields={found.fields} />}
+          {found && <Found formId={found.formId} fields={found.fields} parentId={found.parentId} wanted={request.parentId} />}
         </>
       )}
     </Card>
@@ -331,7 +361,7 @@ export function FromToolkit({ connection, request, ready, onError, onShowSent, o
       {result && (
         <div className="space-y-4">
           {result.error ? <Callout tone="red">{result.error}</Callout> : result.published ? null : <Callout tone="neutral">Draft {result.stateId} saved. Not published.</Callout>}
-          {result.formId ? <Found formId={result.formId} fields={result.fields} /> : null}
+          {result.formId ? <Found formId={result.formId} fields={result.fields} parentId={result.parentId} wanted={request.parentId} /> : null}
           <Steps steps={result.steps} />
           {result.formData != null && <Button variant="ghost" size="sm" onClick={() => onShowSent(result.formData)}>Show form_data</Button>}
         </div>
@@ -340,9 +370,14 @@ export function FromToolkit({ connection, request, ready, onError, onShowSent, o
   );
 }
 
-function Found({ formId, fields }: { formId: number; fields: AlphaFieldMatch[] }) {
+function Found({ formId, fields, parentId, wanted }: { formId: number; fields: AlphaFieldMatch[]; parentId: number; wanted: number }) {
+  const wrongTier = parentId !== wanted;
   return (
-    <Callout tone="green" title={`Form ${formId} is in Apricot`}>
+    <Callout
+      tone={wrongTier ? "amber" : "green"}
+      title={`Form ${formId} is in Apricot${parentId ? `, Tier 2 under form ${parentId}` : ", Tier 1"}`}
+    >
+      {wrongTier && <div className="mb-1">It was meant to be {wanted ? `Tier 2 under form ${wanted}` : "Tier 1"}. Apricot put it elsewhere.</div>}
       <dl className="mt-1 space-y-1">
         {fields.map((f) => (
           <Fact key={f.guid} label={f.label}>{f.id ? <>Field ID <Chip>{f.id}</Chip></> : <span className="text-stone-500">Not found by GUID</span>}</Fact>

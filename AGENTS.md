@@ -106,6 +106,26 @@ calls, because there is no form API. Facts verified against the live designer:
   (what the server accepts). Keep the two lists in step. Tier 1 labels were seen in the panel; the Tier 2
   ones come from the designer's code. A Tier 2 form with copies or batch records has no duplicate checks,
   and "Visible in Mobile" also turns on drafts and every section's mobile visibility, as in the designer.
+- Tier 2 (verified 2026-12-01: forms 131 and 132 in the Sandbox, under form 130; which of the draft addresses
+  Apricot accepted isn't recorded yet): the draft decides the tier. The designer page's hidden inputs
+  (`parent_id`, `tier2`, `form_sort_order`) say what Apricot opened. The toolkit tries the addresses in
+  `draftPaths` / `DRAFT_PATHS` and uses only a draft whose `parent_id` is the parent; otherwise it stops
+  before saving. `addfield` takes `/tier2/<page's tier2 value>`. 22 field types can't have a duplicate check
+  on Tier 2 (`tier2NoDuplicate`). Older forms have no GUID (API `null`): their Tier 2 forms get an empty
+  `parent_guid`. After publishing, the API's `parent_id` is checked.
+- Import from Apricot (Forms page): `GET /api/c/{cid}/alpha/forms/{fid}/export` reads the form, its sections
+  and fields (read-only); `import.ts` turns them into a design. Left out, with a note: system fields, the
+  linked-records lists Apricot adds by itself (type 39), Auto Populate that copies through such a list, form
+  logic rules, the Blueprint tag. Fields placed in the System Fields section move to the last section.
+  Older Auto Populate fields have only `linked_field_id`; the export looks up `linked_field_guid`.
+- Sample forms (`samples.ts`) come with the toolkit and are never stored in `toolkit.db`, so they can't be
+  changed or deleted; "Make a copy" saves one as the user's form. They must work in any organization:
+  no IDs of forms, fields, lookup lists, sites or queries, no reference tags, Tier 2 samples without a
+  parent (`tier2: true`). `tests/samples.test.ts` checks this. Never put customer data in them.
+- Links and Auto Populate (verified 2026-12-01, form 132): a new Link sends only `link_to`; Apricot then makes the
+  linked-records list on the other form (new `target_field_id`), named "Link Instructions" by default. Never
+  send an imported link's `target_field_id`/`target_field_guid`. Auto Populate sends `linking_field_guid` (the
+  Link on the form) and the copied field's `linked_field_guid`, `linked_field_id`, `linked_field_type_id`.
 - Every send gives each field a new GUID (`withNewGuids`), so one design can be created many times. A
   design's settings point at forms, users and programs of the connection it was designed with.
 

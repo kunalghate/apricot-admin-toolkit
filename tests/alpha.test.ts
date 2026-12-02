@@ -25,7 +25,13 @@ const PANEL = [
 ];
 
 // Runs the Apricot-tab script with a fake fetch, the way it runs in a signed-in Apricot tab.
-async function run(opts: { signedIn: boolean; minimal: boolean }) {
+// The designer page's hidden inputs, as DOMParser would find them.
+const hiddenInputs = (html: string) =>
+  [...html.matchAll(/<input type="hidden" id="([^"]+)" value="([^"]*)"/g)].map((m) => ({ id: m[1], getAttribute: (k: string) => (k === "value" ? m[2] : null) }));
+const page = (parent: number, tier2: string) =>
+  `<meta name="csrf-token" content="tok"><input type="hidden" id="parent_id" value="${parent}"><input type="hidden" id="tier2" value="${tier2}"><input type="hidden" id="form_sort_order" value="4">`;
+
+async function run(opts: { signedIn: boolean; minimal: boolean; parentId?: number; tier2Path?: string }) {
   const calls: { method: string; path: string; headers?: Record<string, string>; body?: string }[] = [];
   const alerts: string[] = [];
   const g = globalThis as any;
@@ -33,11 +39,13 @@ async function run(opts: { signedIn: boolean; minimal: boolean }) {
   g.location = { hostname: "apricot.socialsolutions.com" };
   g.alert = (m: string) => alerts.push(m);
   g.document = { querySelector: () => null };
-  g.DOMParser = class { parseFromString() { return { querySelectorAll: () => PANEL }; } };
+  g.DOMParser = class { parseFromString(html: string) { return { querySelectorAll: (sel: string) => (sel.includes("hidden") ? hiddenInputs(html) : PANEL) }; } };
   g.fetch = async (path: string, init: any = {}) => {
     calls.push({ method: init.method ?? "GET", path, headers: init.headers, body: init.body });
-    if (path === "/formdesign/new/state_id/new")
-      return { url: opts.signedIn ? "https://apricot.socialsolutions.com/formdesign/index/state_id/225" : "https://apricot.socialsolutions.com/login", text: async () => '<meta name="csrf-token" content="tok">' };
+    if (opts.tier2Path && path === opts.tier2Path)
+      return { url: "https://apricot.socialsolutions.com/formdesign/index/state_id/226", text: async () => page(opts.parentId!, "1") };
+    if (path.startsWith("/formdesign/new/"))
+      return { url: opts.signedIn ? "https://apricot.socialsolutions.com/formdesign/index/state_id/225" : "https://apricot.socialsolutions.com/login", text: async () => page(0, "") };
     return { status: 200, text: async () => (path.includes("/save/") ? '{"status":"Success","response":"225","debug":""}' : "<div></div>") };
   };
   const def = {
@@ -47,7 +55,7 @@ async function run(opts: { signedIn: boolean; minimal: boolean }) {
       { label: "A", guid: "ga", type: 1, index: 6, section: "Main" },
       { label: "Home", guid: "gb", type: 69, index: 7, section: "Main", requireParts: true, props: { hint: "Where they live" } },
     ],
-    parentId: 0,
+    parentId: opts.parentId ?? 0,
   };
   try {
     await (0, eval)(scriptFor(def as any, true, opts.minimal));
@@ -128,4 +136,27 @@ test("the learn script reads each type's settings and makes no form", async () =
   expect(defs.find((d: any) => d.property === "hint").label).toBe("Hint text");
   expect(defs.find((d: any) => d.property === "secure_field")).toMatchObject({ kind: "checkbox", default: 0 });
   expect(defs.find((d: any) => d.property === "layout")).toMatchObject({ kind: "radio", default: "h", choices: [{ value: "v" }, { value: "h" }] });
+});
+
+test("a Tier 2 form: the first draft under its parent, addfield with tier2, the designer's sort position", async () => {
+  const { calls, alerts } = await run({ signedIn: true, minimal: false, parentId: 16, tier2Path: "/formdesign/new/parent_id/16/state_id/new" });
+  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+    "GET /formdesign/new/state_id/new/parent_id/16", // a Tier 1 draft: passed over
+    "GET /formdesign/new/parent_id/16/state_id/new",
+    "POST /formdesign/addfield/field_type/1/field_id/6/tier2/1",
+    "POST /formdesign/addfield/field_type/69/field_id/7/tier2/1",
+    "POST /formdesign/save/type/save/state_id/226/parent_id/16/modify_template/false",
+    "POST /formdesign/save/type/publish/state_id/226/parent_id/16/modify_template/false",
+  ]);
+  const sent = JSON.parse(decodeURIComponent(calls[5]!.body!.replace(/^form_data=/, "")));
+  expect(sent.state_id).toBe("226");
+  expect(sent.sort_order).toBe("4");
+  expect(alerts[0]).toContain("published");
+});
+
+test("a Tier 2 form with no Tier 2 draft: stops, saves and publishes nothing", async () => {
+  const { calls, alerts } = await run({ signedIn: true, minimal: false, parentId: 16 });
+  expect(calls.every((c) => c.method === "GET")).toBe(true);
+  expect(calls.length).toBe(3);
+  expect(alerts[0]).toContain("didn't open a Tier 2 draft");
 });
