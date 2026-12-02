@@ -3,8 +3,8 @@
 import { api } from "../../api";
 import { extractValue, sourceId, type PartSource } from "../../lib/files";
 import { sheetRowNumber } from "../../lib/mapping";
-import { displayKey, joinKey, normalizeValue, type IdentifierOption } from "../../../shared/identifiers";
-import type { Connection, MatchBy, MatchResult } from "../../../shared/types";
+import { displayKey, identifierOptions, joinKey, normalizeValue, type IdentifierOption } from "../../../shared/identifiers";
+import type { Connection, FieldInfo, MatchBy, MatchResult } from "../../../shared/types";
 import type { Target } from "./AttachFiles";
 import type { MatchChoice, Row, Source } from "./model";
 
@@ -19,6 +19,16 @@ export interface Ident {
 export const RECORD_ID: Ident = { key: "record_id", label: "Apricot record ID", kind: "record_id" };
 export const MAX_IDENTS = 4;
 export const identOf = (o: IdentifierOption): Ident => ({ key: o.key, label: o.label, kind: o.kind, fieldId: o.fieldId });
+
+/**
+ * The fields a record can be found by, with the form's duplicate-check fields first: Apricot uses those to
+ * tell records apart, so they're the natural choice when there's no record ID.
+ */
+export function recordFields(fields: FieldInfo[]): (IdentifierOption & { duplicateCheck: boolean })[] {
+  const dup = new Set(fields.filter((f) => f.duplicateCheck).map((f) => f.id));
+  const all = identifierOptions(fields).map((o) => ({ ...o, duplicateCheck: dup.has(o.fieldId) }));
+  return [...all.filter((o) => o.duplicateCheck), ...all.filter((o) => !o.duplicateCheck)];
+}
 
 export function normalizeIdent(v: string | null, id: Ident): string | null {
   if (v == null) return null;

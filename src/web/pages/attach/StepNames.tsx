@@ -5,8 +5,7 @@ import { Search } from "lucide-react";
 import { Callout, Card, cx } from "../../components/ui";
 import { StepBar, StepTitle } from "../../components/StepNav";
 import { extractValue, folderName, guessSources, nameParts, parseSourceId, sourceId, type PartSource } from "../../lib/files";
-import { identifierOptions } from "../../../shared/identifiers";
-import { findRecords, identOf, isComplete, keyedFiles, MAX_IDENTS, RECORD_ID, type Ident, type Progress } from "./lookup";
+import { findRecords, identOf, isComplete, keyedFiles, MAX_IDENTS, RECORD_ID, recordFields, type Ident, type Progress } from "./lookup";
 import type { Target } from "./AttachFiles";
 import type { AttachSetup, Connection } from "../../../shared/types";
 import type { MatchChoice, Row, Source } from "./model";
@@ -26,7 +25,7 @@ export function StepNames({
   onBack: () => void;
   onMatched: (rows: Row[], choice: MatchChoice) => void;
 }) {
-  const options = useMemo(() => identifierOptions(target.fields), [target.fields]);
+  const options = useMemo(() => recordFields(target.fields), [target.fields]);
   const fromJob = preset?.link === "names" ? preset : undefined;
   const startIdents = (): Ident[] => {
     if (fromJob?.matchBy === "fields") {
@@ -95,12 +94,14 @@ export function StepNames({
           <div className="text-sm font-medium text-stone-800 mb-2">The file names have the record's</div>
           <div className="flex flex-wrap gap-2">
             <Chip on={byRecordId} onClick={() => choose([RECORD_ID])}>Apricot record ID</Chip>
-            {!showFields && options.length > 0 && <Chip on={false} onClick={() => setShowFields(true)}>Other fields…</Chip>}
-            {showFields && options.map((o) => (
+            {/* Duplicate-check fields always show: they're how Apricot tells records apart. Other fields on request. */}
+            {options.filter((o) => showFields || o.duplicateCheck).map((o) => (
               <Chip key={o.key} on={!byRecordId && idents.some((i) => i.key === o.key)} disabled={!byRecordId && idents.length >= MAX_IDENTS && !idents.some((i) => i.key === o.key)} onClick={() => toggleField(o.key)}>
                 {o.label}
+                {o.duplicateCheck && <span className="ml-1.5 text-[11px] opacity-70">duplicate check</span>}
               </Chip>
             ))}
+            {!showFields && options.some((o) => !o.duplicateCheck) && <Chip on={false} onClick={() => setShowFields(true)}>Other fields…</Chip>}
           </div>
           {!byRecordId && idents.length > 1 && <p className="text-xs text-stone-500 mt-2">A record matches only when all {idents.length} are the same.</p>}
         </div>
