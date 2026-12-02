@@ -1,7 +1,7 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
   AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep, FormDesign, FormDesignSummary,
-  BrowseResult, CheckProblem, CheckSummary, Connection, Environment, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
+  BrowseResult, CheckProblem, CheckSummary, Connection, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
   JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
 
@@ -34,7 +34,7 @@ export interface ServerInput {
 export const api = {
   app: () => call<{ name: string; version: string; platform: string }>("GET", "/api/app"),
   connections: () => call<Connection[]>("GET", "/api/connections"),
-  addConnection: (input: { name: string; environment: Environment; clientId: string; clientSecret: string }) =>
+  addConnection: (input: { name: string; clientId: string; clientSecret: string }) =>
     call<Connection>("POST", "/api/connections", input),
   removeConnection: (id: string) => call<{ ok: true }>("DELETE", `/api/connections/${id}`),
   check: (cid: string) => call<{ ok: true; orgId: string | null }>("GET", `/api/c/${cid}/check`),

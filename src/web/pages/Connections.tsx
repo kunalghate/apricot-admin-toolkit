@@ -2,11 +2,10 @@ import { useState } from "react";
 import { CheckCircle2, KeyRound, Lock, Plus, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { useConfirm } from "../components/Dialog";
-import { Badge, Button, Card, Callout, cx, EnvBadge, Input, Label, PageHeader } from "../components/ui";
-import type { Connection, Environment } from "../../shared/types";
+import { Badge, Button, Card, Callout, cx, Input, Label, OrgBadge, PageHeader } from "../components/ui";
+import type { Connection } from "../../shared/types";
 
 export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connection) => void; onCancel?: () => void }) {
-  const [environment, setEnvironment] = useState<Environment>("sandbox");
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
@@ -18,7 +17,7 @@ export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connec
     setBusy(true);
     setError(null);
     try {
-      const c = await api.addConnection({ name, environment, clientId, clientSecret });
+      const c = await api.addConnection({ name, clientId, clientSecret });
       onConnected(c);
     } catch (err) {
       setError((err as Error).message);
@@ -31,30 +30,8 @@ export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connec
     <Card className="p-6">
       <form onSubmit={submit} className="space-y-5">
         <div>
-          <Label>Environment</Label>
-          <div className="grid grid-cols-2 gap-2">
-            {(["sandbox", "production"] as const).map((env) => (
-              <button
-                type="button"
-                key={env}
-                onClick={() => setEnvironment(env)}
-                className={cx(
-                  "rounded-xl px-4 py-3 text-left ring-1 transition cursor-pointer",
-                  environment === env ? "ring-2 ring-brand-700 bg-brand-50" : "ring-stone-200 hover:ring-stone-300",
-                )}
-              >
-                <div className="font-medium text-sm">{env === "sandbox" ? "Sandbox" : "Production"}</div>
-                <div className="text-xs text-stone-500 mt-0.5">
-                  {env === "sandbox" ? "A test copy. Safe to experiment." : "Your live data. Changes affect real records."}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <Label htmlFor="cname" hint="Optional, so you can tell connections apart">Name</Label>
-          <Input id="cname" placeholder={environment === "sandbox" ? "For example: Sandbox" : "For example: Main office"} value={name} onChange={(e) => setName(e.target.value)} />
+          <Label htmlFor="cname" hint="As it's called in Apricot, so you can tell organizations apart">Organization name</Label>
+          <Input id="cname" placeholder="For example: Hope Center" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
         <div>
           <Label htmlFor="cid">Client ID</Label>
@@ -83,7 +60,8 @@ export function ConnectForm({ onConnected, onCancel }: { onConnected: (c: Connec
           The toolkit sends the secret only to Apricot, to sign in.
         </p>
         <p className="text-xs text-stone-500">
-          If you don't have a Client ID, ask your Apricot administrator for API credentials.
+          Each organization has its own API credentials. Create them in the Bonterra Account Portal under Manage APIs, or ask your
+          Apricot administrator. The toolkit checks which organization they work on.
         </p>
       </form>
     </Card>
@@ -111,6 +89,8 @@ export function ConnectionsPage({
     try {
       const r = await api.check(c.id);
       setStatus((s) => ({ ...s, [c.id]: { ok: true, message: `The connection is correct${r.orgId ? ` · Organization ${r.orgId}` : ""}` } }));
+      // The toolkit keeps the organization it found.
+      if (r.orgId && !c.orgId) await onChanged();
     } catch (e) {
       setStatus((s) => ({ ...s, [c.id]: { ok: false, message: (e as Error).message } }));
     } finally {
@@ -157,13 +137,18 @@ export function ConnectionsPage({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-medium text-stone-900">{c.name}</span>
-                <EnvBadge env={c.environment} />
+                <OrgBadge orgId={c.orgId} />
                 {c.id === activeId && <Badge tone="apricot">In use</Badge>}
               </div>
               <div className="text-sm text-stone-500 mt-1">
-                {c.orgId ? `Organization ${c.orgId}` : "Organization not known"}
-                {c.userLabel && ` · User: ${c.userLabel}`} · Client ID: …{c.clientIdHint}
+                {!c.orgId && "Organization not known yet: test the connection to find it. · "}
+                {c.userLabel && `User: ${c.userLabel} · `}Client ID: …{c.clientIdHint}
               </div>
+              {c.orgId && connections.some((o) => o.id !== c.id && o.orgId === c.orgId) && (
+                <div className="text-xs text-amber-800 mt-1">
+                  Same organization as {connections.filter((o) => o.id !== c.id && o.orgId === c.orgId).map((o) => o.name).join(", ")}.
+                </div>
+              )}
               {status[c.id] && (
                 <div className={cx("text-sm mt-2 flex items-center gap-1.5", status[c.id]!.ok ? "text-lime-800" : "text-red-700")}>
                   {status[c.id]!.ok && <CheckCircle2 className="size-4" />} {status[c.id]!.message}

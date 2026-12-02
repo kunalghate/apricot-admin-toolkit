@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CopyPlus, Download, FlaskConical, LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { api } from "../../api";
-import { Badge, Button, Callout, Chip, EnvBadge, PageHeader, plural, Spinner } from "../../components/ui";
+import { Badge, Button, Callout, Chip, OrgBadge, PageHeader, plural, Spinner } from "../../components/ui";
 import { DataTable } from "../../components/DataTable";
 import { useConfirm } from "../../components/Dialog";
 import { Modal } from "../../components/Overlay";
@@ -121,7 +121,7 @@ export function FormsPage({ connection, open, create }: { connection: Connection
                   <div className="space-y-1">
                     {d.made.slice(-2).map((m) => (
                       <div key={`${m.connectionId}-${m.formId}`} className="flex items-center gap-2 whitespace-nowrap text-xs">
-                        Form <Chip>{m.formId}</Chip> <EnvBadge env={m.environment} />
+                        Form <Chip>{m.formId}</Chip> <OrgBadge orgId={m.orgId} />
                       </div>
                     ))}
                     {d.made.length > 2 && <div className="text-xs text-stone-500">and {d.made.length - 2} more</div>}

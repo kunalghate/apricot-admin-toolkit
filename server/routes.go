@@ -224,16 +224,17 @@ func routes(mux *http.ServeMux) {
 	}))
 
 	mux.HandleFunc("POST /api/connections", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
-		var body struct{ Name, Environment, ClientID, ClientSecret string }
+		// One Apricot instance holds every organization; a key works on one organization. So a connection
+		// is an organization: its name (the user's, since the API doesn't give it) and the key.
+		var body struct{ Name, ClientID, ClientSecret string }
 		var raw map[string]any
 		if err := decodeBody(r, &raw); err != nil {
 			return nil, err
 		}
-		body.Name, body.Environment = strings.TrimSpace(stringify(raw["name"])), stringify(raw["environment"])
+		body.Name = strings.TrimSpace(stringify(raw["name"]))
 		body.ClientID, body.ClientSecret = strings.TrimSpace(stringify(raw["clientId"])), strings.TrimSpace(stringify(raw["clientSecret"]))
-		env := "sandbox"
-		if body.Environment == "production" {
-			env = "production"
+		if body.Name == "" {
+			return nil, httpErr(400, "Enter the organization's name.")
 		}
 		if body.ClientID == "" || body.ClientSecret == "" {
 			return nil, httpErr(400, "Enter both the Client ID and the Client Secret.")
@@ -244,14 +245,7 @@ func routes(mux *http.ServeMux) {
 		}
 		probe := newApricotClient("probe-"+newID(), body.ClientID, body.ClientSecret)
 		orgID, label, _ := probe.userInfo()
-		name := body.Name
-		if name == "" {
-			name = "Sandbox"
-			if env == "production" {
-				name = "Production"
-			}
-		}
-		conn, err := addConnection(name, env, body.ClientID, body.ClientSecret, orgID, label)
+		conn, err := addConnection(body.Name, body.ClientID, body.ClientSecret, orgID, label)
 		if err != nil {
 			return nil, err
 		}
@@ -279,6 +273,7 @@ func routes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
+		setConnectionOrg(r.PathValue("cid"), orgID, label)
 		return map[string]any{"ok": true, "orgId": orgID, "label": label}, nil
 	}))
 

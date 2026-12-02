@@ -30,7 +30,7 @@ The toolkit runs on your own computer and opens in your web browser.
   Apricot's field settings, and create it in your organization. Your forms are saved in the toolkit as you
   work, so you can come back to one, copy it as the start of a new form, or create it again. There's no
   Apricot API for this, so it uses the Form Designer's own calls and can stop working when Apricot changes.
-  Try it in your Sandbox.
+  Try it in a test organization first.
 
 More tools are on the way.
 
@@ -66,7 +66,7 @@ Bonterra does not support this toolkit. For help:
 
 - **Questions, problems and ideas:** [open an issue](https://github.com/kunalghate/apricot-admin-toolkit/issues).
 - **Problems with Apricot itself** (not this toolkit): contact Bonterra support as usual.
-- **Before a big job in Production,** try it in your Sandbox, and use the option to do 3 as a test first.
+- **Before a big job,** try it in a test organization if you have one, and use the option to do 3 as a test first.
 
 ## Disclaimer
 

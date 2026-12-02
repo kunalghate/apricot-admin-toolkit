@@ -1,11 +1,9 @@
 // Types shared by the local server and the web page.
 
-export type Environment = "sandbox" | "production";
 
 export interface Connection {
   id: string;
   name: string;
-  environment: Environment;
   orgId: string | null;
   userLabel: string | null;
   clientIdHint: string; // last 4 characters only, for display
@@ -373,7 +371,8 @@ export interface JobSummary {
   autoResumeAt: string | null;
   connectionId: string;
   connectionName: string;
-  environment: Environment;
+  /** The organization (a connection is one organization in Apricot's single instance). */
+  orgId: string;
   formId: number;
   formName: string;
   locationLabel: string;
@@ -515,7 +514,8 @@ export interface AlphaDefinition {
 export interface FormDesignMade {
   connectionId: string;
   connectionName: string;
-  environment: Environment;
+  /** The connection's organization, while it's in the toolkit. */
+  orgId: string;
   formId: number;
   formGuid: string;
   at: string;

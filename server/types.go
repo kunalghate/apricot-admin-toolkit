@@ -12,7 +12,6 @@ import (
 type Connection struct {
 	ID           string  `json:"id"`
 	Name         string  `json:"name"`
-	Environment  string  `json:"environment"`
 	OrgID        *string `json:"orgId"`
 	UserLabel    *string `json:"userLabel"`
 	ClientIDHint string  `json:"clientIdHint"`
@@ -226,7 +225,8 @@ type JobSummary struct {
 	AutoResumeAt    *string        `json:"autoResumeAt"`
 	ConnectionID    string         `json:"connectionId"`
 	ConnectionName  string         `json:"connectionName"`
-	Environment     string         `json:"environment"`
+	// The organization the job works on (Apricot has one instance; a connection is one organization).
+	OrgID           string         `json:"orgId"`
 	FormID          int            `json:"formId"`
 	FormName        string         `json:"formName"`
 	LocationLabel   string         `json:"locationLabel"`

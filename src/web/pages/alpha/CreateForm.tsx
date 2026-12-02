@@ -16,7 +16,7 @@ import {
   ChevronLeft, Check as CheckIcon, CloudOff, CopyPlus,
 } from "lucide-react";
 import { api } from "../../api";
-import { Badge, Button, Callout, Chip, cx, EnvBadge, Fact, Input, plural, Spinner } from "../../components/ui";
+import { Badge, Button, Callout, Chip, cx, Fact, Input, OrgBadge, plural, Spinner } from "../../components/ui";
 import { Combobox } from "../../components/Combobox";
 import { Modal } from "../../components/Overlay";
 import { useConfirm } from "../../components/Dialog";
@@ -1862,7 +1862,7 @@ function SendWindow({
   const ready = problems.length === 0;
 
   return (
-    <Modal title={`Create ${request.name || "the form"} in Apricot`} subtitle="Sandbox only, for now: forms can't be deleted through the API." onClose={onClose} width="60rem">
+    <Modal title={`Create ${request.name || "the form"} in Apricot`} subtitle={`In ${connection.name}${connection.orgId ? ` (organization ${connection.orgId})` : ""}. Forms can't be deleted through the API, so try it in a test organization first.`} onClose={onClose} width="60rem">
       <div className="space-y-5">
         {request.parentId > 0 && (
           <Callout tone="neutral" title={`Tier 2 under ${parentName ?? `form ${request.parentId}`}`}>
@@ -1939,7 +1939,7 @@ function MadeList({ saved, connection }: { saved: FormDesign | null; connection:
         <div key={`${m.connectionId}-${m.formId}`} className="flex items-center gap-2 flex-wrap">
           <span>Form <Chip>{m.formId}</Chip></span>
           <span className={cx(m.connectionId === connection.id ? "text-stone-700" : "text-stone-500")}>{m.connectionName}</span>
-          <EnvBadge env={m.environment} />
+          <OrgBadge orgId={m.orgId} />
           <span className="text-stone-400">{new Date(m.at).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
         </div>
       ))}

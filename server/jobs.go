@@ -45,7 +45,7 @@ type jobMeta struct {
 	PauseMessage   string  `json:"pauseMessage,omitempty"`
 	AutoResumeAt   *string `json:"autoResumeAt,omitempty"`
 	ConnectionName string  `json:"connectionName"`
-	Environment    string  `json:"environment"`
+	OrgID          string  `json:"orgId,omitempty"`
 }
 
 type job struct {
@@ -148,7 +148,7 @@ func (j *job) summaryLocked() JobSummary {
 	return JobSummary{
 		ID: j.meta.ID, CreatedAt: j.meta.CreatedAt, StartedAt: j.meta.StartedAt, FinishedAt: j.meta.FinishedAt,
 		State: j.meta.State, PausedReason: j.meta.PausedReason, PauseMessage: j.meta.PauseMessage, AutoResumeAt: autoResume,
-		ConnectionID: j.spec.ConnectionID, ConnectionName: j.meta.ConnectionName, Environment: j.meta.Environment,
+		ConnectionID: j.spec.ConnectionID, ConnectionName: j.meta.ConnectionName, OrgID: j.orgID(),
 		FormID: j.spec.FormID, FormName: j.spec.FormName, LocationLabel: j.spec.LocationLabel, ReplaceExisting: j.spec.ReplaceExisting,
 		Total: j.total, Counts: counts, InProgress: len(j.inProgress), PerMinute: perMinute, EtaSeconds: eta, Kind: j.spec.Kind,
 		Mode: j.mode(),
@@ -914,7 +914,7 @@ func createJob(spec JobSpec) (JobSummary, error) {
 	for n := range spec.Items {
 		spec.Items[n].N = n
 	}
-	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, Environment: conn.Environment}
+	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, OrgID: deref(conn.OrgID)}
 	j, err := insertJob(meta, spec, spec.Items)
 	if err != nil {
 		return JobSummary{}, err
@@ -1028,4 +1028,22 @@ func (j *job) mode() string {
 		return "update"
 	}
 	return "create"
+}
+
+// orgID: the organization the job works on. Jobs made before 0.8.0 didn't keep it: their connection's.
+func (j *job) orgID() string {
+	if j.meta.OrgID != "" {
+		return j.meta.OrgID
+	}
+	if c := getConnection(j.spec.ConnectionID); c != nil {
+		return deref(c.OrgID)
+	}
+	return ""
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

@@ -464,7 +464,7 @@ func createLoadJob(c *ApricotClient, connectionID string, req LoadRequest) (JobS
 			spec.Fields = append(spec.Fields, JobField{ID: f.ID, Label: f.Label, ImageOnly: f.TypeID == fieldTypeImage})
 		}
 	}
-	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, Environment: conn.Environment}
+	meta := jobMeta{ID: newJobID(), CreatedAt: nowISO(), State: "ready", ConnectionName: conn.Name, OrgID: deref(conn.OrgID)}
 	if err := copyFileIndex(chk.ID, meta.ID); err != nil {
 		return JobSummary{}, err
 	}

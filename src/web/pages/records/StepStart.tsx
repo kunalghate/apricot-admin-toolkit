@@ -51,11 +51,11 @@ export function StepStart({
           {check.total > n && <> · {plural(check.total - n, "row")} skipped by the check</>}
         </>
       }
-      prodConfirm={
+      confirm={
         update ? (
-          <>I understand that this changes <strong>{plural(n, "record")} in Production</strong>.</>
+          <>I understand that this changes <strong>{plural(n, "record")} in {connection.name}</strong>.</>
         ) : (
-          <>I understand that this creates <strong>{what} in Production</strong>, and that they can't be deleted through the API.</>
+          <>I understand that this creates <strong>{what} in {connection.name}</strong>, and that they can't be deleted through the API.</>
         )
       }
       count={n}

@@ -58,6 +58,13 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
 
 ## Apricot API facts (verified against the live API)
 
+- There is one Apricot instance; every customer is an organization in it. API credentials (Client ID and
+  Secret, made in the Bonterra Account Portal under Manage APIs) work on one organization: no request or
+  token parameter picks an organization. `GET /users/info` gives the key's `org_id` but no organization
+  name, so the user names the connection. A connection is one organization; there is no Sandbox or
+  Production. Every job asks for confirmation naming the organization. The `environment` column in
+  `connections` and `form_design_forms` is from older versions and is written empty.
+
 - Upload: `POST /v1/apricot/records/{id}/attachment/{field_id}`, multipart. The file part **must** be named
   `field_<id>`; any other name returns 200 and attaches nothing.
 - Requests over 10,485,760 bytes get 413. The toolkit's limit is `maxUploadBytes` (10 MB less multipart overhead).
@@ -143,7 +150,7 @@ job. Build new tools from these parts instead of copying a tool's own code. If a
 | `useConfirm` | `components/Dialog.tsx` | Confirmations |
 | `FormList` | `components/FormList.tsx` | Picking a form |
 | `LocationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files) |
-| `StartPanel` | `components/StartPanel.tsx` | A tool's last step: Production confirmation, "as a test" or "all" |
+| `StartPanel` | `components/StartPanel.tsx` | A tool's last step: the confirmation naming the organization, "as a test" or "all" |
 | `useLeaveGuard` | `lib/useLeaveGuard.ts` | Asking before steps with work in them are left |
 | Job page | `pages/jobs/JobPage.tsx` + `kinds.tsx` | One page for every kind of job. A new kind of job adds an entry to `kinds.tsx`, not a new page |
 | Job states and words | `pages/jobs/status.tsx` | Badges, filters and names of jobs |
