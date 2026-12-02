@@ -18,8 +18,9 @@ import (
 type FormDesignMade struct {
 	ConnectionID   string `json:"connectionId"`
 	ConnectionName string `json:"connectionName"`
-	Environment    string `json:"environment"`
-	FormID         int    `json:"formId"`
+	// The connection's organization, while the connection is in the toolkit.
+	OrgID    string `json:"orgId"`
+	FormID   int    `json:"formId"`
 	FormGUID       string `json:"formGuid"`
 	At             string `json:"at"`
 }
@@ -73,13 +74,13 @@ func scanDesign(row interface{ Scan(...any) error }, extra ...any) (FormDesignSu
 // madeFrom lists the forms created from each design, oldest first.
 func madeFrom(ids ...string) (map[string][]FormDesignMade, error) {
 	out := map[string][]FormDesignMade{}
-	q := "SELECT design_id, connection_id, connection_name, environment, form_id, form_guid, at FROM form_design_forms"
+	q := "SELECT m.design_id, m.connection_id, m.connection_name, COALESCE(c.org_id, ''), m.form_id, m.form_guid, m.at FROM form_design_forms m LEFT JOIN connections c ON c.id = m.connection_id"
 	args := []any{}
 	if len(ids) == 1 {
-		q += " WHERE design_id = ?"
+		q += " WHERE m.design_id = ?"
 		args = append(args, ids[0])
 	}
-	rows, err := database().Query(q+" ORDER BY at", args...)
+	rows, err := database().Query(q+" ORDER BY m.at", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +88,7 @@ func madeFrom(ids ...string) (map[string][]FormDesignMade, error) {
 	for rows.Next() {
 		var id string
 		var m FormDesignMade
-		if err := rows.Scan(&id, &m.ConnectionID, &m.ConnectionName, &m.Environment, &m.FormID, &m.FormGUID, &m.At); err != nil {
+		if err := rows.Scan(&id, &m.ConnectionID, &m.ConnectionName, &m.OrgID, &m.FormID, &m.FormGUID, &m.At); err != nil {
 			return nil, err
 		}
 		out[id] = append(out[id], m)
@@ -209,7 +210,7 @@ func addMade(id, connectionID string, formID int, formGUID string) (*FormDesign,
 	_ = database().QueryRow(`SELECT COUNT(*) FROM form_design_forms WHERE design_id = ? AND connection_id = ? AND form_id = ?`, id, connectionID, formID).Scan(&seen)
 	if seen == 0 {
 		if _, err := database().Exec(`INSERT INTO form_design_forms (design_id, connection_id, connection_name, environment, form_id, form_guid, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			id, connectionID, conn.Name, conn.Environment, formID, formGUID, nowISO()); err != nil {
+			id, connectionID, conn.Name, "", formID, formGUID, nowISO()); err != nil {
 			return nil, err
 		}
 	}

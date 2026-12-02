@@ -22,15 +22,16 @@ type storedConnection struct {
 }
 
 func insertConnection(db execer, c storedConnection) error {
+	// environment is a column from versions before 0.8.0 (Sandbox/Production labels); it's no longer used.
 	_, err := db.Exec(`INSERT INTO connections (id, name, environment, org_id, user_label, client_id_hint, client_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
-		c.ID, c.Name, c.Environment, c.OrgID, c.UserLabel, c.ClientIDHint, c.ClientID, c.CreatedAt)
+		VALUES (?, ?, '', ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+		c.ID, c.Name, c.OrgID, c.UserLabel, c.ClientIDHint, c.ClientID, c.CreatedAt)
 	return err
 }
 
 func loadConnections() []storedConnection {
 	out := []storedConnection{}
-	rows, err := database().Query("SELECT id, name, environment, org_id, user_label, client_id_hint, client_id, created_at FROM connections ORDER BY created_at")
+	rows, err := database().Query("SELECT id, name, org_id, user_label, client_id_hint, client_id, created_at FROM connections ORDER BY created_at")
 	if err != nil {
 		fmt.Println("  Saved connections can't be read:", err)
 		return out
@@ -39,7 +40,7 @@ func loadConnections() []storedConnection {
 	for rows.Next() {
 		var c storedConnection
 		var org, label sql.NullString
-		if rows.Scan(&c.ID, &c.Name, &c.Environment, &org, &label, &c.ClientIDHint, &c.ClientID, &c.CreatedAt) == nil {
+		if rows.Scan(&c.ID, &c.Name, &org, &label, &c.ClientIDHint, &c.ClientID, &c.CreatedAt) == nil {
 			if org.Valid {
 				c.OrgID = ptr(org.String)
 			}
@@ -99,13 +100,13 @@ func newID() string {
 
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
-func addConnection(name, environment, clientID, clientSecret string, orgID, userLabel *string) (Connection, error) {
+func addConnection(name, clientID, clientSecret string, orgID, userLabel *string) (Connection, error) {
 	hint := clientID
 	if len(hint) > 4 {
 		hint = hint[len(hint)-4:]
 	}
 	conn := storedConnection{
-		Connection: Connection{ID: newID(), Name: name, Environment: environment, OrgID: orgID, UserLabel: userLabel, ClientIDHint: hint, CreatedAt: nowISO()},
+		Connection: Connection{ID: newID(), Name: name, OrgID: orgID, UserLabel: userLabel, ClientIDHint: hint, CreatedAt: nowISO()},
 		ClientID:   clientID,
 	}
 	setSecret(conn.ID, clientSecret)
@@ -199,4 +200,13 @@ func listServersTx(tx *sql.Tx) []string {
 		}
 	}
 	return ids
+}
+
+// setConnectionOrg fills in a connection's organization and user once the API has told us (connections
+// added before the toolkit asked for them).
+func setConnectionOrg(id string, orgID, userLabel *string) {
+	if orgID == nil {
+		return
+	}
+	_, _ = database().Exec("UPDATE connections SET org_id = ?, user_label = COALESCE(?, user_label) WHERE id = ?", *orgID, userLabel, id)
 }

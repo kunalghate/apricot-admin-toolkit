@@ -1,7 +1,8 @@
-// The last step of every tool: what will happen, the Production confirmation, and "as a test" or "all".
+// The last step of every tool: what will happen, a confirmation naming the organization, and "as a test" or
+// "all". Every organization is in the one Apricot instance and may hold live data, so each job asks.
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, FlaskConical } from "lucide-react";
-import { Button, Callout, Card, EnvBadge, Progress } from "./ui";
+import { Button, Callout, Card, OrgBadge, Progress } from "./ui";
 import type { Connection } from "../../shared/types";
 
 /** How many items the test does before it stops, so they can be checked in Apricot. */
@@ -13,7 +14,7 @@ export function StartPanel({
   title,
   subtitle,
   children,
-  prodConfirm,
+  confirm,
   count,
   labels,
   preparing,
@@ -26,8 +27,8 @@ export function StartPanel({
   subtitle: ReactNode;
   /** Notes and options between the title and the buttons. */
   children?: ReactNode;
-  /** What the user confirms in Production: "I understand that this …". */
-  prodConfirm: ReactNode;
+  /** What the user confirms: "I understand that this changes 12 records in Hope Center". */
+  confirm: ReactNode;
   count: number;
   labels: { test: string; all: string; only: string; testNote: string; allIcon?: ReactNode };
   /** Progress of work before the job starts, like copying dropped files. */
@@ -36,8 +37,7 @@ export function StartPanel({
   onStart: (trial: boolean) => Promise<void>;
   onBack: () => void;
 }) {
-  const isProd = connection.environment === "production";
-  const [confirmed, setConfirmed] = useState(!isProd);
+  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +61,7 @@ export function StartPanel({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <div className="text-lg font-semibold text-stone-900">{title}</div>
-              <EnvBadge env={connection.environment} />
+              <OrgBadge orgId={connection.orgId} />
             </div>
             <div className="text-sm text-stone-500 mt-1">{subtitle}</div>
           </div>
@@ -69,12 +69,10 @@ export function StartPanel({
 
         <div className="mt-6 space-y-4">
           {children}
-          {isProd && (
-            <label className="flex items-start gap-3 rounded-xl bg-red-50 ring-1 ring-red-200 p-4 cursor-pointer">
-              <input type="checkbox" className="accent-red-600 mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-              <span className="text-sm text-red-900">{prodConfirm}</span>
-            </label>
-          )}
+          <label className="flex items-start gap-3 rounded-xl bg-amber-50 ring-1 ring-amber-200 p-4 cursor-pointer">
+            <input type="checkbox" className="accent-amber-700 mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            <span className="text-sm text-amber-950">{confirm}</span>
+          </label>
           {preparing && (
             <div className="space-y-2">
               <div className="text-sm text-stone-600">{preparing.label} {preparing.done.toLocaleString()} of {preparing.total.toLocaleString()}</div>

@@ -175,7 +175,7 @@ func setupLoadTest(t *testing.T) (*fakeApricot, *ApricotClient) {
 	jobsMu.Unlock()
 	t.Cleanup(resetDatabase)
 
-	conn := storedConnection{Connection: Connection{ID: "test-conn", Name: "Test", Environment: "sandbox", ClientIDHint: "x", CreatedAt: nowISO()}, ClientID: "id"}
+	conn := storedConnection{Connection: Connection{ID: "test-conn", Name: "Test", ClientIDHint: "x", CreatedAt: nowISO()}, ClientID: "id"}
 	if err := insertConnection(database(), conn); err != nil {
 		t.Fatal(err)
 	}

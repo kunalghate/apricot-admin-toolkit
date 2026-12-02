@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { api } from "../../api";
-import { Card, EnvBadge, PageHeader, plural, Progress, Spinner } from "../../components/ui";
+import { Card, OrgBadge, PageHeader, plural, Progress, Spinner } from "../../components/ui";
 import { DataTable } from "../../components/DataTable";
 import { finishedCount as runDone, jobKind, problemsOf, shortPath, stateBadge, STATUS_OPTIONS, statusKey, when } from "./status";
 import type { JobSummary } from "../../../shared/types";
@@ -63,10 +63,14 @@ export function RunsPage({ open }: { open: (id: string) => void }) {
               sortValue: (r) => r.connectionName,
               cell: (r) => (
                 <div className="flex items-center gap-2 whitespace-nowrap">
-                  {r.connectionName} <EnvBadge env={r.environment} />
+                  {r.connectionName} <OrgBadge orgId={r.orgId} />
                 </div>
               ),
-              filter: { label: "Environment", value: (r) => r.environment, options: [{ value: "sandbox", label: "Sandbox" }, { value: "production", label: "Production" }] },
+              filter: {
+                label: "Organization",
+                value: (r) => r.orgId || r.connectionName,
+                options: [...new Map(runs.map((r) => [r.orgId || r.connectionName, r.orgId ? `${r.connectionName} (${r.orgId})` : r.connectionName])).entries()].map(([value, label]) => ({ value, label })),
+              },
             },
             {
               id: "progress",
@@ -116,7 +120,7 @@ export function RunCard({ run: r, onOpen }: { run: JobSummary; onOpen: () => voi
             </div>
             <div className="text-xs text-stone-500 mt-0.5 truncate">{when(r.createdAt)} · {r.connectionName} · from {r.locationLabel}</div>
           </div>
-          <EnvBadge env={r.environment} />
+          <OrgBadge orgId={r.orgId} />
           {stateBadge(r)}
         </div>
         <div className="mt-3 flex items-center gap-3">

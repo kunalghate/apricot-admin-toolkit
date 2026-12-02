@@ -27,7 +27,7 @@ export const noticeOptions: ConfirmOptions = {
       </p>
       <p>
         It uses the Apricot API with your organization's own credentials, so your organization's agreement with Bonterra applies.
-        Try new tasks in your Sandbox before Production.
+        Try a new task in a test organization, or on a few records, first.
       </p>
       <p className="text-stone-500">
         The toolkit is provided as is, without warranty. Bonterra and Apricot names and logos are used only to identify the product it

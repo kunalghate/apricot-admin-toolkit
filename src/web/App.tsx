@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FilePlus2, History, Home, LayoutTemplate, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
-import { cx, EnvBadge, Spinner } from "./components/ui";
+import { cx, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
 import { BonterraLogo } from "./components/BonterraLogo";
 import { CommunityFooter, useCommunityNotice } from "./components/CommunityNotice";
@@ -211,10 +211,7 @@ export function App() {
             ) : (
               <div className="text-sm font-medium text-stone-900 truncate">{active.name}</div>
             )}
-            <div className="mt-1.5 flex items-center gap-2">
-              <EnvBadge env={active.environment} />
-              {active.orgId && <span className="text-xs text-stone-400">Organization {active.orgId}</span>}
-            </div>
+            <div className="mt-1.5 text-xs text-stone-400">{active.orgId ? `Organization ${active.orgId}` : "Organization not known yet"}</div>
           </div>
           {version && <div className="text-[11px] text-stone-400 text-center mt-3">Version {version}</div>}
           <CommunityFooter className="text-center mt-1.5 px-2" />
@@ -222,11 +219,6 @@ export function App() {
       </aside>
 
       <main className="flex-1 min-w-0 overflow-y-auto">
-        {active.environment === "production" && (
-          <div className="sticky top-0 z-10 bg-red-600 text-white text-sm text-center py-1.5">
-            You're working in <strong>Production</strong>. Changes affect real records.
-          </div>
-        )}
         <div className={route.page === "form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}

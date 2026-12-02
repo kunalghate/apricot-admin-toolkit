@@ -108,9 +108,9 @@ export function StepStart({
           {[...new Set(locations.map((l) => shortPlace(l.label)))].join(" and ")} · {connection.name}
         </span>
       }
-      prodConfirm={
+      confirm={
         <>
-          I understand that this changes <strong>{plural(new Set(planned.map((r) => r.record!.id)).size, "record")} in Production</strong>
+          I understand that this changes <strong>{plural(new Set(planned.map((r) => r.record!.id)).size, "record")} in {connection.name}</strong>
           {replacing > 0 && <> and replaces {plural(replacing, "file")} on records. I can't undo this</>}.
         </>
       }

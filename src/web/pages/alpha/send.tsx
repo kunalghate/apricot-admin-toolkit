@@ -277,7 +277,7 @@ export function FromTab({ connection, request, ready, onError, onShowSent, onCre
       {def && !stale && (
         <>
           <dl className="space-y-2 text-sm">
-            <Fact label="1. Open">A signed-in Apricot Sandbox tab, on any page.</Fact>
+            <Fact label="1. Open">A tab signed in to Apricot in {connection.name}{connection.orgId ? ` (organization ${connection.orgId})` : ""}, on any page.</Fact>
             <Fact label="2. Run">
               <span>Drag</span>
               <a ref={link} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-800 text-white px-3 py-1.5 text-sm font-medium cursor-grab" onClick={(e) => e.preventDefault()}>

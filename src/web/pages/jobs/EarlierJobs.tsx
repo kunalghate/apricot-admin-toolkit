@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { api } from "../../api";
-import { Button, EnvBadge, plural, Spinner } from "../../components/ui";
+import { Button, OrgBadge, plural, Spinner } from "../../components/ui";
 import { Modal } from "../../components/Overlay";
 import { DataTable } from "../../components/DataTable";
 import { jobKind, shortPath, stateBadge, when } from "./status";
@@ -69,7 +69,7 @@ export function EarlierJobs({
               sortValue: (j) => j.connectionName,
               cell: (j) => (
                 <div className="flex items-center gap-2 whitespace-nowrap">
-                  {j.connectionName} <EnvBadge env={j.environment} />
+                  {j.connectionName} <OrgBadge orgId={j.orgId} />
                 </div>
               ),
             },

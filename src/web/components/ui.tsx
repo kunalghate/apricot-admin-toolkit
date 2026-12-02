@@ -1,7 +1,6 @@
 // Small design system: calm, warm neutrals with an apricot accent.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
-import type { Environment } from "../../shared/types";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -108,12 +107,9 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
   );
 }
 
-export function EnvBadge({ env }: { env: Environment }) {
-  return env === "production" ? (
-    <Badge tone="red">● Production</Badge>
-  ) : (
-    <Badge tone="blue">● Sandbox</Badge>
-  );
+/** Which Apricot organization: every organization is in the one Apricot instance. */
+export function OrgBadge({ orgId }: { orgId?: string | null }) {
+  return orgId ? <Badge tone="neutral">Org {orgId}</Badge> : null;
 }
 
 export function Callout({ tone = "neutral", icon, title, children }: { tone?: Tone; icon?: ReactNode; title?: ReactNode; children?: ReactNode }) {

@@ -10,7 +10,7 @@ func TestFormDesigns(t *testing.T) {
 	t.Setenv("APRICOT_TOOLKIT_DATA", t.TempDir())
 	resetDatabase()
 	defer resetDatabase()
-	if err := insertConnection(database(), storedConnection{Connection: Connection{ID: "c1", Name: "Sandbox", Environment: "sandbox", ClientIDHint: "x", CreatedAt: nowISO()}, ClientID: "x"}); err != nil {
+	if err := insertConnection(database(), storedConnection{Connection: Connection{ID: "c1", Name: "Sandbox", OrgID: ptr("5121"), ClientIDHint: "x", CreatedAt: nowISO()}, ClientID: "x"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -42,7 +42,7 @@ func TestFormDesigns(t *testing.T) {
 		}
 	}
 	got, _ := getDesign(d.ID)
-	if len(got.Made) != 1 || got.Made[0].FormID != 223 || got.Made[0].ConnectionName != "Sandbox" || got.Made[0].Environment != "sandbox" {
+	if len(got.Made) != 1 || got.Made[0].FormID != 223 || got.Made[0].ConnectionName != "Sandbox" || got.Made[0].OrgID != "5121" {
 		t.Fatalf("made: %+v", got.Made)
 	}
 

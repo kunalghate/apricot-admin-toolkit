@@ -10,8 +10,7 @@ export function useLeaveGuard(active: boolean, lost: string, stepsName: string) 
     if (!active) return;
     setNavigationGuard((reason) => {
       if (reason.kind === "switch") {
-        const env = reason.to.environment === "production" ? "Production" : "Sandbox";
-        const where = reason.to.name.toLowerCase() === env.toLowerCase() ? env : `${reason.to.name} (${env})`;
+        const where = reason.to.orgId ? `${reason.to.name} (organization ${reason.to.orgId})` : reason.to.name;
         return confirm({
           title: `Switch to ${reason.to.name}?`,
           body: `The ${stepsName} start again for ${where}. ${lost} will be lost.`,
