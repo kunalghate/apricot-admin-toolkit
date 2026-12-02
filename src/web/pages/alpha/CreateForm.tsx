@@ -1,20 +1,22 @@
 // ALPHA: design a form on a canvas and create it in Apricot through the Form Designer's own calls.
 // Left: field types to drag in. Middle: the form as Apricot lays it out, sections of rows with up to 9
 // fields side by side. Right: the selected field, section or form. Sending is in send.tsx.
+// The design is saved in the toolkit as it changes (server/form_designs.go); FormsPage.tsx lists them.
 //
 // Dragging: the canvas always shows the form as it would be if you dropped now. The dragged field is a
 // dashed slot in that picture and the other fields slide aside (FLIP animation). Drop places are
 // worked out against the form *without* the dragged field ("base"), so the picture moving under the
 // pointer never changes where the drop goes.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlignLeft, ArrowDown, ArrowUp, AtSign, Calculator, Calendar, CalendarClock, ChevronDown, CircleDot, Clock, Code, Copy, DollarSign, FileText, Files, FlaskConical,
   Globe, GraduationCap, Hash, History, Image as ImageIcon, Link2, ListChecks, ListOrdered, Lock, Mail, MapPin, PenLine, Paperclip, Phone, Plus, Redo2, Rocket,
   Shield, SlidersHorizontal, Sparkles, SquareCheck, Target, Trash2, Type, Undo2, User, UserPlus, Users, Wand2,
+  ChevronLeft, Check as CheckIcon, CloudOff, CopyPlus,
 } from "lucide-react";
 import { api } from "../../api";
-import { Badge, Button, Callout, Chip, cx, Fact, Input } from "../../components/ui";
+import { Badge, Button, Callout, Chip, cx, EnvBadge, Fact, Input, plural, Spinner } from "../../components/ui";
 import { Combobox } from "../../components/Combobox";
 import { Modal } from "../../components/Overlay";
 import { useConfirm } from "../../components/Dialog";
@@ -22,21 +24,15 @@ import { FromTab, FromToolkit, learnScript } from "./send";
 import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
 import {
   CALC_INPUTS, calcSlots, canDrop, copyField, isCalcInput, defaultSettings, FIELD_TYPES, findField, hasOptions, holdsValue, LOOKUP_PARTS, MAX_COLUMNS, newField, newId, noRequiredParts, optionStyle, place, REF_TYPES, removeField, startOptions,
-  toRequestSections, typeName,
-  updateField, type DField, type Drop, type DSection,
+  toRequestSections, typeName, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
+  updateField, withNewGuids, type Design, type FormSettingDef, type DField, type Drop, type DSection,
 } from "./layout";
-import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormSummary } from "../../../shared/types";
+import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormDesign, FormSummary } from "../../../shared/types";
 
 /** Lists read live from the connection: null while loading. */
 interface OrgLists {
   users: { id: number; name: string; username: string; type: string }[] | null;
   programs: { id: number; name: string }[] | null;
-}
-
-interface Design {
-  name: string;
-  parentId: number;
-  sections: DSection[];
 }
 
 type Selection = { kind: "field"; id: string } | { kind: "section"; id: string } | null;
@@ -107,6 +103,11 @@ const CatalogContext = createContext<AlphaCatalog | null>(null);
 const LabelsContext = createContext<Map<string, string>>(new Map());
 
 const firstDesign = (): Design => ({ name: "", parentId: 0, sections: [{ id: newId("s"), name: "Main", rows: [] }] });
+/** A saved design, with anything missing filled in. */
+const readDesign = (d: unknown): Design => {
+  const x = (d ?? {}) as Partial<Design>;
+  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {} };
+};
 
 /** Undo and redo. Typing into one box counts as one change until you pause. */
 function useHistory(initial: Design) {
@@ -131,8 +132,119 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function CreateFormAlpha({ connection }: { connection: Connection }) {
-  const { design, commit, undo, redo, canUndo, canRedo } = useHistory(firstDesign());
+type SaveState = "saved" | "waiting" | "saving" | "failed";
+
+/**
+ * The designer for a new form (no designId) or a saved one. A new form is saved the first time it
+ * changes; onSaved then gets its ID, for the page's address.
+ */
+export function CreateFormAlpha({ connection, designId, onSaved, onBack, onOpen }: {
+  connection: Connection;
+  designId?: string;
+  onSaved: (id: string) => void;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const [loaded, setLoaded] = useState<{ design: Design; saved: FormDesign | null } | null>(designId ? null : { design: firstDesign(), saved: null });
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (designId) api.design(designId).then((d) => setLoaded({ design: readDesign(d.design), saved: d })).catch((e) => setError((e as Error).message));
+  }, []);
+  if (error) {
+    return (
+      <div className="max-w-xl mx-auto py-10 space-y-4">
+        <Callout tone="red">{error}</Callout>
+        <Button variant="secondary" icon={<ChevronLeft className="size-4" />} onClick={onBack}>Forms</Button>
+      </div>
+    );
+  }
+  if (!loaded) return <div className="py-16 grid place-items-center"><Spinner label="Opening the form…" /></div>;
+  return <Designer connection={connection} initial={loaded.design} initialSaved={loaded.saved} onSaved={onSaved} onBack={onBack} onOpen={onOpen} />;
+}
+
+/** The last save of any designer, so the Forms page can wait for a save made on the way out. */
+let lastSave: Promise<unknown> = Promise.resolve();
+export const afterSaves = () => lastSave;
+
+/** Saves the design a moment after each change, one save at a time, and once more when the page closes. */
+function useAutosave(design: Design, connectionId: string, initialSaved: FormDesign | null, onSaved: (id: string) => void) {
+  const [saved, setSaved] = useState<FormDesign | null>(initialSaved);
+  const [state, setState] = useState<SaveState>("saved");
+  const id = useRef(initialSaved?.id ?? null);
+  const queued = useRef<Design>(design);
+  const pending = useRef<Design | null>(null);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mounted = useRef(true);
+
+  const flush = () => {
+    clearTimeout(timer.current);
+    const d = pending.current;
+    if (!d) return chain.current;
+    pending.current = null;
+    setState("saving");
+    chain.current = chain.current
+      .then(async () => {
+        const r = id.current ? await api.saveDesign(id.current, d) : await api.addDesign(connectionId, d);
+        if (!id.current) {
+          id.current = r.id;
+          if (mounted.current) onSaved(r.id);
+        }
+        setSaved(r);
+        if (!pending.current) setState("saved");
+      })
+      .catch(() => {
+        pending.current ??= d;
+        setState("failed");
+      });
+    lastSave = chain.current;
+    return chain.current;
+  };
+
+  useEffect(() => {
+    if (design === queued.current) return;
+    queued.current = design;
+    pending.current = design;
+    setState("waiting");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 600);
+  }, [design]);
+
+  useEffect(() => {
+    // Closing the tab with a change not yet saved: the browser asks first.
+    const away = (e: BeforeUnloadEvent) => {
+      if (pending.current) {
+        flush();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", away);
+    return () => {
+      window.removeEventListener("beforeunload", away);
+      mounted.current = false;
+      flush();
+    };
+  }, []);
+
+  /** Saves now; the saved design's ID, once there is one. */
+  const saveNow = async () => {
+    await flush();
+    return id.current;
+  };
+  return { saved, setSaved, state, retry: () => void flush(), saveNow };
+}
+
+function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }: {
+  connection: Connection;
+  initial: Design;
+  initialSaved: FormDesign | null;
+  onSaved: (id: string) => void;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const { design, commit, undo, redo, canUndo, canRedo } = useHistory(initial);
+  const autosave = useAutosave(design, connection.id, initialSaved, onSaved);
+  const [copying, setCopying] = useState(false);
   const [selected, setSelected] = useState<Selection>(null);
   const [forms, setForms] = useState<FormSummary[]>([]);
   // Learned settings, if any, over the ones built in.
@@ -146,6 +258,14 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
   const ghostRef = useRef<HTMLDivElement>(null);
   const motion = useRef<Motion | null>(null);
   const [sending, setSending] = useState(false);
+  // The field or section being renamed in place on the canvas.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  /** Label and Label (HTML) have their text in the panel: double-clicking one goes there instead. */
+  const rename = (f: DField) => {
+    setSelected({ kind: "field", id: f.id });
+    if (f.type === 27 || f.type === 28) setTimeout(() => document.querySelector<HTMLElement>("[data-label-input]")?.focus(), 0);
+    else setRenaming(f.id);
+  };
   const confirm = useConfirm();
   const canvas = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -238,7 +358,7 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
   };
 
   const startDrag = (e: React.PointerEvent, field: DField, fromPalette: boolean) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (e.target instanceof HTMLElement && e.target.closest("input, textarea"))) return;
     const card = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const startX = e.clientX;
     const startY = e.clientY;
@@ -404,6 +524,7 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
     const s: DSection = { id: newId("s"), name: `Section ${sections.length + 1}`, rows: [] };
     setSections([...sections, s]);
     setSelected({ kind: "section", id: s.id });
+    setRenaming(s.id);
   };
   const moveSection = (id: string, by: number) => {
     const i = sections.findIndex((s) => s.id === id);
@@ -440,6 +561,11 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
+      } else if ((e.key === "Enter" || e.key === "F2") && selected && !typing && !mod && !(e.target instanceof HTMLElement && e.target.closest("button, a"))) {
+        e.preventDefault();
+        const f = selected.kind === "field" ? findField(sections, selected.id)?.field : null;
+        if (f) rename(f);
+        else if (selected.kind === "section") setRenaming(selected.id);
       } else if (mod && e.key.toLowerCase() === "d" && selected?.kind === "field" && !typing) {
         e.preventDefault();
         duplicateField(selected.id);
@@ -475,6 +601,13 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
       .map((f) => `${f.label} points at a field that's no longer on the form.`),
     ...allFields.filter((f) => f.type === 64 && (!f.props.linking_field_guid || !f.props.linked_field_guid)).map((f) => `Pick the Link and the field ${f.label} copies.`),
     ...allFields.filter((f) => f.type === 38 && !f.props.link_to).map((f) => `Pick the form ${f.label} links to.`),
+    // The Record Name Field must be a required field Apricot offers for it.
+    (() => {
+      const g = design.formProps?.record_name_field_guid;
+      if (!g || typeof g !== "string" || g.startsWith("system:")) return false;
+      const f = allFields.find((x) => x.guid === g);
+      return !f ? "The Record Name Field is no longer on the form. Pick another in the form's settings." : !f.required ? `${f.label} is the Record Name Field, so it must be required.` : false;
+    })(),
   ].filter(Boolean) as string[];
 
   // The chip in your hand. Its box and motion are set every frame by the drag loop, not by React.
@@ -506,11 +639,34 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
     <LabelsContext.Provider value={new Map(sections.flatMap((x) => x.rows.flat().map((g) => [g.guid, g.label] as [string, string])))}>
     <div className="animate-fade-up">
       {/* Top bar */}
-      <div className="flex items-center gap-3 mb-4">
-        <h1 className="text-xl font-semibold tracking-tight text-stone-900 whitespace-nowrap">Create a form</h1>
+      <div className="flex items-center gap-3 mb-4 min-w-0">
+        <button onClick={onBack} className="flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900 cursor-pointer whitespace-nowrap">
+          <ChevronLeft className="size-4" /> Forms
+        </button>
+        <span className="text-stone-300">/</span>
+        <h1 className="text-xl font-semibold tracking-tight text-stone-900 truncate">{design.name.trim() || "New form"}</h1>
         <Badge tone="amber"><FlaskConical className="size-3" /> Alpha</Badge>
-        <span className="text-xs text-stone-500 hidden xl:inline">Uses the Form Designer's own calls. There's no API for this, so it can stop working when Apricot changes.</span>
-        <div className="ml-auto flex items-center gap-1">
+        <SaveStatus state={autosave.state} saved={!!autosave.saved} onRetry={autosave.retry} />
+        <div className="ml-auto flex items-center gap-1 shrink-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<CopyPlus className="size-4" />}
+            loading={copying}
+            disabled={!autosave.saved && autosave.state === "saved"}
+            title="Save a copy of this form and open it"
+            onClick={async () => {
+              setCopying(true);
+              try {
+                const id = await autosave.saveNow();
+                if (id) onOpen((await api.copyDesign(id)).id);
+              } finally {
+                setCopying(false);
+              }
+            }}
+          >
+            Make a copy
+          </Button>
           <Button variant="ghost" size="sm" icon={<Undo2 className="size-4" />} disabled={!canUndo} onClick={undo} title="Undo (⌘Z)">Undo</Button>
           <Button variant="ghost" size="sm" icon={<Redo2 className="size-4" />} disabled={!canRedo} onClick={redo} title="Redo (⌘⇧Z)">Redo</Button>
           <Button size="sm" className="whitespace-nowrap" icon={<Rocket className="size-4" />} onClick={() => setSending(true)}>Create in Apricot</Button>
@@ -553,9 +709,19 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
             value={design.name}
             onChange={(e) => commit({ ...design, name: e.target.value }, "form-name")}
           />
+          {typeof design.formProps?.description === "string" && design.formProps.description.trim() && (
+            <div className="text-sm text-stone-600 mb-1 whitespace-pre-line">{design.formProps.description}</div>
+          )}
           <div className="text-xs text-stone-500 mb-5">
-            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : "Tier 1"} · {allFields.length} fields
+            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : "Tier 1"} · {plural(allFields.length, "field")}
           </div>
+          {autosave.saved && autosave.saved.connectionId && autosave.saved.connectionId !== connection.id && (
+            <div className="mb-5 -mt-2">
+              <Callout tone="amber">
+                This form was designed with {autosave.saved.connectionName || "a connection that was removed"}. The forms, users and programs its settings point at may not be in {connection.name}.
+              </Callout>
+            </div>
+          )}
 
           <div className="space-y-5">
             {view.map((s, si) => {
@@ -570,8 +736,28 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
                   )}
                 >
                   <header className="flex items-center gap-2 px-4 py-2.5 border-b border-stone-100 cursor-pointer" onClick={() => setSelected({ kind: "section", id: s.id })}>
-                    <span className="font-medium text-stone-900">{s.name || "Untitled section"}</span>
-                    <span className="text-xs text-stone-400">{s.rows.flat().filter((f) => f.id !== slotId || !live?.fromPalette).length} fields</span>
+                    {renaming === s.id ? (
+                      <InlineName
+                        value={s.name}
+                        placeholder="Section name"
+                        className="font-medium text-stone-900"
+                        onChange={(name) => setSections(sections.map((x) => (x.id === s.id ? { ...x, name } : x)), `section-${s.id}`)}
+                        onDone={() => setRenaming(null)}
+                      />
+                    ) : (
+                      <span
+                        className="font-medium text-stone-900 rounded px-1 -mx-1 hover:bg-stone-100 cursor-text"
+                        title="Double-click to rename"
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          setSelected({ kind: "section", id: s.id });
+                          setRenaming(s.id);
+                        }}
+                      >
+                        {s.name || "Untitled section"}
+                      </span>
+                    )}
+                    <span className="text-xs text-stone-400">{plural(s.rows.flat().filter((f) => f.id !== slotId || !live?.fromPalette).length, "field")}</span>
                     <div className="ml-auto flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                       <IconButton label="Move section up" disabled={si === 0} onClick={() => moveSection(s.id, -1)}><ArrowUp className="size-3.5" /></IconButton>
                       <IconButton label="Move section down" disabled={si === view.length - 1} onClick={() => moveSection(s.id, 1)}><ArrowDown className="size-3.5" /></IconButton>
@@ -608,6 +794,10 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
                                     col={c?.col ?? 0}
                                     selected={selected?.kind === "field" && selected.id === f.id}
                                     onPointerDown={(e) => startDrag(e, f, false)}
+                                    renaming={renaming === f.id}
+                                    onRename={() => rename(f)}
+                                    onRenaming={(label) => setSections(updateField(sections, f.id, { label }), `label-${f.id}`)}
+                                    onRenamed={() => setRenaming(null)}
                                   />
                                 );
                               })}
@@ -656,7 +846,7 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
                 <Fact label="Name" labelWidth="4.5rem">
                   <Input className="h-9" value={selectedSection.name} onChange={(e) => setSections(sections.map((x) => (x.id === selectedSection.id ? { ...x, name: e.target.value } : x)), `section-${selectedSection.id}`)} />
                 </Fact>
-                <Fact label="Fields" labelWidth="4.5rem">{selectedSection.rows.flat().length} in {selectedSection.rows.length} rows</Fact>
+                <Fact label="Fields" labelWidth="4.5rem">{plural(selectedSection.rows.flat().length, "field")} in {plural(selectedSection.rows.length, "row")}</Fact>
               </dl>
               {sections.length > 1 && <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => removeSection(selectedSection.id)}>Remove section</Button>}
             </div>
@@ -678,6 +868,8 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
                   </div>
                 </Fact>
               </dl>
+              <FormSettings design={design} fields={allFields} onChange={(formProps, typingKey) => commit({ ...design, formProps }, typingKey)} />
+              <MadeList saved={autosave.saved} connection={connection} />
               <div className="rounded-xl bg-stone-50 p-3 space-y-1.5 text-xs text-stone-600">
                 <div className="font-medium text-stone-700">Field settings</div>
                 <div>
@@ -691,6 +883,7 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
                 <div className="font-medium text-stone-700">On the canvas</div>
                 <div>Drop on a field's left or right side: same row. On its top or bottom edge, or between rows: a new row.</div>
                 <div>Up to {MAX_COLUMNS} fields in a row.</div>
+                <div>Double-click a field or section name to rename it, or select it and press Enter.</div>
                 <div className="pt-1 flex flex-wrap gap-1"><Chip mono={false}>Delete</Chip> remove <Chip mono={false}>⌘D</Chip> duplicate <Chip mono={false}>⌘Z</Chip> undo <Chip mono={false}>Esc</Chip> cancel or deselect</div>
               </div>
             </div>
@@ -702,7 +895,17 @@ export function CreateFormAlpha({ connection }: { connection: Connection }) {
       {ghost && createPortal(ghost, document.body)}
 
       {sending && (
-        <SendWindow connection={connection} request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(sections) }} problems={problems} onClose={() => setSending(false)} />
+        <SendWindow
+          connection={connection}
+          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(sections), formProps: design.formProps }}
+          problems={problems}
+          onClose={() => setSending(false)}
+          onCreated={async (formId, formGuid) => {
+            // Noted on the saved form. Creating the form doesn't depend on it.
+            const id = await autosave.saveNow();
+            if (id) autosave.setSaved(await api.designMade(id, { connectionId: connection.id, formId, formGuid }).catch(() => autosave.saved));
+          }}
+        />
       )}
       {learning && <LearnWindow onClose={() => setLearning(false)} onLearned={(c) => setLearned(c)} />}
     </div>
@@ -726,12 +929,12 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
 
 const PanelTitle = ({ children }: { children: React.ReactNode }) => <div className="text-xs font-semibold uppercase tracking-wide text-stone-400">{children}</div>;
 
-function CardBody({ field: f }: { field: DField }) {
+function CardBody({ field: f, name }: { field: DField; name?: React.ReactNode }) {
   return (
     <>
       {f.type !== 27 && f.type !== 28 && (
         <div className="flex items-baseline gap-1 mb-1.5">
-          <span className="text-sm font-medium text-stone-800 truncate">{f.label || <span className="text-stone-400">No label</span>}</span>
+          {name ?? <span className="text-sm font-medium text-stone-800 truncate">{f.label || <span className="text-stone-400">No label</span>}</span>}
           {f.required && <span className="text-red-600">*</span>}
           {f.duplicate && <span className="text-[10px] rounded bg-sky-50 text-sky-700 px-1">Duplicate check</span>}
           {f.settings.hidden && <span className="text-[10px] rounded bg-stone-100 text-stone-500 px-1">Hidden</span>}
@@ -742,7 +945,18 @@ function CardBody({ field: f }: { field: DField }) {
   );
 }
 
-function FieldCard({ field, section, row, col, selected, onPointerDown }: { field: DField; section: string; row: number; col: number; selected: boolean; onPointerDown: (e: React.PointerEvent) => void }) {
+function FieldCard({ field, section, row, col, selected, onPointerDown, renaming, onRename, onRenaming, onRenamed }: {
+  field: DField;
+  section: string;
+  row: number;
+  col: number;
+  selected: boolean;
+  onPointerDown: (e: React.PointerEvent) => void;
+  renaming: boolean;
+  onRename: () => void;
+  onRenaming: (label: string) => void;
+  onRenamed: () => void;
+}) {
   return (
     <div
       data-cell=""
@@ -751,13 +965,65 @@ function FieldCard({ field, section, row, col, selected, onPointerDown }: { fiel
       data-row={row}
       data-col={col}
       onPointerDown={onPointerDown}
+      onDoubleClick={onRename}
+      title={renaming ? undefined : "Double-click to rename"}
       className={cx(
         "relative flex-1 min-w-0 rounded-lg p-3 cursor-grab active:cursor-grabbing select-none touch-none transition-[box-shadow,background-color]",
         selected ? "ring-2 ring-brand-600 bg-brand-50/40" : "ring-1 ring-transparent hover:ring-stone-300 hover:shadow-sm",
       )}
     >
-      <CardBody field={field} />
+      <CardBody
+        field={field}
+        name={renaming ? <InlineName value={field.label} placeholder="Label" className="text-sm font-medium text-stone-800" onChange={onRenaming} onDone={onRenamed} /> : undefined}
+      />
     </div>
+  );
+}
+
+/**
+ * A name edited in place on the canvas: the name itself becomes editable, no box around it, as wide as
+ * its text. Every keystroke goes to the form (the panel shows it too); Enter or clicking away finishes,
+ * Esc puts the name back as it was.
+ */
+function InlineName({ value, placeholder, className, onChange, onDone }: {
+  value: string;
+  placeholder: string;
+  className?: string;
+  onChange: (value: string) => void;
+  onDone: () => void;
+}) {
+  const before = useRef(value);
+  const done = useRef(false);
+  const finish = (cancel: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    if (cancel && value !== before.current) onChange(before.current);
+    onDone();
+  };
+  return (
+    // The hidden copy of the text sizes the input to fit it.
+    <span className={cx("inline-grid min-w-0 max-w-full", className)}>
+      <span aria-hidden className="invisible whitespace-pre col-start-1 row-start-1 pr-0.5 overflow-hidden">{value || placeholder}</span>
+      <input
+        autoFocus
+        value={value}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        size={1}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => onChange(e.target.value)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") finish(false);
+          else if (e.key === "Escape") finish(true);
+        }}
+        onBlur={() => finish(false)}
+        className="col-start-1 row-start-1 w-full min-w-0 p-0 m-0 border-0 bg-transparent font-[inherit] text-inherit outline-none caret-brand-800 placeholder:text-stone-400 select-text"
+      />
+    </span>
   );
 }
 
@@ -1092,9 +1358,9 @@ function FieldProperties({
         <dl className="space-y-3 text-sm">
           <Fact label={f.type === 27 || f.type === 28 ? "Text" : "Label"} labelWidth="3.5rem">
             {f.type === 28 ? (
-              <textarea className={cx(textBox, "h-24 font-mono text-xs")} value={f.label} onChange={(e) => onChange({ label: e.target.value }, `label-${f.id}`)} />
+              <textarea data-label-input className={cx(textBox, "h-24 font-mono text-xs")} value={f.label} onChange={(e) => onChange({ label: e.target.value }, `label-${f.id}`)} />
             ) : (
-              <Input className="h-9" value={f.label} onChange={(e) => onChange({ label: e.target.value }, `label-${f.id}`)} />
+              <Input data-label-input className="h-9" value={f.label} onChange={(e) => onChange({ label: e.target.value }, `label-${f.id}`)} />
             )}
           </Fact>
           <Fact label="Type" labelWidth="3.5rem">
@@ -1536,15 +1802,21 @@ function LearnWindow({ onClose, onLearned }: { onClose: () => void; onLearned: (
 
 function SendWindow({
   connection,
-  request,
+  request: asDesigned,
   problems,
   onClose,
+  onCreated,
 }: {
   connection: Connection;
-  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections> };
+  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number> };
   problems: string[];
   onClose: () => void;
+  onCreated: (formId: number, formGuid: string) => void;
 }) {
+  // New field GUIDs for each form made, so a saved form can be created again (or in another
+  // organization). They stay the same while the design doesn't change, so a made script stays valid.
+  const designed = JSON.stringify(asDesigned);
+  const request = useMemo(() => ({ ...asDesigned, ...withNewGuids(asDesigned.sections, asDesigned.formProps) }), [designed]);
   const [way, setWay] = useState<"tab" | "cookie">("tab");
   const [publish, setPublish] = useState(true);
   const [minimal, setMinimal] = useState(false);
@@ -1586,9 +1858,9 @@ function SendWindow({
         </div>
         {error && <Callout tone="red">{error}</Callout>}
         {way === "tab" ? (
-          <FromTab connection={connection} request={full} ready={ready} onError={setError} onShowSent={setShowSent} />
+          <FromTab connection={connection} request={full} ready={ready} onError={setError} onShowSent={setShowSent} onCreated={onCreated} />
         ) : (
-          <FromToolkit connection={connection} request={full} ready={ready} onError={setError} onShowSent={setShowSent} />
+          <FromToolkit connection={connection} request={full} ready={ready} onError={setError} onShowSent={setShowSent} onCreated={onCreated} />
         )}
         {showSent !== null && (
           <div>
@@ -1598,5 +1870,134 @@ function SendWindow({
         )}
       </div>
     </Modal>
+  );
+}
+
+function SaveStatus({ state, saved, onRetry }: { state: SaveState; saved: boolean; onRetry: () => void }) {
+  if (state === "failed") {
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-red-700 whitespace-nowrap">
+        <CloudOff className="size-3.5" /> Not saved.
+        <button className="underline cursor-pointer" onClick={onRetry}>Try again</button>
+      </span>
+    );
+  }
+  if (state === "waiting" || state === "saving") return <span className="text-xs text-stone-400 whitespace-nowrap">Saving…</span>;
+  if (!saved) return <span className="text-xs text-stone-400 whitespace-nowrap hidden lg:inline">Saved in the toolkit when you change it</span>;
+  return <span className="flex items-center gap-1 text-xs text-stone-400 whitespace-nowrap"><CheckIcon className="size-3.5" /> Saved</span>;
+}
+
+/** The forms created in Apricot from this design. */
+function MadeList({ saved, connection }: { saved: FormDesign | null; connection: Connection }) {
+  if (!saved?.made.length) return null;
+  return (
+    <div className="rounded-xl bg-stone-50 p-3 space-y-1.5 text-xs text-stone-600">
+      <div className="font-medium text-stone-700">Created in Apricot</div>
+      {saved.made.map((m) => (
+        <div key={`${m.connectionId}-${m.formId}`} className="flex items-center gap-2 flex-wrap">
+          <span>Form <Chip>{m.formId}</Chip></span>
+          <span className={cx(m.connectionId === connection.id ? "text-stone-700" : "text-stone-500")}>{m.connectionName}</span>
+          <EnvBadge env={m.environment} />
+          <span className="text-stone-400">{new Date(m.at).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The form's own settings, as in Apricot's Form Properties panel. Only changes from Apricot's defaults
+ * are kept. Settings that weren't seen in the panel (Tier 2 ones and a few others) come from the
+ * designer's code and are marked as not tested.
+ */
+function FormSettings({ design, fields, onChange }: { design: Design; fields: DField[]; onChange: (props: Record<string, string | number>, typingKey?: string) => void }) {
+  const props = design.formProps ?? {};
+  const tier2 = design.parentId > 0;
+  const value = (d: FormSettingDef) => props[d.key] ?? d.default;
+  const set = (patch: Record<string, string | number>, typingKey?: string) => {
+    const next = { ...props, ...patch };
+    // Keep only what differs from Apricot's default.
+    for (const [k, v] of Object.entries(patch)) {
+      const d = FORM_SETTINGS.find((x) => x.key === k);
+      if ((d && String(v) === String(d.default)) || (!d && v === "")) delete next[k];
+    }
+    onChange(next, typingKey);
+  };
+  const control = (d: FormSettingDef) => {
+    if (d.kind === "flag") {
+      return (
+        <div key={d.key}>
+          <Check
+            label={d.label}
+            checked={Number(value(d)) === 1}
+            disabled={d.key === "allow_draft_records" && Number(props.is_visible_in_mobile) === 1}
+            onChange={(on) => set(d.key === "is_visible_in_mobile" && on ? { [d.key]: 1, allow_draft_records: 1 } : { [d.key]: on ? 1 : 0 })}
+          />
+          {d.note && <div className="text-xs text-stone-500 ml-6">{d.note}</div>}
+        </div>
+      );
+    }
+    if (d.kind === "choice") {
+      return (
+        <div key={d.key}>
+          <div className="text-xs text-stone-500 mb-1">{d.label}</div>
+          <Combobox size="sm" value={String(value(d))} options={d.choices ?? []} placeholder={d.label} onChange={(v) => set({ [d.key]: v })} />
+        </div>
+      );
+    }
+    return (
+      <div key={d.key}>
+        <div className="text-xs text-stone-500 mb-1">{d.label}</div>
+        <Input
+          className="h-8 w-28"
+          type="number"
+          min={0}
+          value={String(value(d))}
+          onChange={(e) => set({ [d.key]: Math.max(0, Math.floor(Number(e.target.value) || 0)) }, `form-${d.key}`)}
+        />
+        {d.note && <span className="text-xs text-stone-500 ml-2">{d.note}</span>}
+      </div>
+    );
+  };
+
+  const hasLink = fields.some((f) => f.type === 38);
+  const shown = FORM_SETTINGS.filter((d) => d.verified && d.kind === "flag" && (d.key !== "use_linked_search" || hasLink));
+  const untested = FORM_SETTINGS.filter((d) => !d.verified && (!d.tier2 || tier2));
+  // Required fields Apricot offers as the Record Name Field, and the system fields.
+  const nameField = String(props.record_name_field_guid ?? "");
+  const nameOptions = [
+    ...RECORD_NAME_SYSTEM,
+    ...fields.filter((f) => f.required && RECORD_NAME_TYPES.includes(f.type)).map((f) => ({ value: f.guid, label: f.label || typeName(f.type) })),
+  ];
+  if (nameField && !nameOptions.some((o) => o.value === nameField)) nameOptions.push({ value: nameField, label: "A field that isn't required or isn't on the form" });
+  const noDupes = tier2 && (Number(props.can_copy) === 1 || Number(props.is_bulk) === 1) && fields.some((f) => f.duplicate);
+
+  return (
+    <div className="-mx-4">
+      <Group title="Description">
+        <textarea
+          className={cx(textBox, "h-20 resize-y")}
+          value={String(props.description ?? "")}
+          placeholder="Shown with the form in Apricot"
+          onChange={(e) => set({ description: e.target.value }, "form-description")}
+        />
+      </Group>
+      <Group title="Settings">
+        {shown.map(control)}
+        {noDupes && <Callout tone="amber">A Tier 2 form that allows copies or batch records has no duplicate checks. The fields' duplicate checks are left off when it's created.</Callout>}
+      </Group>
+      <Group title="Records">
+        {FORM_SETTINGS.filter((d) => d.key === "program_assignment_type").map(control)}
+        <div>
+          <div className="text-xs text-stone-500 mb-1">Record Name Field</div>
+          <Combobox size="sm" value={nameField} options={nameOptions} placeholder="Record ID" onChange={(v) => set({ record_name_field_guid: v })} />
+          <div className="text-xs text-stone-500 mt-1">A field must be required to be offered here.</div>
+        </div>
+      </Group>
+      <Group title={tier2 ? "Tier 2 and more (not tested)" : "More (not tested)"} open={untested.some((d) => props[d.key] !== undefined)}>
+        <div className="text-xs text-stone-500">These come from the Form Designer's code. Their labels in Apricot may differ.</div>
+        {untested.map(control)}
+      </Group>
+    </div>
   );
 }

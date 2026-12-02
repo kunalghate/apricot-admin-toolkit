@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canDrop, copyField, MAX_COLUMNS, newField, place, removeField, toRequestSections, type DField, type DSection } from "../src/web/pages/alpha/layout";
+import { canDrop, copyField, MAX_COLUMNS, newField, place, removeField, toRequestSections, withNewGuids, type DField, type DSection } from "../src/web/pages/alpha/layout";
 
 const f = (id: string): DField => ({ ...newField(1), id, label: id });
 const grid = (s: DSection[]) => s.map((x) => x.rows.map((r) => r.map((y) => y.id).join(" ")).join(" | "));
@@ -76,4 +76,24 @@ test("new fields start with options in their type's style", () => {
   expect(newField(2).options).toBeUndefined();
   expect(newField(28).label).toBe("<p>Label text</p>");
   expect(newField(69).props.require_line1).toBe(0);
+});
+
+describe("withNewGuids", () => {
+  test("gives every field a new GUID and keeps references pointing at the same field", () => {
+    const a = { label: "A", type: 2, required: false, duplicate: false, row: 0, col: 0, guid: "11111111-1111-4111-8111-111111111111", props: {} };
+    const b = { label: "B", type: 2, required: false, duplicate: false, row: 0, col: 1, guid: "22222222-2222-4222-8222-222222222222", props: {} };
+    const sum = {
+      label: "Sum", type: 45, required: false, duplicate: false, row: 1, col: 0, guid: "33333333-3333-4333-8333-333333333333",
+      props: { calc_field_0: a.guid as string, calc_field_1: b.guid as string, linked_field_guid: "elsewhere", decimals: 2 },
+    };
+    const out = withNewGuids([{ name: "Main", fields: [a, b, sum] }], { record_name_field_guid: a.guid, is_hidden: 1 });
+    const [s] = out.sections;
+    const [na, nb, ns] = s!.fields;
+    for (const f of [na, nb, ns]) expect(f!.guid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set([na!.guid, nb!.guid, ns!.guid, a.guid, b.guid, sum.guid]).size).toBe(6);
+    expect(ns!.props).toEqual({ calc_field_0: na!.guid!, calc_field_1: nb!.guid!, linked_field_guid: "elsewhere", decimals: 2 });
+    expect(out.formProps).toEqual({ record_name_field_guid: na!.guid!, is_hidden: 1 });
+    // The design itself is unchanged.
+    expect(sum.props.calc_field_0).toBe(a.guid);
+  });
 });

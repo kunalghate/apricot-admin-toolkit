@@ -24,6 +24,67 @@ export interface DSection {
   rows: DField[][];
 }
 
+/** Everything on the canvas. Saved as it is in the toolkit (Forms page), so keep old saves readable. */
+export interface Design {
+  name: string;
+  parentId: number;
+  sections: DSection[];
+  /** Form-level settings changed from Apricot's defaults, by form_data name (FORM_SETTINGS). */
+  formProps?: Record<string, string | number>;
+}
+
+export interface FormSettingDef {
+  key: string;
+  label: string;
+  kind: "flag" | "choice" | "number";
+  default: string | number;
+  choices?: { value: string; label: string }[];
+  /** Only Tier 2 forms have it. */
+  tier2?: boolean;
+  /** Seen in Apricot's Form Properties panel, with this label. The others come from the designer's code. */
+  verified?: boolean;
+  note?: string;
+}
+
+/**
+ * The designer's Form Properties (formdesign/formproperties). Description and Record Name Field have
+ * their own controls. The server's list is alphaFormProps in alpha_forms.go.
+ */
+export const FORM_SETTINGS: FormSettingDef[] = [
+  { key: "is_hidden", label: "Hide from Navigation Menu", kind: "flag", default: 0, verified: true },
+  { key: "use_linked_search", label: "Allow Search by Linked Forms", kind: "flag", default: 1, verified: true },
+  { key: "can_copy", label: "Allow Copies", kind: "flag", default: 0, verified: true },
+  { key: "is_reporting_data_source", label: "Enable In Apricot Results Reporting", kind: "flag", default: 0, verified: true },
+  { key: "form_logic_enabled", label: "Enable Form Logic", kind: "flag", default: 0, verified: true, note: "Turns form logic on. Add the rules in Apricot." },
+  { key: "allow_draft_records", label: "Allow Drafts", kind: "flag", default: 0, verified: true },
+  { key: "is_visible_in_mobile", label: "Visible in Mobile (Beta)", kind: "flag", default: 0, verified: true, note: "Also allows drafts and shows every section in mobile, as Apricot does." },
+  {
+    key: "program_assignment_type", label: "Program Assignment Type", kind: "choice", default: "0", verified: true,
+    choices: [
+      { value: "0", label: "User selects program assignment" },
+      { value: "1", label: "Assign records to form's associated programs" },
+      { value: "2", label: "Assign records to user's active programs" },
+    ],
+  },
+  { key: "is_bulk", label: "Allow Batch Records", kind: "flag", default: 0, tier2: true },
+  { key: "record_limit", label: "Record Limit", kind: "number", default: 0, tier2: true, note: "0: no limit." },
+  { key: "hide_from_docfolder", label: "Hide from Document Folder", kind: "flag", default: 0, tier2: true },
+  { key: "is_qv_expanded", label: "Expand Quick View", kind: "flag", default: 0 },
+  { key: "exclude_from_ai_snapshot", label: "Exclude from AI Snapshot", kind: "flag", default: 0 },
+];
+
+/** Field types Apricot offers as the Record Name Field, when the field is required (form.js). */
+export const RECORD_NAME_TYPES = [
+  1, 2, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 29, 30, 33, 34, 36, 37, 45, 46, 47, 48, 49, 50, 56, 57, 58, 60,
+  61, 62, 64, 68, 72, 76, 77, 78, 79, 89, 91, 92, 93,
+];
+/** The system fields it can also name. "" is Record ID, Apricot's default. */
+export const RECORD_NAME_SYSTEM = [
+  { value: "", label: "Record ID" },
+  { value: "system:creation_date", label: "Creation Date" },
+  { value: "system:modification_date", label: "Modification Date" },
+];
+
 /** Where a dragged field lands: into an existing row at a column, or as a new row at a position. */
 export type Drop =
   | { section: string; kind: "row"; row: number; col: number }
@@ -284,4 +345,26 @@ export function toRequestSections(sections: DSection[]): AlphaSection[] {
       })),
     ),
   }));
+}
+
+/**
+ * The same sections with a new GUID for every field, and the settings that point at a field (calculation
+ * inputs, Auto Populate's Link) pointing at the new GUID. A saved form can be created in Apricot again
+ * and again, so each form gets fields of its own.
+ */
+export function withNewGuids(sections: AlphaSection[], formProps?: Record<string, string | number>): { sections: AlphaSection[]; formProps?: Record<string, string | number> } {
+  const map = new Map<string, string>();
+  for (const s of sections) for (const f of s.fields) if (f.guid) map.set(f.guid, newGuid());
+  const name = formProps?.record_name_field_guid;
+  return {
+    formProps: formProps && { ...formProps, ...(typeof name === "string" && map.has(name) ? { record_name_field_guid: map.get(name)! } : {}) },
+    sections: sections.map((s) => ({
+    ...s,
+    fields: s.fields.map((f) => ({
+      ...f,
+      guid: f.guid ? map.get(f.guid) : f.guid,
+      props: f.props && Object.fromEntries(Object.entries(f.props).map(([k, v]) => [k, (isCalcInput(k) || k === "linking_field_guid") && typeof v === "string" && map.has(v) ? map.get(v)! : v])),
+    })),
+    })),
+  };
 }

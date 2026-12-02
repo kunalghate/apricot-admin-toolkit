@@ -548,3 +548,70 @@ func TestAlphaLearnFetchesQueriesPerForm(t *testing.T) {
 		t.Fatalf("form 5 has no queries: %+v", c.Queries)
 	}
 }
+
+func TestFormProps(t *testing.T) {
+	sections := []AlphaSection{{Name: "Main", Fields: []AlphaFormField{
+		{Label: "Case number", Type: 1, Required: true, Duplicate: true, GUID: "11111111-1111-4111-8111-111111111111"},
+		{Label: "Notes", Type: 4, Required: true, GUID: "22222222-2222-4222-8222-222222222222"},
+		{Label: "Nickname", Type: 1, GUID: "33333333-3333-4333-8333-333333333333"},
+	}}}
+	build := func(parent int, props map[string]any) (map[string]any, error) {
+		clean, err := cleanSections(sections)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fd, matches := buildFormData("F", "", parent, "", 0, clean)
+		return fd, applyFormProps(fd, props, parent > 0, matches)
+	}
+
+	fd, err := build(0, map[string]any{
+		"description": "  About this form ", "is_hidden": true, "can_copy": json.Number("1"), "program_assignment_type": "2",
+		"record_name_field_guid": "11111111-1111-4111-8111-111111111111", "is_bulk": 1, "record_limit": 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fd["description"] != "About this form" || fd["is_hidden"] != 1 || fd["can_copy"] != 1 || fd["program_assignment_type"] != "2" || fd["record_name_field_guid"] != "11111111-1111-4111-8111-111111111111" {
+		t.Fatalf("tier 1 settings: %v %v %v %v %v", fd["description"], fd["is_hidden"], fd["can_copy"], fd["program_assignment_type"], fd["record_name_field_guid"])
+	}
+	// Tier 2 settings don't go on a Tier 1 form; a Tier 1 form keeps its duplicate checks with copies on.
+	if fd["is_bulk"] != 0 || fd["record_limit"] != 0 || fieldByGUID(fd, "11111111-1111-4111-8111-111111111111")["is_duplicate"] != 1 {
+		t.Fatalf("tier 1 got tier 2 settings: %v %v", fd["is_bulk"], fd["record_limit"])
+	}
+
+	// Tier 2 with batch records: no duplicate checks. Mobile: drafts on and every section in mobile.
+	fd, err = build(16, map[string]any{"is_bulk": 1, "record_limit": "2", "hide_from_docfolder": 1, "is_visible_in_mobile": 1, "record_name_field_guid": "system:creation_date"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fd["is_bulk"] != 1 || fd["record_limit"] != "2" || fd["hide_from_docfolder"] != 1 || fieldByGUID(fd, "11111111-1111-4111-8111-111111111111")["is_duplicate"] != 0 {
+		t.Fatalf("tier 2: %v %v %v", fd["is_bulk"], fd["record_limit"], fd["hide_from_docfolder"])
+	}
+	if fd["allow_draft_records"] != 1 {
+		t.Fatal("mobile should allow drafts")
+	}
+	for _, s := range fd["sections"].([]any) {
+		if s.(map[string]any)["is_visible_in_mobile"] != 1 {
+			t.Fatal("mobile should show every section")
+		}
+	}
+	creation := fd["record_name_field_guid"].(string)
+	if f := fieldByGUID(fd, creation); f == nil || f["label"] != "Creation Date" {
+		t.Fatalf("record name: %v", creation)
+	}
+
+	// What the designer wouldn't allow.
+	for name, props := range map[string]map[string]any{
+		"not required": {"record_name_field_guid": "33333333-3333-4333-8333-333333333333"},
+		"type":         {"record_name_field_guid": "22222222-2222-4222-8222-222222222222"},
+		"not on form":  {"record_name_field_guid": "44444444-4444-4444-8444-444444444444"},
+		"unknown":      {"is_secret": 1},
+		"flag":         {"is_hidden": 2},
+		"choice":       {"program_assignment_type": "5"},
+		"negative":     {"record_limit": -1},
+	} {
+		if _, err := build(16, props); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}

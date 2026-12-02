@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -83,6 +84,8 @@ type AlphaFormRequest struct {
 	// Minimal: only the draft, the page (for the CSRF token) and publish. No addfield calls, so
 	// fields other than Text go without their properties.
 	Minimal bool `json:"minimal"`
+	// Form-level settings (the designer's Form Properties), by their form_data name. See alphaFormProps.
+	FormProps map[string]any `json:"formProps,omitempty"`
 }
 
 type AlphaStep struct {
@@ -720,6 +723,9 @@ func alphaDefinition(c *ApricotClient, req AlphaFormRequest) (AlphaDefinition, e
 		return AlphaDefinition{}, err
 	}
 	fd, matches := buildFormData(name, "", req.ParentID, parentGUID, sortOrder, sections)
+	if err := applyFormProps(fd, req.FormProps, req.ParentID > 0, matches); err != nil {
+		return AlphaDefinition{}, err
+	}
 	return AlphaDefinition{FormData: fd, FormGUID: fd["guid"].(string), Fields: matches, ParentID: req.ParentID}, nil
 }
 
@@ -751,6 +757,166 @@ func textProps(index int) []map[string]any {
 		return map[string]any{"field_id": strconv.Itoa(index), "type": kind, "value": value}
 	}
 	return []map[string]any{p("restricted_description", ""), p("secure_field", 0), p("field-width", ""), p("default_value", ""), p("char_limit", ""), p("hint", "")}
+}
+
+// alphaFormProps: the form-level settings the page can set, by form_data name. kind is how the value is
+// sent: flag (0/1), text, number (as text, like the designer's input), choice (one of the values, as
+// text), field (a field's GUID). tier2: only Tier 2 forms have it. The labels and choices are in
+// layout.ts (FORM_SETTINGS); they come from the designer's Form Properties panel (formdesign/formproperties).
+var alphaFormProps = map[string]struct {
+	kind    string
+	tier2   bool
+	choices []string
+}{
+	"description":              {kind: "text"},
+	"is_hidden":                {kind: "flag"},
+	"use_linked_search":        {kind: "flag"},
+	"can_copy":                 {kind: "flag"},
+	"is_reporting_data_source": {kind: "flag"},
+	"form_logic_enabled":       {kind: "flag"},
+	"allow_draft_records":      {kind: "flag"},
+	"is_visible_in_mobile":     {kind: "flag"},
+	"is_qv_expanded":           {kind: "flag"},
+	"exclude_from_ai_snapshot": {kind: "flag"},
+	"program_assignment_type":  {kind: "choice", choices: []string{"0", "1", "2"}},
+	"record_name_field_guid":   {kind: "field"},
+	"is_bulk":                  {kind: "flag", tier2: true},
+	"record_limit":             {kind: "number", tier2: true},
+	"hide_from_docfolder":      {kind: "flag", tier2: true},
+}
+
+// recordNameTypes: the field types the designer offers as the Record Name Field, when the field is
+// required (form.js populateRecordNameFieldOptions). Record ID (36) and the dates (34) are always offered.
+var recordNameTypes = map[int]bool{}
+
+func init() {
+	for _, t := range []int{1, 2, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 29, 30, 33, 34, 36, 37, 45, 46, 47, 48, 49, 50, 56, 57, 58, 60, 61, 62, 64, 68, 72, 76, 77, 78, 79, 89, 91, 92, 93} {
+		recordNameTypes[t] = true
+	}
+}
+
+// formPropInt reads a flag or number the page sent (JSON number, bool or text).
+func formPropInt(v any) (int, bool) {
+	switch x := v.(type) {
+	case bool:
+		if x {
+			return 1, true
+		}
+		return 0, true
+	case json.Number:
+		n, err := x.Int64()
+		return int(n), err == nil
+	case int:
+		return x, true
+	case float64:
+		return int(x), x == float64(int(x))
+	case string:
+		n, err := strconv.Atoi(strings.TrimSpace(x))
+		return n, err == nil
+	}
+	return 0, false
+}
+
+// applyFormProps puts the form-level settings into form_data, and does what the designer does along
+// with them: a Tier 2 form that allows copies or batch records has no duplicate checks, and a form
+// visible in mobile allows drafts and shows its sections in mobile.
+func applyFormProps(fd map[string]any, props map[string]any, tier2 bool, fields []AlphaFieldMatch) error {
+	for key, v := range props {
+		def, ok := alphaFormProps[key]
+		if !ok {
+			return httpErr(400, fmt.Sprintf("The form setting %q isn't offered.", key))
+		}
+		if def.tier2 && !tier2 {
+			continue
+		}
+		switch def.kind {
+		case "text":
+			fd[key] = strings.TrimSpace(stringify(v))
+		case "flag":
+			n, ok := formPropInt(v)
+			if !ok || (n != 0 && n != 1) {
+				return httpErr(400, fmt.Sprintf("The form setting %q must be on or off.", key))
+			}
+			fd[key] = n
+		case "number":
+			n, ok := formPropInt(v)
+			if !ok || n < 0 {
+				return httpErr(400, fmt.Sprintf("The form setting %q must be 0 or more.", key))
+			}
+			fd[key] = strconv.Itoa(n)
+		case "choice":
+			c := stringify(v)
+			if !slices.Contains(def.choices, c) {
+				return httpErr(400, fmt.Sprintf("The form setting %q can't be %q.", key, c))
+			}
+			fd[key] = c
+		case "field":
+			guid := stringify(v)
+			if guid == "" {
+				continue // Record ID, as built
+			}
+			if sys := systemFieldGUID(fd, guid); sys != "" {
+				fd[key] = sys
+				continue
+			}
+			ok := false
+			for _, f := range fields {
+				if f.GUID == guid {
+					if !recordNameTypes[f.Type] {
+						return httpErr(400, fmt.Sprintf("%s can't be the Record Name Field: Apricot doesn't offer that field type.", f.Label))
+					}
+					if !fieldRequired(fd, guid) {
+						return httpErr(400, fmt.Sprintf("%s can be the Record Name Field only if it's required.", f.Label))
+					}
+					ok = true
+				}
+			}
+			if !ok {
+				return httpErr(400, "The Record Name Field isn't on the form.")
+			}
+			fd[key] = guid
+		}
+	}
+
+	sections, _ := fd["sections"].([]any)
+	if tier2 && (fd["can_copy"] == 1 || fd["is_bulk"] == 1) {
+		for _, s := range sections {
+			for _, f := range s.(map[string]any)["fields"].([]any) {
+				f.(map[string]any)["is_duplicate"] = 0
+			}
+		}
+	}
+	if fd["is_visible_in_mobile"] == 1 {
+		fd["allow_draft_records"] = 1
+		for _, s := range sections {
+			s.(map[string]any)["is_visible_in_mobile"] = 1
+		}
+	}
+	return nil
+}
+
+// systemFieldGUID: the GUID of a system field the Record Name Field can name ("system:record_id",
+// "system:creation_date", "system:modification_date"), or "" for anything else.
+func systemFieldGUID(fd map[string]any, name string) string {
+	label := map[string]string{"system:record_id": "Record ID", "system:creation_date": "Creation Date", "system:modification_date": "Modification Date"}[name]
+	if label == "" {
+		return ""
+	}
+	sections, _ := fd["sections"].([]any)
+	if len(sections) == 0 {
+		return ""
+	}
+	for _, f := range sections[len(sections)-1].(map[string]any)["fields"].([]any) {
+		if fm := f.(map[string]any); fm["label"] == label {
+			return fm["guid"].(string)
+		}
+	}
+	return ""
+}
+
+func fieldRequired(fd map[string]any, guid string) bool {
+	f := fieldByGUID(fd, guid)
+	return f != nil && f["is_required"] == 1
 }
 
 // buildFormData is the designer's form_data, with the value types it sends (some strings, some numbers).

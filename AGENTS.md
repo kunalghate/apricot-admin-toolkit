@@ -98,6 +98,16 @@ calls, because there is no form API. Facts verified against the live designer:
   from the user's Apricot. Keep organization data (lookup lists, users, queries) out of the built-in file.
 - It runs either as a script in the user's signed-in Apricot tab, or from the server with a pasted Cookie
   header that is never saved or logged.
+- Designs are saved in `toolkit.db` as the user works (`server/form_designs.go`, table `form_designs`, the
+  page's JSON as it is: `Design` in `layout.ts`, so keep old saves readable). The Forms page
+  (`FormsPage.tsx`) lists them; forms created from a design are recorded in `form_design_forms`.
+- Form-level settings (the designer's Form Properties, `formdesign/formproperties`) are `formProps` by
+  their `form_data` name: `FORM_SETTINGS` in `layout.ts` (labels) and `alphaFormProps` in `alpha_forms.go`
+  (what the server accepts). Keep the two lists in step. Tier 1 labels were seen in the panel; the Tier 2
+  ones come from the designer's code. A Tier 2 form with copies or batch records has no duplicate checks,
+  and "Visible in Mobile" also turns on drafts and every section's mobile visibility, as in the designer.
+- Every send gives each field a new GUID (`withNewGuids`), so one design can be created many times. A
+  design's settings point at forms, users and programs of the connection it was designed with.
 
 ## Shared screens and parts
 
@@ -134,7 +144,7 @@ is next changed.
   non-GET) an `Origin` of this page. `scripts/dev.ts` applies the same checks before forwarding. Keep both.
 - **Secrets** go to the OS credential store (`secrets.go`), never into JSON files or logs.
 - The toolkit's own data lives in one SQLite database, `toolkit.db`, in the user's data folder (`db.go`):
-  connections, file servers, jobs with their items and results, the create log, spreadsheets and checks.
+  connections, file servers, jobs with their items and results, the create log, spreadsheets, checks and form designs.
   A job's setup (form, mapping, file locations, matching choices) is JSON in `jobs.spec`: nested, read whole,
   and new settings need no schema change. Keep data that is sorted, filtered or counted in real columns.
   Users depend on it: change the schema only by adding a new entry to `schema` in `db.go`, never by

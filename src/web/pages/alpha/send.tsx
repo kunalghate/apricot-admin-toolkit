@@ -10,10 +10,12 @@ import type { AlphaDefinition, AlphaFieldMatch, AlphaFormResult, AlphaSection, A
 
 export type SendProps = {
   connection: Connection;
-  request: { name: string; parentId: number; sections: AlphaSection[]; publish: boolean; minimal: boolean };
+  request: { name: string; parentId: number; sections: AlphaSection[]; formProps?: Record<string, string | number>; publish: boolean; minimal: boolean };
   ready: boolean;
   onError: (e: string | null) => void;
   onShowSent: (fd: unknown) => void;
+  /** The form is in Apricot: found by its GUID through the API. */
+  onCreated?: (formId: number, formGuid: string) => void;
 };
 
 // ── From a signed-in Apricot tab ─────────────────────────────────────────────
@@ -186,7 +188,7 @@ export function learnScript(types: number[]) {
   return wrap({ types }, SCRIPT_LEARN);
 }
 
-export function FromTab({ connection, request, ready, onError, onShowSent }: SendProps) {
+export function FromTab({ connection, request, ready, onError, onShowSent, onCreated }: SendProps) {
   const [def, setDef] = useState<AlphaDefinition | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -224,7 +226,10 @@ export function FromTab({ connection, request, ready, onError, onShowSent }: Sen
     setLooking(true);
     try {
       const r = await api.alphaFind(connection.id, def.formGuid);
-      if (r.formId) setFound({ formId: r.formId, fields: def.fields.map((f) => ({ ...f, id: r.fieldIds?.[f.guid] })) });
+      if (r.formId) {
+        setFound({ formId: r.formId, fields: def.fields.map((f) => ({ ...f, id: r.fieldIds?.[f.guid] })) });
+        onCreated?.(r.formId, def.formGuid);
+      }
       else onError("No form with this GUID yet. Run the script in the Apricot tab first, with Publish on.");
     } catch (e) {
       onError((e as Error).message);
@@ -279,7 +284,7 @@ export function FromTab({ connection, request, ready, onError, onShowSent }: Sen
 
 // ── From the toolkit, with a pasted Cookie header ────────────────────────────
 
-export function FromToolkit({ connection, request, ready, onError, onShowSent }: SendProps) {
+export function FromToolkit({ connection, request, ready, onError, onShowSent, onCreated }: SendProps) {
   const [base, setBase] = useState("https://apricot.socialsolutions.com");
   const [cookie, setCookie] = useState("");
   const [busy, setBusy] = useState(false);
@@ -290,7 +295,9 @@ export function FromToolkit({ connection, request, ready, onError, onShowSent }:
     setBusy(true);
     setResult(null);
     try {
-      setResult(await api.alphaCreateForm(connection.id, { ...request, base, cookie }));
+      const r = await api.alphaCreateForm(connection.id, { ...request, base, cookie });
+      setResult(r);
+      if (r.formId) onCreated?.(r.formId, r.formGuid);
     } catch (e) {
       onError((e as Error).message);
     } finally {
