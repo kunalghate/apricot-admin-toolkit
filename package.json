@@ -1,6 +1,6 @@
 {
   "name": "apricot-admin-toolkit",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
@@ -23,6 +23,7 @@
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
     "bun-plugin-tailwind": "^0.1.2",
+    "puppeteer-core": "25.19.0",
     "tailwindcss": "^4.3.5"
   }
 }

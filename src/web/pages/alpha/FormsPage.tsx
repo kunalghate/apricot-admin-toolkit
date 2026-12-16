@@ -1,7 +1,7 @@
 // ALPHA: the forms designed in the toolkit. Open one to change it or create it in Apricot, make a
 // copy to start a new form from it, or delete it. The designer is CreateForm.tsx.
-import { useEffect, useState } from "react";
-import { CopyPlus, Download, FlaskConical, LayoutTemplate, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CopyPlus, Download, FileUp, FlaskConical, LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Chip, OrgBadge, PageHeader, plural, Spinner } from "../../components/ui";
 import { DataTable } from "../../components/DataTable";
@@ -12,6 +12,7 @@ import { importForm } from "./import";
 import { SAMPLE_FORMS, type SampleForm } from "./samples";
 import { when } from "../jobs/status";
 import { afterSaves } from "./CreateForm";
+import { readDesignFile } from "../../../formkit/designfile";
 import type { Connection, FormDesignSummary, FormSummary } from "../../../shared/types";
 
 export function FormsPage({ connection, open, create }: { connection: Connection; open: (id: string) => void; create: () => void }) {
@@ -20,6 +21,9 @@ export function FormsPage({ connection, open, create }: { connection: Connection
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const confirm = useConfirm();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState<{ names: string[]; notes: string[] } | null>(null);
+  const [opening, setOpening] = useState(false);
 
   const load = () => api.designs().then(setDesigns).catch((e) => setError((e as Error).message));
   useEffect(() => {
@@ -56,6 +60,30 @@ export function FormsPage({ connection, open, create }: { connection: Connection
     }
   };
 
+  // A file from the Apricot form builder skill (-designs.json) or a form spec: each form becomes a saved form here.
+  const openFile = async (file: File) => {
+    setError(null);
+    setOpened(null);
+    setOpening(true);
+    try {
+      let input: unknown;
+      try {
+        input = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      } catch {
+        throw new Error(`${file.name} isn't a form file: it can't be read as JSON.`);
+      }
+      const { designs: list, notes } = readDesignFile(input, await api.forms(connection.id));
+      const names: string[] = [];
+      for (const d of list) names.push((await api.addDesign(connection.id, d)).name);
+      await load();
+      setOpened({ names, notes });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+
   return (
     <div className="animate-fade-up">
       <PageHeader
@@ -64,11 +92,31 @@ export function FormsPage({ connection, open, create }: { connection: Connection
         actions={
           <>
             <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => setImporting(true)}>Import from Apricot</Button>
+            <Button variant="secondary" icon={<FileUp className="size-4" />} loading={opening} onClick={() => fileInput.current?.click()} title="A file from the Apricot form builder for Claude">Open a design file</Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void openFile(f);
+              }}
+            />
             <Button icon={<Plus className="size-4" />} onClick={create}>New form</Button>
           </>
         }
       />
       {error && <div className="mb-4"><Callout tone="red">{error}</Callout></div>}
+      {opened && (
+        <div className="mb-4">
+          <Callout tone="green" title={`Added ${opened.names.length === 1 ? opened.names[0] : plural(opened.names.length, "form")} to your forms`}>
+            {opened.names.length > 1 && <div>{opened.names.join(", ")}</div>}
+            {opened.notes.map((n) => <div key={n}>{n}</div>)}
+          </Callout>
+        </div>
+      )}
       <Samples connection={connection} onCopied={open} onError={setError} />
       <h2 className="text-sm font-semibold text-stone-700 mb-3">Your forms</h2>
       {!designs && !error && <Spinner />}

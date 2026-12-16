@@ -136,6 +136,39 @@ calls, because there is no form API. Facts verified against the live designer:
 - Every send gives each field a new GUID (`withNewGuids`), so one design can be created many times. A
   design's settings point at forms, users and programs of the connection it was designed with.
 
+## Form builder skill (Claude)
+
+A Claude skill that turns a screenshot, description or captured web form into Apricot forms, with an editor
+page and a console script. Staff install it in Claude Code (`/plugin marketplace add`, `.claude-plugin/` at
+the root) or upload the zip to claude.ai.
+
+| Path | What |
+|---|---|
+| `src/formkit/` | Shared by the skill and the toolkit. `spec.ts` (the forgiving format models write), `compile.ts` (checks a spec: errors, questions ("needs"), warnings; makes `Design`s), `formdata.ts` (TS port of `alpha_forms.go`'s form_data), `script.ts` (the console script), `capture.ts` (reads a form in another web system), `canonical.ts` (designs back to a spec), `designfile.ts` (the Forms page's "Open a design file"), `outline.ts`, `fieldtypes.ts` |
+| `skill/` | Sources: `SKILL.md`, `references/*.md` (hand-written), `editor/` (the editor page), `examples.ts`, `test/` |
+| `server/formkit/`, `server/cmd/apricot-forms/` | The skill's tool, in Go: one program per platform, no runtime needed. `formkit` is a port of `src/formkit` (checks, outline, design file, script data, capture) and also holds the server's form_data code (`formdata.go`). Its `data/` (type catalog, examples, capture and script templates) is generated from the TypeScript sources by `build-skill.ts` and embedded |
+| `plugins/apricot-form-builder/` | **Built, committed**, apart from its `README.md`. `bun scripts/build-skill.ts` makes it, with the programs in `scripts/bin/` (reproducible builds: the same Go version gives the same bytes); never edit it by hand. A test fails when it's out of date. The claude.ai zip (`dist/out/apricot-form-builder.zip`) holds only the Linux programs |
+
+- **Parity:** `formdata.ts` must make the same form_data as `alpha_forms.go`. `tests/formkit-parity.test.ts`
+  and `server/formkit_parity_test.go` compare both with `server/testdata/formkit-formdata.golden.json`
+  (`UPDATE_FORMKIT=1 go test -run TestFormkitParity` rewrites it). Change both sides together.
+- The script must never make anything when a name lookup fails, and must say what was made when it stops
+  partway. Unknown or proposed options block the script (in the tool and the editor page).
+- **Go and TypeScript must agree.** The editor page and the toolkit use `src/formkit`; the skill's tool uses
+  `server/formkit`. Change both, then run `bun skill/test/parity.ts`: it rewrites
+  `server/formkit/testdata/parity.golden.json` (real specs in `skill/test/parity/`, the examples, captures
+  and seeded random changes), and `go test ./formkit` checks Go against it. A TS test fails when the file is
+  out of date. Key order in the spec `from-capture` writes matters (the model reads it); `Obj` in
+  `jsonx.go` keeps it.
+- Tests: `bun test tests/formkit.test.ts`; `bun skill/test/e2e.ts` (the Go program's script against a fake
+  Form Designer in Chrome: tiers, name lookups, refusals, reruns; `SCRIPT_FROM=ts` for the TypeScript one); `bun skill/test/editor-e2e.ts` (the editor
+  page, drag and drop, copy the script). Model evals: `CLAUDE_BIN=<claude> bun skill/test/evals.ts
+  --models sonnet,haiku` runs real models on realistic requests and grades their
+  specs; it uses model quota, so run it after changing SKILL.md or the references. Each run keeps
+  `_trace.jsonl`; `bun skill/test/trace-report.ts <run folders>` shows tokens, time and every step.
+  Claude Code's own context (about 48k tokens with this machine's MCP servers) is most of a run's cost;
+  the skill adds about 10k. Fewer model turns is what makes it faster and cheaper.
+
 ## Shared screens and parts
 
 Every tool (Attach files, Create or update records, and the ones to come) is a set of steps that ends in a

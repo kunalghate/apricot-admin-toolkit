@@ -1,0 +1,1250 @@
+[
+ {
+  "fields": [
+   {
+    "label": "Client Name",
+    "section": "About the client",
+    "type": 5,
+    "guid": "G1",
+    "index": 6,
+    "props": {
+     "display_style": "first"
+    }
+   },
+   {
+    "label": "Date of Birth",
+    "section": "About the client",
+    "type": 17,
+    "guid": "G2",
+    "index": 7
+   },
+   {
+    "label": "Preferred Name",
+    "section": "About the client",
+    "type": 1,
+    "guid": "G3",
+    "index": 8,
+    "props": {
+     "char_limit": "40",
+     "hint": "What they like to be called"
+    }
+   },
+   {
+    "label": "Instructions",
+    "section": "About the client",
+    "type": 27,
+    "guid": "G4",
+    "index": 9
+   },
+   {
+    "label": "Home Address",
+    "section": "About the client",
+    "type": 69,
+    "guid": "G5",
+    "index": 10,
+    "requireParts": true
+   },
+   {
+    "label": "Gender",
+    "section": "Main",
+    "type": 22,
+    "guid": "G6",
+    "index": 11,
+    "props": {
+     "allow_other": 1
+    }
+   },
+   {
+    "label": "Satisfaction",
+    "section": "Main",
+    "type": 62,
+    "guid": "G7",
+    "index": 12
+   },
+   {
+    "label": "Goal progress",
+    "section": "Main",
+    "type": 31,
+    "guid": "G8",
+    "index": 13
+   },
+   {
+    "label": "Visits",
+    "section": "Main",
+    "type": 2,
+    "guid": "G9",
+    "index": 14
+   },
+   {
+    "label": "Extra visits",
+    "section": "Main",
+    "type": 2,
+    "guid": "G10",
+    "index": 15
+   },
+   {
+    "label": "Total visits",
+    "section": "Main",
+    "type": 45,
+    "guid": "G11",
+    "index": 16,
+    "props": {
+     "calc_field_0": "G9",
+     "calc_field_1": "G10"
+    }
+   }
+  ],
+  "formData": {
+   "active": "1",
+   "aff_type": "",
+   "allow_draft_records": 1,
+   "can_copy": 0,
+   "description": "Intake for new clients",
+   "designer_restriction": "0",
+   "exclude_from_ai_snapshot": 0,
+   "external_id": "",
+   "form_logic_enabled": 0,
+   "guest_access": "0",
+   "guid": "G12",
+   "hide_from_docfolder": 0,
+   "id": "",
+   "is_bulk": 0,
+   "is_hidden": 0,
+   "is_qv_expanded": 0,
+   "is_reporting_data_source": 0,
+   "is_visible_in_mobile": 1,
+   "manually_mapped": "0",
+   "max_fields": "0",
+   "name": "Client Intake",
+   "parent_guid": "",
+   "parent_id": "0",
+   "program_assignment_type": "0",
+   "record_limit": 0,
+   "record_name_field_guid": "G1",
+   "reference_tag": "",
+   "restricted": "0",
+   "rules": [],
+   "sections": [
+    {
+     "active": 1,
+     "designer_restriction": "0",
+     "display_style": "1",
+     "external_id": "",
+     "fields": [
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "5",
+       "guid": "G1",
+       "index_id": "6",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 1,
+       "is_hidden": 0,
+       "is_quick_view": 1,
+       "is_readonly": 0,
+       "is_required": 1,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Client Name",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "0.00",
+       "special_properties": [
+        {
+         "field_id": "6",
+         "type": "display_style",
+         "value": "first"
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "17",
+       "guid": "G2",
+       "index_id": "7",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 1,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 1,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Date of Birth",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "0.01",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "1",
+       "guid": "G3",
+       "index_id": "8",
+       "is_clear_on_copy": 1,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 1,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Preferred Name",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "1.00",
+       "special_properties": [
+        {
+         "field_id": "8",
+         "type": "restricted_description",
+         "value": ""
+        },
+        {
+         "field_id": "8",
+         "type": "secure_field",
+         "value": 0
+        },
+        {
+         "field_id": "8",
+         "type": "field-width",
+         "value": ""
+        },
+        {
+         "field_id": "8",
+         "type": "default_value",
+         "value": ""
+        },
+        {
+         "field_id": "8",
+         "type": "char_limit",
+         "value": "40"
+        },
+        {
+         "field_id": "8",
+         "type": "hint",
+         "value": "What they like to be called"
+        }
+       ],
+       "tooltip": "Optional"
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "27",
+       "guid": "G4",
+       "index_id": "9",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Instructions",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "2.00",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "69",
+       "guid": "G5",
+       "index_id": "10",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 1,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Home Address",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "3.00",
+       "special_properties": [],
+       "tooltip": ""
+      }
+     ],
+     "form_id": "",
+     "guid": "G13",
+     "index_id": "1",
+     "is_hidden": 0,
+     "is_registration": "",
+     "is_visible_in_mobile": 1,
+     "name": "About the client",
+     "reference_tag": "",
+     "sort_order": "0",
+     "start_folded": 0
+    },
+    {
+     "active": 1,
+     "designer_restriction": "0",
+     "display_style": "1",
+     "external_id": "",
+     "fields": [
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [
+        {
+         "external_id": null,
+         "field_id": "11",
+         "index_id": "1",
+         "sort_order": 0,
+         "value": "Female"
+        },
+        {
+         "external_id": null,
+         "field_id": "11",
+         "index_id": "2",
+         "sort_order": 1,
+         "value": "Male"
+        },
+        {
+         "external_id": null,
+         "field_id": "11",
+         "index_id": "3",
+         "sort_order": 2,
+         "value": "Another   gender"
+        },
+        {
+         "external_id": null,
+         "field_id": "11",
+         "index_id": "4",
+         "sort_order": 3,
+         "value": "Prefers not to say"
+        }
+       ],
+       "field_type_id": "22",
+       "guid": "G6",
+       "index_id": "11",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Gender",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.00",
+       "special_properties": [
+        {
+         "field_id": "11",
+         "type": "allow_other",
+         "value": 1
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [
+        {
+         "external_id": null,
+         "field_id": "12",
+         "index_id": "5",
+         "sort_order": 0,
+         "value": "Unhappy|1"
+        },
+        {
+         "external_id": null,
+         "field_id": "12",
+         "index_id": "6",
+         "sort_order": 1,
+         "value": "Happy|3"
+        }
+       ],
+       "field_type_id": "62",
+       "guid": "G7",
+       "index_id": "12",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Satisfaction",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.01",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "7",
+         "sort_order": 0,
+         "value": "Done|10"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "8",
+         "sort_order": 1,
+         "value": "Close|9"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "9",
+         "sort_order": 2,
+         "value": "Started|8"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "10",
+         "sort_order": 3,
+         "value": "|7"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "11",
+         "sort_order": 4,
+         "value": "|6"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "12",
+         "sort_order": 5,
+         "value": "|5"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "13",
+         "sort_order": 6,
+         "value": "|4"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "14",
+         "sort_order": 7,
+         "value": "|3"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "15",
+         "sort_order": 8,
+         "value": "|2"
+        },
+        {
+         "external_id": null,
+         "field_id": "13",
+         "index_id": "16",
+         "sort_order": 9,
+         "value": "|1"
+        }
+       ],
+       "field_type_id": "31",
+       "guid": "G8",
+       "index_id": "13",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Goal progress",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "1.00",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "2",
+       "guid": "G9",
+       "index_id": "14",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Visits",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "2.00",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "2",
+       "guid": "G10",
+       "index_id": "15",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Extra visits",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "2.01",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "45",
+       "guid": "G11",
+       "index_id": "16",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Total visits",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "2.02",
+       "special_properties": [
+        {
+         "field_id": "16",
+         "type": "calc_field_0",
+         "value": "G9"
+        },
+        {
+         "field_id": "16",
+         "type": "calc_field_1",
+         "value": "G10"
+        }
+       ],
+       "tooltip": ""
+      }
+     ],
+     "form_id": "",
+     "guid": "G14",
+     "index_id": "2",
+     "is_hidden": 0,
+     "is_registration": "",
+     "is_visible_in_mobile": 1,
+     "name": "Main",
+     "reference_tag": "",
+     "sort_order": "1",
+     "start_folded": 0
+    },
+    {
+     "active": 1,
+     "designer_restriction": "0",
+     "display_style": "1",
+     "external_id": "",
+     "fields": [
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "36",
+       "guid": "G15",
+       "index_id": "0",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Record ID",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.00",
+       "special_properties": [
+        {
+         "field_id": "0",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "34",
+       "guid": "G16",
+       "index_id": "1",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Modification Date",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.01",
+       "special_properties": [
+        {
+         "field_id": "1",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "35",
+       "guid": "G17",
+       "index_id": "2",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Modified By",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.02",
+       "special_properties": [
+        {
+         "field_id": "2",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "34",
+       "guid": "G18",
+       "index_id": "3",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Creation Date",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.03",
+       "special_properties": [
+        {
+         "field_id": "3",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "35",
+       "guid": "G19",
+       "index_id": "4",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Created By",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.04",
+       "special_properties": [
+        {
+         "field_id": "4",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "95",
+       "guid": "G20",
+       "index_id": "5",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Assigned Programs",
+       "reference_tag": "",
+       "section_id": "3",
+       "sort_order": "0.05",
+       "special_properties": [
+        {
+         "field_id": "5",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      }
+     ],
+     "form_id": "",
+     "guid": "G21",
+     "index_id": "3",
+     "is_hidden": 0,
+     "is_registration": "",
+     "is_visible_in_mobile": 1,
+     "name": "System Fields",
+     "reference_tag": "",
+     "sort_order": 2,
+     "start_folded": 1
+    }
+   ],
+   "sort_order": "45",
+   "state_id": "",
+   "use_linked_search": 1
+  }
+ },
+ {
+  "fields": [
+   {
+    "label": "Member Name",
+    "section": "Member",
+    "type": 5,
+    "guid": "G22",
+    "index": 6
+   },
+   {
+    "label": "Notes",
+    "section": "Member",
+    "type": 4,
+    "guid": "G23",
+    "index": 7
+   },
+   {
+    "label": "Relationship",
+    "section": "Member",
+    "type": 24,
+    "guid": "G24",
+    "index": 8
+   }
+  ],
+  "formData": {
+   "active": "1",
+   "aff_type": "",
+   "allow_draft_records": 0,
+   "can_copy": 1,
+   "description": "",
+   "designer_restriction": "0",
+   "exclude_from_ai_snapshot": 0,
+   "external_id": "",
+   "form_logic_enabled": 0,
+   "guest_access": "0",
+   "guid": "G25",
+   "hide_from_docfolder": 0,
+   "id": "",
+   "is_bulk": 0,
+   "is_hidden": 0,
+   "is_qv_expanded": 0,
+   "is_reporting_data_source": 0,
+   "is_visible_in_mobile": 0,
+   "manually_mapped": "0",
+   "max_fields": "0",
+   "name": "Household Member",
+   "parent_guid": "G26",
+   "parent_id": "130",
+   "program_assignment_type": "2",
+   "record_limit": "4",
+   "record_name_field_guid": "G27",
+   "reference_tag": "",
+   "restricted": "0",
+   "rules": [],
+   "sections": [
+    {
+     "active": 1,
+     "designer_restriction": "0",
+     "display_style": "1",
+     "external_id": "",
+     "fields": [
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "5",
+       "guid": "G22",
+       "index_id": "6",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 1,
+       "is_readonly": 0,
+       "is_required": 1,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Member Name",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "0.00",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "4",
+       "guid": "G23",
+       "index_id": "7",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Notes",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "0.01",
+       "special_properties": [],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [
+        {
+         "external_id": null,
+         "field_id": "8",
+         "index_id": "1",
+         "sort_order": 0,
+         "value": "Spouse"
+        },
+        {
+         "external_id": null,
+         "field_id": "8",
+         "index_id": "2",
+         "sort_order": 1,
+         "value": "Child"
+        },
+        {
+         "external_id": null,
+         "field_id": "8",
+         "index_id": "3",
+         "sort_order": 2,
+         "value": "Other"
+        }
+       ],
+       "field_type_id": "24",
+       "guid": "G24",
+       "index_id": "8",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 1,
+       "is_restricted": 0,
+       "is_searchable": 1,
+       "label": "Relationship",
+       "reference_tag": "",
+       "section_id": "1",
+       "sort_order": "1.00",
+       "special_properties": [],
+       "tooltip": ""
+      }
+     ],
+     "form_id": "",
+     "guid": "G28",
+     "index_id": "1",
+     "is_hidden": 0,
+     "is_registration": "",
+     "is_visible_in_mobile": 0,
+     "name": "Member",
+     "reference_tag": "",
+     "sort_order": "0",
+     "start_folded": 0
+    },
+    {
+     "active": 1,
+     "designer_restriction": "0",
+     "display_style": "1",
+     "external_id": "",
+     "fields": [
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "36",
+       "guid": "G29",
+       "index_id": "0",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Record ID",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.00",
+       "special_properties": [
+        {
+         "field_id": "0",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "34",
+       "guid": "G30",
+       "index_id": "1",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Modification Date",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.01",
+       "special_properties": [
+        {
+         "field_id": "1",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "35",
+       "guid": "G31",
+       "index_id": "2",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Modified By",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.02",
+       "special_properties": [
+        {
+         "field_id": "2",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "34",
+       "guid": "G27",
+       "index_id": "3",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Creation Date",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.03",
+       "special_properties": [
+        {
+         "field_id": "3",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "35",
+       "guid": "G32",
+       "index_id": "4",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Created By",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.04",
+       "special_properties": [
+        {
+         "field_id": "4",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      },
+      {
+       "active": 1,
+       "designer_restriction": "0",
+       "external_id": "",
+       "field_filters": [],
+       "field_options": [],
+       "field_type_id": "95",
+       "guid": "G33",
+       "index_id": "5",
+       "is_clear_on_copy": 0,
+       "is_ds_field": false,
+       "is_ds_lock_bypassed": false,
+       "is_ds_locked": false,
+       "is_duplicate": 0,
+       "is_hidden": 0,
+       "is_quick_view": 0,
+       "is_readonly": 0,
+       "is_required": 0,
+       "is_restricted": 0,
+       "is_searchable": 0,
+       "label": "Assigned Programs",
+       "reference_tag": "",
+       "section_id": "2",
+       "sort_order": "0.05",
+       "special_properties": [
+        {
+         "field_id": "5",
+         "type": "restricted_description",
+         "value": ""
+        }
+       ],
+       "tooltip": ""
+      }
+     ],
+     "form_id": "",
+     "guid": "G34",
+     "index_id": "2",
+     "is_hidden": 0,
+     "is_registration": "",
+     "is_visible_in_mobile": 0,
+     "name": "System Fields",
+     "reference_tag": "",
+     "sort_order": 1,
+     "start_folded": 1
+    }
+   ],
+   "sort_order": "3",
+   "state_id": "",
+   "use_linked_search": 1
+  }
+ }
+]

@@ -1,0 +1,5 @@
+{
+  "name": "apricot-form-builder",
+  "description": "Builds Apricot forms (Tier 1 and Tier 2) from a screenshot, a description or another system's form, with an editor page and a script to paste into Apricot.",
+  "license": "Apache-2.0"
+}

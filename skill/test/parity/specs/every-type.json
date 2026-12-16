@@ -1,0 +1,408 @@
+{
+ "forms": [
+  {
+   "name": "Skill Test - Every Field Type",
+   "recordName": "Client Name",
+   "settings": {
+    "Allow Drafts": true
+   },
+   "sections": [
+    {
+     "name": "One",
+     "rows": [
+      [
+       {
+        "label": "Client Name",
+        "type": "Name",
+        "required": true,
+        "duplicate": true
+       },
+       {
+        "label": "N1",
+        "type": "Numeric"
+       },
+       {
+        "label": "N2",
+        "type": "Numeric"
+       }
+      ],
+      [
+       {
+        "label": "D1",
+        "type": "Date"
+       },
+       {
+        "label": "D2",
+        "type": "Date"
+       },
+       {
+        "label": "T1",
+        "type": "Time"
+       }
+      ],
+      [
+       {
+        "label": "T2",
+        "type": "Time"
+       },
+       {
+        "label": "Profile link",
+        "type": "Link",
+        "linkTo": 130
+       },
+       {
+        "label": "Text field",
+        "type": "Text"
+       }
+      ],
+      [
+       {
+        "label": "Multi-Line field",
+        "type": "Multi-Line"
+       },
+       {
+        "label": "Append Only field",
+        "type": "Append Only"
+       },
+       {
+        "label": "Decimal field",
+        "type": "Decimal"
+       }
+      ],
+      [
+       {
+        "label": "Currency field",
+        "type": "Currency"
+       },
+       {
+        "label": "Email field",
+        "type": "Email"
+       },
+       {
+        "label": "Phone field",
+        "type": "Phone"
+       }
+      ],
+      [
+       {
+        "label": "Website field",
+        "type": "Website"
+       },
+       {
+        "label": "Social Security Number field",
+        "type": "Social Security Number"
+       },
+       {
+        "label": "Dropdown Date field",
+        "type": "Dropdown Date"
+       }
+      ],
+      [
+       {
+        "label": "Scheduler field",
+        "type": "Scheduler"
+       },
+       {
+        "label": "Address field",
+        "type": "Address"
+       },
+       {
+        "label": "Address Lookup field",
+        "type": "Address Lookup",
+        "required": true
+       }
+      ],
+      [
+       {
+        "label": "Address Global Lookup field",
+        "type": "Address Global Lookup"
+       },
+       {
+        "label": "Universal Address Lookup field",
+        "type": "Universal Address Lookup"
+       },
+       {
+        "label": "State field",
+        "type": "State"
+       }
+      ]
+     ]
+    },
+    {
+     "name": "Two",
+     "rows": [
+      [
+       {
+        "label": "Zip field",
+        "type": "Zip"
+       },
+       {
+        "label": "Dropdown field",
+        "type": "Dropdown",
+        "options": [
+         "One",
+         "Two",
+         "Three"
+        ]
+       },
+       {
+        "label": "Multi-Select Dropdown field",
+        "type": "Multi-Select Dropdown",
+        "options": [
+         "One",
+         "Two",
+         "Three"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Radio Button field",
+        "type": "Radio Button",
+        "options": [
+         "One",
+         "Two",
+         "Three"
+        ]
+       },
+       {
+        "label": "Checkbox field",
+        "type": "Checkbox",
+        "options": [
+         "One",
+         "Two",
+         "Three"
+        ]
+       },
+       {
+        "label": "Masked Dropdown field",
+        "type": "Masked Dropdown",
+        "options": [
+         "Low|1",
+         "Mid|2",
+         "High|3"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Masked Radio Button field",
+        "type": "Masked Radio Button",
+        "options": [
+         "Low|1",
+         "Mid|2",
+         "High|3"
+        ]
+       },
+       {
+        "label": "Likert Scale field",
+        "type": "Likert Scale",
+        "options": [
+         "Low|1",
+         "Mid|2",
+         "High|3"
+        ]
+       },
+       {
+        "label": "Milestones/Goals field",
+        "type": "Milestones/Goals",
+        "options": [
+         "Done",
+         "Close",
+         "Started"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "User List field",
+        "type": "User List"
+       },
+       {
+        "label": "Smart List field",
+        "type": "Smart List"
+       },
+       {
+        "label": "Calculation (+) Add field",
+        "type": "Calculation (+) Add",
+        "inputs": [
+         "N1",
+         "N2"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Calculation (-) Subtract field",
+        "type": "Calculation (-) Subtract",
+        "inputs": [
+         "N1",
+         "N2"
+        ]
+       },
+       {
+        "label": "Calculation (×) Multiply field",
+        "type": "Calculation (×) Multiply",
+        "inputs": [
+         "N1",
+         "N2"
+        ]
+       },
+       {
+        "label": "Calculation (÷) Divide field",
+        "type": "Calculation (÷) Divide",
+        "inputs": [
+         "N1",
+         "N2"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Calculation Round field",
+        "type": "Calculation Round",
+        "inputs": [
+         "N1"
+        ]
+       },
+       {
+        "label": "Calculation Date After field",
+        "type": "Calculation Date After",
+        "inputs": [
+         "D1",
+         "N1"
+        ]
+       },
+       {
+        "label": "Calculation Date Before field",
+        "type": "Calculation Date Before",
+        "inputs": [
+         "D1",
+         "N1"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Calculation Date Difference field",
+        "type": "Calculation Date Difference",
+        "inputs": [
+         "D1",
+         "D2"
+        ]
+       },
+       {
+        "label": "Calculation Time Difference field",
+        "type": "Calculation Time Difference",
+        "inputs": [
+         "T1",
+         "T2"
+        ]
+       },
+       {
+        "label": "Auto Populate field",
+        "type": "Auto Populate"
+       }
+      ],
+      [
+       {
+        "label": "Dynamic Dropdown field",
+        "type": "Dynamic Dropdown",
+        "linkTo": 130
+       },
+       {
+        "label": "Dynamic Checkboxes field",
+        "type": "Dynamic Checkboxes",
+        "linkTo": 130
+       },
+       {
+        "label": "Dynamic Number field",
+        "type": "Dynamic Number"
+       }
+      ],
+      [
+       {
+        "label": "Dynamic Text field",
+        "type": "Dynamic Text"
+       },
+       {
+        "label": "Email Trigger field",
+        "type": "Email Trigger"
+       },
+       {
+        "label": "User Creation field",
+        "type": "User Creation"
+       }
+      ],
+      [
+       {
+        "label": "Record Lock field",
+        "type": "Record Lock"
+       },
+       {
+        "label": "Label field",
+        "type": "Label"
+       },
+       {
+        "label": "Label (HTML) field",
+        "type": "Label (HTML)"
+       }
+      ],
+      [
+       {
+        "label": "Attach Doc field",
+        "type": "Attach Doc"
+       },
+       {
+        "label": "Attach Docs - Multiple field",
+        "type": "Attach Docs - Multiple"
+       },
+       {
+        "label": "Image field",
+        "type": "Image"
+       }
+      ],
+      [
+       {
+        "label": "Signature field",
+        "type": "Signature"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Skill Test - Visits",
+   "parent": "Skill Test - Every Field Type",
+   "sections": [
+    {
+     "name": "Visit",
+     "rows": [
+      [
+       {
+        "label": "Visit Date",
+        "type": "Date",
+        "required": true
+       },
+       {
+        "label": "Visit Type",
+        "type": "Radio Button",
+        "options": [
+         "Phone",
+         "In person"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Notes",
+        "type": "Multi-Line"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
