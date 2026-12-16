@@ -535,6 +535,33 @@ func FieldRequired(fd map[string]any, guid string) bool {
 
 // BuildFormData is the designer's form_data, with the value types it sends (some strings, some numbers).
 // Index numbers: the 6 system fields are 0–5 and the form's own fields follow from 6, as in the designer.
+// Section numbers as the designer gives them. A new draft already has section 1 (Main Section) and section 2
+// (System Fields); each section added after that takes the next free number (form.js addSection, getMaxId),
+// which /formdesign/addsection must be sent. A number the draft already has makes Apricot drop the request
+// (seen 2026-12-16: ERR_HTTP2_PROTOCOL_ERROR on addsection with section_id 2).
+const SystemSectionID = 2
+
+// SectionID is the designer's number for the section at position si.
+func SectionID(si int) int {
+	if si == 0 {
+		return 1
+	}
+	return si + 2
+}
+
+// AddedSectionIDs lists the sections to send to /formdesign/addsection, in order: every one after the first,
+// apart from System Fields.
+func AddedSectionIDs(formData map[string]any) []string {
+	secs, _ := formData["sections"].([]any)
+	out := []string{}
+	for i := 1; i < len(secs)-1; i++ {
+		if s, ok := secs[i].(map[string]any); ok {
+			out = append(out, fmt.Sprint(s["index_id"]))
+		}
+	}
+	return out
+}
+
 func BuildFormData(name, stateID string, parentID int, parentGUID string, sortOrder int, sections []Section) (map[string]any, []FieldMatch) {
 	b := func(v bool) int {
 		if v {
@@ -567,7 +594,7 @@ func BuildFormData(name, stateID string, parentID int, parentGUID string, sortOr
 	out := []any{}
 	index, optionIndex, first := 6, 1, true
 	for si, s := range sections {
-		sectionIndex := si + 1
+		sectionIndex := SectionID(si)
 		fields := []any{}
 		for _, f := range s.Fields {
 			props := []map[string]any{}
@@ -611,7 +638,7 @@ func BuildFormData(name, stateID string, parentID int, parentGUID string, sortOr
 	}{{36, "Record ID"}, {34, "Modification Date"}, {35, "Modified By"}, {34, "Creation Date"}, {35, "Created By"}, {95, "Assigned Programs"}}
 	sysFields := []any{}
 	recordIDGUID := ""
-	systemIndex := len(sections) + 1
+	systemIndex := SystemSectionID
 	for i, s := range system {
 		x := field(i, systemIndex, s.typeID, fmt.Sprintf("0.%02d", i), s.label, nil,
 			[]map[string]any{{"field_id": strconv.Itoa(i), "type": "restricted_description", "value": ""}})

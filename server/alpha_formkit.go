@@ -31,6 +31,7 @@ var (
 	textProps        = formkit.TextProps
 	isOne            = formkit.IsOne
 	buildFormData    = formkit.BuildFormData
+	addedSectionIDs  = formkit.AddedSectionIDs
 )
 
 // as400: formkit's errors are about what was asked for, so the page gets them as 400s.

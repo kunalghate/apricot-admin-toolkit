@@ -81,11 +81,12 @@ func (f *fakeDesigner) handler(w http.ResponseWriter, r *http.Request) {
 		}
 	case p == "/formdesign/addsection":
 		_ = r.ParseForm()
-		if (r.PostForm.Get("state_id") != "224" && r.PostForm.Get("state_id") != "225") || r.PostForm.Get("section_id") == "" {
+		if (r.PostForm.Get("state_id") != "224" && r.PostForm.Get("state_id") != "225") || r.PostForm.Get("section_id") != "3" {
+			// A new draft has sections 1 and 2 (System Fields): the second section is 3, as in the designer.
 			w.WriteHeader(400)
 			return
 		}
-		_, _ = w.Write([]byte(`<section id="section_2"></section>`))
+		_, _ = w.Write([]byte(`<section id="section_3"></section>`))
 	case strings.HasPrefix(p, "/formdesign/addfield/"):
 		// A properties panel: a few kinds of inputs, plus the parts of an Address field.
 		panel := `<div id="field_x_wrapper"><input type="checkbox" name="special_property" property="secure_field" />
@@ -167,7 +168,7 @@ func TestAlphaCreateFormRunsTheDesignerCalls(t *testing.T) {
 	if len(main) != 1 || len(sys) != 6 || first["is_required"] != float64(1) || first["is_duplicate"] != float64(1) || first["index_id"] != "6" || first["section_id"] != "1" {
 		t.Fatalf("first section: %d fields, first %v", len(main), first)
 	}
-	if notes["index_id"] != "7" || notes["section_id"] != "2" || notes["field_type_id"] != "4" || sys[0].(map[string]any)["section_id"] != "3" {
+	if notes["index_id"] != "7" || notes["section_id"] != "3" || notes["field_type_id"] != "4" || sys[0].(map[string]any)["section_id"] != "2" {
 		t.Fatalf("second section's field: %v", notes)
 	}
 	// Properties come from the panel addfield returned, read like the designer's JavaScript.
