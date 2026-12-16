@@ -99,6 +99,10 @@ ${guids}</body></html>`;
     const guids = new Set(all.map((f: any) => f.guid));
     if (guids.size !== all.length) out.push("two fields share a GUID");
     const own = fd.sections.slice(0, -1);
+    const sent = fd.sections.map((s: any) => Number(s.index_id)).sort((a: number, b: number) => a - b);
+    if (JSON.stringify(sent) !== JSON.stringify([...d.sections].sort((a, b) => a - b))) out.push(`sections ${sent} aren't the draft's ${d.sections}`);
+    if (Number(fd.sections.at(-1)?.index_id) !== 2) out.push("System Fields isn't section 2");
+    for (const s of fd.sections) for (const f of s.fields) if (f.section_id !== s.index_id) out.push(`${f.label}: section_id ${f.section_id} isn't its section's ${s.index_id}`);
     if (fd.sections.at(-1)?.name !== "System Fields") out.push("the last section isn't System Fields");
     for (const s of own) {
       const rows = new Map<string, number>();
@@ -142,7 +146,7 @@ ${guids}</body></html>`;
         const which = variants.findIndex((v) => p.startsWith(v) && (v !== "/formdesign/new/state_id/new/parent_id/" || !p.includes("tier2")));
         const parentId = wantParent && which === (opts.tier2Path ?? 1) ? wantParent : 0;
         const st = nextState++;
-        drafts.set(st, { st, parentId, fields: new Map(), sections: [] });
+        drafts.set(st, { st, parentId, fields: new Map(), sections: [1, 2] }); // a new draft has Main Section and System Fields
         return new Response(null, { status: 302, headers: { location: `/formdesign/index/state_id/${st}` } });
       }
       const idx = /^\/formdesign\/index\/state_id\/(\d+)$/.exec(p);
@@ -161,7 +165,11 @@ ${guids}</body></html>`;
       }
       if (p === "/formdesign/addsection") {
         const sp = new URLSearchParams(body);
-        drafts.get(Number(sp.get("state_id")))?.sections.push(Number(sp.get("section_id")));
+        const d = drafts.get(Number(sp.get("state_id")));
+        const id = Number(sp.get("section_id"));
+        // Real Apricot drops the request (ERR_HTTP2_PROTOCOL_ERROR) for a number the draft already has.
+        if (!d || !id || d.sections.includes(id)) { errors.push(`addsection with section_id ${sp.get("section_id")}, which the draft already has`); return new Response("dropped", { status: 500 }); }
+        d.sections.push(id);
         return new Response("ok");
       }
       const sv = /^\/formdesign\/save\/type\/(save|publish)\/state_id\/(\d+)\/parent_id\/(\d+)\/modify_template\/false$/.exec(p);

@@ -372,7 +372,7 @@
        "is_searchable": 1,
        "label": "Gender",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "0.00",
        "special_properties": [
         {
@@ -420,7 +420,7 @@
        "is_searchable": 1,
        "label": "Satisfaction",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "0.01",
        "special_properties": [],
        "tooltip": ""
@@ -518,7 +518,7 @@
        "is_searchable": 1,
        "label": "Goal progress",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "1.00",
        "special_properties": [],
        "tooltip": ""
@@ -545,7 +545,7 @@
        "is_searchable": 1,
        "label": "Visits",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "2.00",
        "special_properties": [],
        "tooltip": ""
@@ -572,7 +572,7 @@
        "is_searchable": 1,
        "label": "Extra visits",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "2.01",
        "special_properties": [],
        "tooltip": ""
@@ -599,7 +599,7 @@
        "is_searchable": 1,
        "label": "Total visits",
        "reference_tag": "",
-       "section_id": "2",
+       "section_id": "3",
        "sort_order": "2.02",
        "special_properties": [
         {
@@ -618,7 +618,7 @@
      ],
      "form_id": "",
      "guid": "G14",
-     "index_id": "2",
+     "index_id": "3",
      "is_hidden": 0,
      "is_registration": "",
      "is_visible_in_mobile": 1,
@@ -655,7 +655,7 @@
        "is_searchable": 0,
        "label": "Record ID",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.00",
        "special_properties": [
         {
@@ -688,7 +688,7 @@
        "is_searchable": 0,
        "label": "Modification Date",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.01",
        "special_properties": [
         {
@@ -721,7 +721,7 @@
        "is_searchable": 0,
        "label": "Modified By",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.02",
        "special_properties": [
         {
@@ -754,7 +754,7 @@
        "is_searchable": 0,
        "label": "Creation Date",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.03",
        "special_properties": [
         {
@@ -787,7 +787,7 @@
        "is_searchable": 0,
        "label": "Created By",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.04",
        "special_properties": [
         {
@@ -820,7 +820,7 @@
        "is_searchable": 0,
        "label": "Assigned Programs",
        "reference_tag": "",
-       "section_id": "3",
+       "section_id": "2",
        "sort_order": "0.05",
        "special_properties": [
         {
@@ -834,7 +834,7 @@
      ],
      "form_id": "",
      "guid": "G21",
-     "index_id": "3",
+     "index_id": "2",
      "is_hidden": 0,
      "is_registration": "",
      "is_visible_in_mobile": 1,

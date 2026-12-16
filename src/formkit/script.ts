@@ -223,7 +223,8 @@ for (let i = 0; i < D.forms.length; i++) {
   fd.parent_guid = draft.page.form_parent_guid || pguid || "";
   const byGuid = {};
   for (const s of fd.sections) for (const x of s.fields) byGuid[x.guid] = x;
-  for (let s = 2; s < fd.sections.length; s++) await post(draft, "/formdesign/addsection", "state_id=" + draft.st + "&section_id=" + s);
+  // Sections after the first take the designer's next free numbers: 1 and 2 (System Fields) come with the draft.
+  for (const s of fd.sections.slice(1, -1)) await post(draft, "/formdesign/addsection", "state_id=" + draft.st + "&section_id=" + s.index_id);
   for (const m of f.def.fields) {
     const props = Object.assign({}, m.props || {});
     const link = f.links.find((l) => l.index === m.index);

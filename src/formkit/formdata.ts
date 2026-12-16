@@ -101,6 +101,17 @@ export function applyProps(props: { field_id: string; type: string; value: unkno
 }
 
 /** buildFormData: the designer's form_data, with the value types it sends. System fields are 0–5; the form's own start at 6. */
+/**
+ * Section numbers as the designer gives them. A new draft already has section 1 (Main Section) and section 2
+ * (System Fields); each section added after that takes the next free number (form.js addSection, getMaxId),
+ * which `/formdesign/addsection` must be sent. A number the draft already has makes Apricot drop the request
+ * (seen 2026-12-16: ERR_HTTP2_PROTOCOL_ERROR on addsection with section_id 2).
+ */
+export const SYSTEM_SECTION_ID = 2;
+export const sectionId = (si: number) => (si === 0 ? 1 : si + 2);
+/** The sections to send to `/formdesign/addsection`, in order: every one after the first, apart from System Fields. */
+export const addedSectionIds = (formData: { sections?: { index_id: string }[] }) => (formData.sections ?? []).slice(1, -1).map((s) => s.index_id);
+
 export function buildFormData(name: string, stateId: string, parentId: number, parentGuid: string, sortOrder: number, sections: AlphaSection[], newGuid: () => string) {
   const b = (v: boolean | undefined) => (v ? 1 : 0);
   const field = (index: number, section: number, typeId: number, sort: string, label: string, extra: Record<string, unknown> | null, props: unknown[]) => ({
@@ -121,7 +132,7 @@ export function buildFormData(name: string, stateId: string, parentId: number, p
   const out: any[] = [];
   let index = 6, optionIndex = 1, first = true;
   sections.forEach((s, si) => {
-    const sectionIndex = si + 1;
+    const sectionIndex = sectionId(si);
     const fields: any[] = [];
     for (const f of s.fields) {
       const props = f.type === 1 ? textProps(index) : [];
@@ -149,7 +160,7 @@ export function buildFormData(name: string, stateId: string, parentId: number, p
   });
 
   const system: [number, string][] = [[36, "Record ID"], [34, "Modification Date"], [35, "Modified By"], [34, "Creation Date"], [35, "Created By"], [95, "Assigned Programs"]];
-  const systemIndex = sections.length + 1;
+  const systemIndex = SYSTEM_SECTION_ID;
   const sysFields = system.map(([t, l], i) => field(i, systemIndex, t, `0.${String(i).padStart(2, "0")}`, l, null, [{ field_id: String(i), type: "restricted_description", value: "" }]));
   out.push(section(systemIndex, "System Fields", sections.length, 1, sysFields));
 

@@ -99,6 +99,11 @@ calls, because there is no form API. Facts verified against the live designer:
   then `save/type/publish` (this creates the form). Body: `form_data=<json>`, urlencoded.
 - The form and its fields keep the GUIDs the toolkit chooses, so the public API finds them afterwards.
 - A field's `sort_order` is `"row.column"` (column in two digits); up to 9 fields in a row.
+- Sections (learned 2026-12-16 from a failed run): a new draft already has section 1 (Main Section) and 2 (System
+  Fields). Each further section takes the next free number (3, 4, …), sent to `/formdesign/addsection` before the
+  fields, as the designer's `addSection` does. A number the draft already has makes Apricot drop the request
+  (Chrome: `ERR_HTTP2_PROTOCOL_ERROR`). `sectionId` / `SectionID` in formdata number them; the fake designers
+  refuse a taken number.
 - Settings (`special_properties`) are every panel input whose name *starts with* `special_property`.
   Calculations point at other fields by GUID (`calc_field…` inputs carry `calc_type`).
 - Each type's settings are built in (`builtin-catalog.ts`, learned from a Sandbox) and can be learned again

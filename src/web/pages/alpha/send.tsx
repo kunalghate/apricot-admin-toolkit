@@ -108,7 +108,8 @@ let fd = "form_data=" + encodeURIComponent(JSON.stringify(D.formData));
 const save = (kind) => "/formdesign/save/type/" + kind + "/state_id/" + st + "/parent_id/" + D.parentId + "/modify_template/false";
 if (!D.minimal) {
   // Like the designer: register each section after the first (form.js addSection), then add the fields.
-  for (let i = 2; i < D.formData.sections.length; i++) await post("/formdesign/addsection", "state_id=" + st + "&section_id=" + i);
+  // Sections after the first take the designer's next free numbers: 1 and 2 (System Fields) come with the draft.
+  for (const s of D.formData.sections.slice(1, -1)) await post("/formdesign/addsection", "state_id=" + st + "&section_id=" + s.index_id);
   for (const f of D.fields) {
     const panel = await post("/formdesign/addfield/field_type/" + f.type + "/field_id/" + f.index + "/tier2/" + encodeURIComponent(page.tier2 || ""), "guid=" + encodeURIComponent(f.guid));
     const props = applyProps(readProps(panel, f.index), f);

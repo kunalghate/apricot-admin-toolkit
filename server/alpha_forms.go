@@ -378,8 +378,8 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 	// then save the draft.
 	if !req.Minimal {
 		// Like the designer: register each section after the first (form.js addSection), then add the fields.
-		for i := 2; i < len(def.FormData["sections"].([]any)); i++ {
-			if _, _, _, err := d.do(fmt.Sprintf("Add section %d", i), "POST", "/formdesign/addsection", url.Values{"state_id": {out.StateID}, "section_id": {strconv.Itoa(i)}}); err != nil {
+		for _, id := range addedSectionIDs(def.FormData) {
+			if _, _, _, err := d.do("Add section "+id, "POST", "/formdesign/addsection", url.Values{"state_id": {out.StateID}, "section_id": {id}}); err != nil {
 				return finish("A call failed: " + err.Error())
 			}
 		}
