@@ -12,12 +12,15 @@ Your output is a **spec** (JSON). The tool checks it, shows an outline and lists
 in a loop, ask the user what only they can answer, then build. Read `references/spec-format.md` before
 you write your first spec.
 
+Every step is a round trip, so keep them few: read what you need in one go, put commands that don't
+depend on each other in one Bash call, and don't run `help`, `ls` or `example` to look around. This
+file and the references say what you need.
+
 ## 0. Set up (once per conversation)
 
 1. Find this skill's folder: the folder that holds this SKILL.md. In Claude Code it's `${CLAUDE_SKILL_DIR}`.
 2. The tool is a ready-made program: nothing to install. Run it as `sh <skill folder>/scripts/apricot-forms …`
    (also in Git Bash on Windows). Below, `TOOL` means `sh <skill folder>/scripts/apricot-forms`.
-   Check it once with `TOOL help`.
 3. If it can't run, see "If the tool can't run" at the end. Don't install anything without asking.
 4. Pick a work folder. In claude.ai, if `/mnt/user-data/outputs` exists, put the files the user gets
    there. In Claude Code, use `./apricot-forms/<form name>/` in the current folder.
@@ -39,8 +42,9 @@ what kind of control it is, the options you can see, whether it's marked require
 its help text, and where it sits (which heading, which fields are beside it).
 
 - Keep the source's labels and their order. Don't reword them.
-- **Never copy data typed into the source form** (names, dates, answers). Only the form's own labels and
-  options go in the spec. If a screenshot shows client data, say you left it out.
+- **Never copy data typed into the source form** (names, dates, answers, the value picked in a dropdown).
+  Only the form's own labels and options go in the spec, and none of that data goes in `source` or
+  `note` either. If a screenshot shows client data, say you left it out.
 - Headings, tabs, pages and wizard steps become sections. A divider line starts a new section only if a
   heading comes with it.
 - A table or a group that repeats ("add another household member") becomes a **Tier 2 form** under the
@@ -60,8 +64,9 @@ These come up on almost every form:
 - A table people add rows to, or "Add another …": a **Tier 2 form** under this one.
 
 For everything else, use `references/equivalents.md`: it has the usual elements of other systems and the
-closest Apricot type, with what's lost. Run `TOOL types <words>` to search the types, and `TOOL types --settings "<type>"` to see
-one type's settings. When the match isn't exact, set `"source"` (what it was) and `"note"` (what changes).
+closest Apricot type, with what's lost. `TOOL types` lists every type briefly; `TOOL types <words>`
+searches them (several words search each one, so look up all your doubtful types at once); `TOOL types
+--settings "<type>"` shows one type's settings. When the match isn't exact, set `"source"` (what it was) and `"note"` (what changes).
 
 **Options you can't see** (a closed dropdown, a list cut off, values behind a scale): never make them up.
 Read `references/option-sources.md`, then either:
@@ -78,22 +83,28 @@ Name and Date of Birth). If the source doesn't make it clear, propose fields and
 If many options are hidden and the old system is a **web page**, offer the capture script: run
 `TOOL capture-script`, give the user its output, and tell them how to run it (`references/capture.md`).
 They paste the JSON it copies back to you. Save it to a file and run `TOOL from-capture <file.json> --name
-"<form name>" --out spec.json`: that makes a first spec with every option and rule from the page. Review it against the
-screenshot (labels, sections, types), then continue at step 5.
+"<form name>" --out spec.json`: that makes a first spec with every option and rule from the page, and
+prints its check. Review it against the screenshot (labels, sections, types), then continue at step 5.
 
 If the user has a **data export** (CSV) of the old system, `TOOL options-from-csv <file.csv> "<column>"`
 lists the values people used.
 
 ## 5. Write the spec and check it (loop)
 
-1. Write the spec to `spec.json` in the work folder. Start from `TOOL example tier1`, `example tier2` or
-   `example both` if that helps.
-2. Run `TOOL check spec.json`.
-3. Fix every line under **ERRORS**: each one says where (a path such as
+1. Write the spec and check it in one command (the example in `references/spec-format.md` shows the
+   format; `TOOL example tier2` or `example both` show Tier 2 forms):
+   ```
+   cat > spec.json <<'SPEC'
+   { "forms": [ … ] }
+   SPEC
+   TOOL check spec.json
+   ```
+2. Fix every line under **ERRORS**: each one says where (a path such as
    `forms[0].sections[1].rows[2][0]`) and how to fix it. Don't delete a field to make an error go away
    unless the error says the field can't exist.
-4. Run `check` again. Repeat until there are no errors. If the same error comes back three times, read
-   `references/spec-format.md` again for that key.
+3. Check again. For a few small fixes, edit the file and run `check`; to change much, write the whole
+   spec again with the command above. Repeat until there are no errors. If the same error comes back
+   three times, read `references/spec-format.md` again for that key.
 
 **WARNINGS** need no fix: they say what the tool adjusted, or what to set up in Apricot afterwards.
 
@@ -110,7 +121,8 @@ If there are no questions, say so and go on to step 7.
 
 ## 7. Build
 
-When the answers come, update the spec, run `check` until there are no errors or questions, then:
+When the answers come, update the spec and build. `build` checks first: with errors it makes nothing,
+and with open questions it makes no script, and it says why. So there's no need to run `check` before it.
 
 ```
 TOOL build spec.json --out <work folder>

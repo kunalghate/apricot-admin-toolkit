@@ -1,0 +1,6 @@
+{"forms":[
+ {"name":"Visit","parent":"REPLACE_WITH_TIER1_FORM","sections":[{"name":"S","fields":[{"label":"Date","type":"Date"},{"label":"Program","type":"Link","linkTo":"<program form>"},{"label":"Staff","type":"Dynamic Dropdown","linkTo":"TBD"}]}]},
+ {"name":"Note","parent":{"name":"your Tier 1 form"},"sections":[{"name":"S","fields":[{"label":"Text","type":"Text"}]}]},
+ {"name":"Ok","parent":{"name":"Client Profile"},"sections":[{"name":"S","fields":[{"label":"Where","type":"Link","linkTo":"Programs Offered"},{"label":"Formed","type":"Link","linkTo":"Form Names Registry"}]}]},
+ {"name":"Q","parent":"???","sections":[{"name":"S","fields":[{"label":"A","type":"Text"}]}]}
+]}

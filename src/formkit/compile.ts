@@ -96,6 +96,9 @@ const yes = (v: unknown): boolean | undefined => {
 };
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v)).trim();
 
+/** A name a model wrote instead of asking: "REPLACE_WITH_TIER1_FORM", "<parent form>", "TBD". */
+export const looksLikePlaceholder = (s: string) => /^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n\/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$/i.test(s.replace(/[_-]+/g, " ").trim());
+
 export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
   const newGuid = opts.newGuid ?? (() => crypto.randomUUID());
   const problems: Problem[] = [];
@@ -142,6 +145,8 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
       const pName = typeof p === "string" ? p.trim() : isObj(p) ? str(p.name) : "";
       const pId = typeof p === "number" ? p : isObj(p) && p.id !== undefined ? Number(p.id) : typeof p === "string" && /^\d+$/.test(p.trim()) ? Number(p) : NaN;
       if (Number.isInteger(pId) && pId > 0) parent = { id: pId };
+      else if (pName && looksLikePlaceholder(pName))
+        add("needs", `${fp}.parent`, `"${pName}" looks like a placeholder, not the name of a form.`, 'Ask the user which Tier 1 form it goes under. Then set "parent" to the form\'s name (in this spec or in Apricot) or its Apricot form ID.', name);
       else if (pName) {
         const local = names.findIndex((n, i) => i !== fi && loose(n) === loose(pName));
         if (local >= 0) {
@@ -337,6 +342,7 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
         const to = f.linkTo;
         if (to === undefined || str(to) === "") add("needs", `${path}.linkTo`, `"${label}" doesn't say which form it ${type === 38 ? "links to" : "reads from"}.`, 'Ask the user. Then set "linkTo" to the form\'s name or Apricot form ID.', name, label);
         else if (/^\d+$/.test(str(to))) field.props.link_to = str(to);
+        else if (looksLikePlaceholder(str(to))) add("needs", `${path}.linkTo`, `"${label}": "${str(to)}" looks like a placeholder, not the name of a form.`, 'Ask the user. Then set "linkTo" to the form\'s name or Apricot form ID.', name, label);
         else m.linkToName = str(to);
       } else if (f.linkTo !== undefined) add("warning", `${path}.linkTo`, `"${label}" isn't a Link, so "linkTo" is left out.`, undefined, name, label);
       if (type === 64) later.push(() => autoPopulate(field, path));

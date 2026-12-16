@@ -172,7 +172,7 @@ func main() {
 		if len(cap.Notes) > 0 {
 			notes = "\nNotes from the capture:\n  - " + strings.Join(cap.Notes, "\n  - ")
 		}
-		fmt.Printf("Wrote a first spec to %s from %d captured fields.%s\nReview it: names, types, sections and options are guesses from the page. Then run check.\n", outPath, len(cap.Fields), notes)
+		fmt.Printf("Wrote a first spec to %s from %d captured fields.%s\nReview it against the source: names, types, sections and options are guesses from the page. Its check:\n\n%s\n", outPath, len(cap.Fields), notes, formkit.Report(formkit.Compile(spec, nil), ""))
 
 	case "options-from-csv":
 		if len(args) < 2 {
@@ -184,7 +184,7 @@ func main() {
 		fmt.Println(`Apricot form builder tool. Commands:
   check <spec.json>                      show problems and an outline (exit 1 while there are errors)
   build <spec.json> [--out dir] [--draft] make the editor page, the Apricot script and a toolkit design file
-  types [words]                          list field types (or search them)
+  types [words]                          list field types (or search them; --all for every detail)
   types --settings <type>                one type's settings
   example [tier1|tier2|both]             an example spec
   capture-script                         the script that reads a form in another web-based system
@@ -314,20 +314,56 @@ func types() {
 		return
 	}
 	words := strings.ToLower(strings.Join(args, " "))
-	list := []formkit.TypeInfo{}
-	found := formkit.FindType(words)
-	for _, t := range formkit.Types {
-		match := words == ""
-		for _, x := range append([]string{t.Label, t.Use}, t.Aliases...) {
-			if strings.Contains(strings.ToLower(x), words) {
-				match = true
+	_, all := flags["--all"]
+	if words == "" && !all {
+		// The short list: names and IDs by group. "types <words>" gives the details.
+		group, line := "", []string{}
+		flush := func() {
+			if group != "" {
+				fmt.Printf("%s: %s\n", group, strings.Join(line, ", "))
 			}
 		}
-		if found != nil && found.ID == t.ID {
-			match = true
+		for _, t := range formkit.Types {
+			if t.Group != group {
+				flush()
+				group, line = t.Group, nil
+			}
+			line = append(line, fmt.Sprintf("%s (%d)", t.Label, t.ID))
 		}
-		if match {
+		flush()
+		fmt.Println("\nDetails and other names: types <words> (several words search each one). Settings: types --settings \"<type>\". Everything: types --all.")
+		return
+	}
+	matches := func(t formkit.TypeInfo, w string) bool {
+		if f := formkit.FindType(w); f != nil && f.ID == t.ID {
+			return true
+		}
+		for _, x := range append([]string{t.Label, t.Use}, t.Aliases...) {
+			if strings.Contains(strings.ToLower(x), w) {
+				return true
+			}
+		}
+		return false
+	}
+	list := []formkit.TypeInfo{}
+	for _, t := range formkit.Types {
+		if words == "" || matches(t, words) {
 			list = append(list, t)
+		}
+	}
+	// Nothing for the whole phrase: search each word ("likert radio date").
+	if len(list) == 0 && len(args) > 0 {
+		for _, t := range formkit.Types {
+			for _, w := range strings.Fields(words) {
+				if len(w) < 3 {
+					continue
+				}
+				f := formkit.FindType(w)
+				if (f != nil && f.ID == t.ID) || regexp.MustCompile(`\b`+regexp.QuoteMeta(w)+`\b`).MatchString(strings.ToLower(t.Label)) {
+					list = append(list, t)
+					break
+				}
+			}
 		}
 	}
 	group := ""

@@ -232,13 +232,32 @@ async function runOne(model: string, cs: Case) {
   if (cs.setup) await cs.setup(dir);
   // No Node, Bun or Python on the PATH: the skill's own program must be enough.
   const env = { ...process.env, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
+  // Every message as it comes, with the time since the start: _trace.jsonl (skill/test/trace-report.ts
+  // reads it). The last one, the result, is _claude.json.
   const p = Bun.spawn(
-    [CLAUDE, "-p", cs.prompt, "--model", model, "--output-format", "json", "--allowedTools", "Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "--max-turns", "60"],
+    [CLAUDE, "-p", cs.prompt, "--model", model, "--output-format", "stream-json", "--verbose", "--allowedTools", "Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "--max-turns", "60"],
     { cwd: dir, env, stdout: "pipe", stderr: "pipe" },
   );
-  const [out, stderr] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  const trace: string[] = [];
+  let result = "", rest = "";
+  const t0 = Date.now();
+  const stderrText = new Response(p.stderr).text();
+  for await (const chunk of p.stdout) {
+    const lines = (rest + new TextDecoder().decode(chunk)).split("\n");
+    rest = lines.pop()!;
+    for (const line of lines.filter((l) => l.trim())) {
+      trace.push(JSON.stringify({ t: Date.now() - t0, m: JSON.parse(line) }));
+      if (JSON.parse(line).type === "result") result = line;
+    }
+  }
+  if (rest.trim()) {
+    trace.push(JSON.stringify({ t: Date.now() - t0, m: JSON.parse(rest) }));
+    if (JSON.parse(rest).type === "result") result = rest;
+  }
   await p.exited;
-  writeFileSync(join(dir, "_claude.json"), out);
+  const stderr = await stderrText;
+  writeFileSync(join(dir, "_trace.jsonl"), trace.join("\n") + "\n");
+  writeFileSync(join(dir, "_claude.json"), result);
   if (stderr.trim()) writeFileSync(join(dir, "_stderr.txt"), stderr);
   }
   const stdout = readFileSync(join(dir, "_claude.json"), "utf8");

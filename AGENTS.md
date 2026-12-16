@@ -164,7 +164,10 @@ the root) or upload the zip to claude.ai.
   Form Designer in Chrome: tiers, name lookups, refusals, reruns; `SCRIPT_FROM=ts` for the TypeScript one); `bun skill/test/editor-e2e.ts` (the editor
   page, drag and drop, copy the script). Model evals: `CLAUDE_BIN=<claude> bun skill/test/evals.ts
   --models sonnet,haiku` runs real models on realistic requests and grades their
-  specs; it uses model quota, so run it after changing SKILL.md or the references.
+  specs; it uses model quota, so run it after changing SKILL.md or the references. Each run keeps
+  `_trace.jsonl`; `bun skill/test/trace-report.ts <run folders>` shows tokens, time and every step.
+  Claude Code's own context (about 48k tokens with this machine's MCP servers) is most of a run's cost;
+  the skill adds about 10k. Fewer model turns is what makes it faster and cheaper.
 
 ## Shared screens and parts
 

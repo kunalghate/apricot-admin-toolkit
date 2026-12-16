@@ -138,6 +138,14 @@ func strp(s string) *string { return &s }
 func intp(n int) *int       { return &n }
 
 // Compile checks a spec (as Parse reads it). newGUID makes field GUIDs; nil for random ones.
+var placeholderRe = regexp.MustCompile(`(?i)^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$`)
+var placeholderSep = regexp.MustCompile(`[_-]+`)
+
+// LooksLikePlaceholder: a name a model wrote instead of asking ("REPLACE_WITH_TIER1_FORM", "<parent form>", "TBD").
+func LooksLikePlaceholder(s string) bool {
+	return placeholderRe.MatchString(strings.TrimSpace(placeholderSep.ReplaceAllString(s, " ")))
+}
+
 func Compile(input any, newGUID func() string) *Compiled {
 	if newGUID == nil {
 		newGUID = NewGUID
@@ -250,6 +258,8 @@ func Compile(input any, newGUID func() string) *Compiled {
 			}
 			if pID == math.Trunc(pID) && pID > 0 && !math.IsInf(pID, 0) {
 				parent = &ParentRef{ID: intp(int(pID))}
+			} else if pName != "" && LooksLikePlaceholder(pName) {
+				add("needs", fp+".parent", fmt.Sprintf("%q looks like a placeholder, not the name of a form.", pName), `Ask the user which Tier 1 form it goes under. Then set "parent" to the form's name (in this spec or in Apricot) or its Apricot form ID.`, name, "")
 			} else if pName != "" {
 				local := -1
 				for i, n := range names {
@@ -800,6 +810,8 @@ func Compile(input any, newGUID func() string) *Compiled {
 					add("needs", path+".linkTo", fmt.Sprintf("%q doesn't say which form it %s.", label, what), `Ask the user. Then set "linkTo" to the form's name or Apricot form ID.`, name, label)
 				} else if digits.MatchString(str(to)) {
 					field.Props["link_to"] = str(to)
+				} else if LooksLikePlaceholder(str(to)) {
+					add("needs", path+".linkTo", fmt.Sprintf("%q: %q looks like a placeholder, not the name of a form.", label, str(to)), `Ask the user. Then set "linkTo" to the form's name or Apricot form ID.`, name, label)
 				} else {
 					m.LinkToName = strp(str(to))
 				}

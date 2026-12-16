@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "path";
 import { readFileSync } from "fs";
 import { GOLDEN, goldenText } from "../skill/test/parity";
-import { compile, creationOrder, type Compiled } from "../src/formkit/compile";
+import { compile, creationOrder, looksLikePlaceholder, type Compiled } from "../src/formkit/compile";
 import { canonical } from "../src/formkit/canonical";
 import { fromCapture, type Capture } from "../src/formkit/capture";
 import { EXAMPLES } from "../skill/examples";
@@ -271,6 +271,20 @@ describe("fromCapture details", () => {
     expect(rows[2]![1]!.options).toBe("unknown");
     expect(rows[3]![0]!.options).toEqual(["A"]);
     expect(rows[4]![0]!.type).toBe("Currency");
+  });
+});
+
+describe("placeholder names", () => {
+  test("a parent or linked form named like a placeholder is a question, not a name", () => {
+    const c = compile({ forms: [
+      { name: "Visit", parent: "REPLACE_WITH_TIER1_FORM", sections: [{ name: "S", fields: [{ label: "Program", type: "Link", linkTo: "<program form>" }] }] },
+      { name: "Note", parent: { name: "Client Profile" }, sections: [{ name: "S", fields: [{ label: "Where", type: "Link", linkTo: "Programs Offered" }] }] },
+    ] });
+    const needs = c.problems.filter((p) => p.level === "needs").map((p) => p.path);
+    expect(needs).toEqual(["forms[0].parent", "forms[0].sections[0].fields[0].linkTo"]);
+    expect(c.forms[1]!.parent).toEqual({ name: "Client Profile" });
+    for (const s of ["TBD", "???", "your form", "Parent Form", "[tier 1 form]", "xxx"]) expect(looksLikePlaceholder(s), s).toBe(true);
+    for (const s of ["Client Profile", "Programs Offered", "Form Names Registry", "Household", "Tier 2 Visits"]) expect(looksLikePlaceholder(s), s).toBe(false);
   });
 });
 
