@@ -1,7 +1,8 @@
-// Drives the editor page in Chrome: answers its questions, drags a field, copies the script, and runs that
-// script against the fake Form Designer.   bun skill/test/editor-e2e.ts
+// Drives the editor page in Chrome: answers its questions, drags a field, copies and downloads the script
+// and the design file, copies by hand when the clipboard is blocked, and runs the script against the fake
+// Form Designer.   bun skill/test/editor-e2e.ts
 import puppeteer from "puppeteer-core";
-import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { EXAMPLES } from "../examples";
@@ -78,6 +79,64 @@ await page.click("button[aria-label=More]");
 await clickButton("Copy the spec for Claude");
 const spec = JSON.parse(await page.evaluate(() => (window as any).__copied));
 ok(JSON.stringify(spec.forms[0].sections[0].rows[3][0].options) === JSON.stringify(["English", "Spanish", "Vietnamese"]), "the spec for Claude has the answered options");
+
+// Downloads: the script and the design file for the Admin Toolkit come from the page, with the changes made in it.
+const downloads = join(dir, "downloads");
+const cdp = await page.createCDPSession();
+await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+const waitFile = async (name: string) => {
+  for (let i = 0; i < 50 && !existsSync(join(downloads, name)); i++) await new Promise((r) => setTimeout(r, 100));
+  return existsSync(join(downloads, name)) ? readFileSync(join(downloads, name), "utf8") : "";
+};
+await clickButton("Get the script");
+await clickButton("Download the script as a file");
+ok((await waitFile("client-intake-apricot-script.js")) === script, "Download the script gives the same script as Copy");
+await press("Escape");
+await page.click("button[aria-label=More]");
+await clickButton("Download the design file for the Admin Toolkit");
+const designs = JSON.parse((await waitFile("client-intake-designs.json")) || "{}");
+ok(designs.tool === "apricot-form-builder" && designs.designs?.[0]?.name === "Client Intake", "the design file downloads, for the Admin Toolkit");
+ok(JSON.stringify(designs).includes("Vietnamese"), "the design file has the answers given in the page");
+
+// When the page can't copy (the clipboard is blocked), it shows the text selected, to copy by hand.
+const answered = join(dir, "answered.html");
+writeFileSync(answered, tpl.replace("/*__SPEC__*/null", JSON.stringify(spec)));
+const blocked = await browser.newPage();
+blocked.on("pageerror", (e) => errors.push(String(e)));
+await blocked.evaluateOnNewDocument(() => {
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("blocked")) } });
+  document.execCommand = () => false;
+});
+await blocked.goto("file://" + answered);
+const bClick = async (label: string) => { await blocked.evaluate((l) => ([...document.querySelectorAll("button")].find((b) => b.innerText.trim() === l) as HTMLButtonElement).click(), label); await new Promise((r) => setTimeout(r, 150)); };
+await bClick("Get the script");
+await bClick("Copy the script");
+const shown = await blocked.evaluate(() => { const t = document.querySelector(".dialog .manual textarea") as HTMLTextAreaElement | null; return t ? { value: t.value, selected: t.selectionEnd - t.selectionStart, focused: document.activeElement === t } : null; });
+// Each page makes new GUIDs, so compare the scripts without them.
+const noGuids = (t: string) => t.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "GUID");
+ok(!!shown && noGuids(shown.value) === noGuids(script) && shown.selected === script.length && shown.focused, "copy blocked: the script is shown, all selected, to copy by hand");
+ok(/isn't allowed to copy/.test(await blocked.evaluate(() => document.body.innerText)), "copy blocked: the page says how to copy it");
+await blocked.keyboard.press("Escape");
+await new Promise((r) => setTimeout(r, 100));
+await blocked.click("button[aria-label=More]");
+await bClick("Copy the spec for Claude");
+const specShown = await blocked.evaluate(() => (document.querySelector("#spec-title")?.closest(".dialog")?.querySelector("textarea") as HTMLTextAreaElement | null)?.value ?? "");
+ok(specShown.includes("Vietnamese"), "copy blocked: the spec for Claude is shown to copy by hand");
+await blocked.close();
+
+// In a locked-down frame like claude.ai's artifact panel, Copy the script either copies or shows the script.
+const host = join(dir, "host.html");
+writeFileSync(host, `<!doctype html><iframe sandbox="allow-scripts" src="answered.html" style="width:1200px;height:900px"></iframe>`);
+const framed = await browser.newPage();
+await framed.goto("file://" + host);
+await new Promise((r) => setTimeout(r, 800));
+const frame = framed.frames().find((f) => f !== framed.mainFrame())!;
+const fClick = async (label: string) => { await frame.evaluate((l) => ([...document.querySelectorAll("button")].find((b) => b.innerText.trim() === l) as HTMLButtonElement).click(), label); await new Promise((r) => setTimeout(r, 300)); };
+await fClick("Get the script");
+await fClick("Copy the script");
+const outcome = await frame.evaluate(() => (document.querySelector(".manual textarea") ? "shown" : /Copied/.test(document.body.innerText) ? "copied" : "nothing"));
+ok(outcome !== "nothing", `in a sandboxed frame, Copy the script works or shows the script (${outcome})`);
+await framed.close();
 
 // Screen sizes: beside the form when wide, over it at half screen, a sheet from the bottom on a phone.
 // A six-field row wraps, marked as one row, only when it doesn't fit.

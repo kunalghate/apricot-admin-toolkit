@@ -22,8 +22,8 @@ file and the references say what you need.
 2. The tool is a ready-made program: nothing to install. Run it as `sh <skill folder>/scripts/apricot-forms …`
    (also in Git Bash on Windows). Below, `TOOL` means `sh <skill folder>/scripts/apricot-forms`.
 3. If it can't run, see "If the tool can't run" at the end. Don't install anything without asking.
-4. Pick a work folder. In claude.ai, if `/mnt/user-data/outputs` exists, put the files the user gets
-   there. In Claude Code, use `./apricot-forms/<form name>/` in the current folder.
+4. Pick a work folder. In claude.ai, if `/mnt/user-data/outputs` exists, put the files there. In Claude
+   Code, use `./apricot-forms/<form name>/` in the current folder.
 
 ## 1. Understand the request
 
@@ -133,17 +133,24 @@ TOOL build spec.json --out <work folder>
 
 `--draft` saves drafts in Apricot without publishing. A Tier 2 form under a form made in the same run is
 made only when publishing. `build` makes:
-- `<name>-editor.html`: the forms on a page. The user can drag fields, change types, options and settings,
-  answer open questions, and copy the script. Made even when questions are open.
+- `<name>-editor.html`: the editor page. The user reviews the forms, drags fields, changes settings,
+  answers open questions, and gets the script there (copy or download), as well as the design file for
+  the Apricot Admin Toolkit. Made even when questions are open.
 - `<name>-apricot-script.js`: the script for Apricot. Made only when nothing is open.
-- `<name>-designs.json`: for the Apricot Admin Toolkit, if they use it (Forms page, Open a design file). It can then be changed and created from the toolkit.
+- `<name>-designs.json`: the design file for the Apricot Admin Toolkit (Forms page, Open a design file).
 
-Give the user the files, and these steps (also in `references/running-the-script.md`):
-1. Open the editor page to review it. Change anything there, then copy the script, or use the script file.
-2. Open Apricot in Chrome or Edge, signed in to the right organization. A test organization first is wise.
-3. Open the console (F12, or Cmd+Option+J on a Mac). If the browser asks, type `allow pasting`.
-4. Paste the script, press Enter, and read the confirmation before selecting OK.
-5. Copy the report it shows and paste it back to you.
+**Give the user only the editor page.** In claude.ai, share just `<name>-editor.html` (with
+`present_files`, if you have it). In Claude Code, give its path. Don't share or list the other two
+files: the page has both. Give one of them only if the user asks for it, or says the page can't copy or
+download.
+
+Then tell them, in a few short lines:
+1. Open the editor page and check the forms. Anything can be changed there.
+2. Select **Get the script**. The page shows how to run it in Apricot. A test organization first is wise.
+3. Copy the report the script shows, and paste it back here.
+
+Don't repeat the console steps in the chat: the page has them (and `references/running-the-script.md`,
+if they have trouble).
 
 If the user changed things in the editor page and wants more changes from you, ask them to select
 **Copy the spec for Claude** and paste it here. Use that spec from then on.

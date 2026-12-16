@@ -169,7 +169,9 @@ the root) or upload the zip to claude.ai.
   `jsonx.go` keeps it.
 - Tests: `bun test tests/formkit.test.ts`; `bun skill/test/e2e.ts` (the Go program's script against a fake
   Form Designer in Chrome: tiers, name lookups, refusals, reruns; `SCRIPT_FROM=ts` for the TypeScript one); `bun skill/test/editor-e2e.ts` (the editor
-  page: the questions walk, drag and drop, copy the script, and the layout at 1400, 760 and 420 px). Model evals: `CLAUDE_BIN=<claude> bun skill/test/evals.ts
+  page: the questions walk, drag and drop, copying and downloading the script and the design file, copying by
+  hand when the clipboard is blocked, and the layout at 1400, 760 and 420 px). The skill gives the user only the
+  editor page; the script and the design file come from it. Model evals: `CLAUDE_BIN=<claude> bun skill/test/evals.ts
   --models sonnet,haiku` runs real models on realistic requests and grades their
   specs; it uses model quota, so run it after changing SKILL.md or the references. Each run keeps
   `_trace.jsonl`; `bun skill/test/trace-report.ts <run folders>` shows tokens, time and every step.

@@ -289,6 +289,11 @@ async function runOne(model: string, cs: Case) {
   if (spec && c.counts.error) problems.push(`check has ${c.counts.error} error(s): ${c.problems.filter((x) => x.level === "error").map((x) => x.message).join(" | ")}`);
   if (spec) problems.push(...cs.grade({ spec, c, text, dir, files }));
   if (!/\?|questions?\b|confirm|send (me )?(the|your)/i.test(text) && c.counts.needs) problems.push("questions are open but the answer asks none");
+  // The user gets only the editor page: it has the script and the design file.
+  if (files.some((x) => x.endsWith("-editor.html"))) {
+    if (!/editor/i.test(text)) problems.push("the answer doesn't point to the editor page");
+    if (/-apricot-script\.js|-designs\.json/.test(text)) problems.push("the answer lists the script or design file, not only the editor page");
+  }
   return { model, case: cs.id, secs: Math.round((Date.now() - started) / 1000), turns, cost, problems, counts: c.counts, dir };
 }
 
