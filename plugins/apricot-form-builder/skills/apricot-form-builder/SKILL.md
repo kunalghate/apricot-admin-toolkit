@@ -23,7 +23,8 @@ file and the references say what you need.
    (also in Git Bash on Windows). Below, `TOOL` means `sh <skill folder>/scripts/apricot-forms`.
 3. If it can't run, see "If the tool can't run" at the end. Don't install anything without asking.
 4. Pick a work folder. In claude.ai, if `/mnt/user-data/outputs` exists, put the files there. In Claude
-   Code, use `./apricot-forms/<form name>/` in the current folder.
+   Code, use `./apricot-forms/<form name>/` in the current folder, not a temporary or scratchpad folder:
+   the user keeps these files.
 
 ## 1. Understand the request
 
@@ -140,9 +141,9 @@ made only when publishing. `build` makes:
 - `<name>-designs.json`: the design file for the Apricot Admin Toolkit (Forms page, Open a design file).
 
 **Give the user only the editor page.** In claude.ai, share just `<name>-editor.html` (with
-`present_files`, if you have it). In Claude Code, give its path. Don't share or list the other two
-files: the page has both. Give one of them only if the user asks for it, or says the page can't copy or
-download.
+`present_files`, if you have it). In Claude Code, give its path. Don't share, list or describe any other
+file (the script, the design file, spec.json): the page has the script and the design file. Give one
+of them only if the user asks for it, or says the page can't copy or download.
 
 Then tell them, in a few short lines:
 1. Open the editor page and check the forms. Anything can be changed there.
