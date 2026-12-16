@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.10.3](v0.10.3.md) | 16 December 2026 | Form builder: Claude gives you only the editor page; the script and design file come from it |
 | [0.10.2](v0.10.2.md) | 16 December 2026 | Forms pass Apricot's publish checklist (Quick View and Required, duplicate check, unique names) |
 | [0.10.1](v0.10.1.md) | 16 December 2026 | Form builder: editor page fits a half-width window, smaller zip |
 | [0.10.0](v0.10.0.md) | 16 December 2026 | Build forms with Claude (Apricot form builder skill), open a design file on the Forms page |
