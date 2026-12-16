@@ -24,7 +24,7 @@ import { FromTab, FromToolkit, learnScript } from "./send";
 import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
 import {
   CALC_INPUTS, calcSlots, canDrop, copyField, isCalcInput, defaultSettings, FIELD_TYPES, findField, hasOptions, holdsValue, LOOKUP_PARTS, MAX_COLUMNS, newField, newId, noRequiredParts, optionStyle, place, REF_TYPES, removeField, startOptions,
-  toRequestSections, typeName, canDuplicate, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
+  publishChecklist, toRequestSections, typeName, canDuplicate, type ChecklistItem, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
   updateField, withNewGuids, isTier2, type Design, type FormSettingDef, type DField, type Drop, type DSection,
 } from "./layout";
 import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormDesign, FormSummary } from "../../../shared/types";
@@ -585,6 +585,16 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
 
   // What's missing before it can go to Apricot.
   const allFields = sections.flatMap((s) => s.rows.flat());
+  // Apricot's publish checklist, on a copy: the form as it's sent may get Quick View or Searchable turned on.
+  const toSend = structuredClone(sections);
+  const checklist = publishChecklist(toSend, !!(design.tier2 || design.parentId));
+  const checklistHint: Record<ChecklistItem["key"], string> = {
+    label: "Change one of the labels.",
+    name: "Rename one of the sections.",
+    options: "Change the option values.",
+    duplicate: "Tick Duplicate check on the fields that identify a record, such as Name and Date of Birth.",
+    required: "Tick Required on the field every record must have, usually the name.",
+  };
   const problems = [
     !design.name.trim() && "Give the form a name.",
     design.tier2 && !design.parentId && "Pick the Tier 1 form this Tier 2 form goes under, or switch back to Tier 1.",
@@ -612,6 +622,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       const f = allFields.find((x) => x.guid === g);
       return !f ? "The Record Name Field is no longer on the form. Pick another in the form's settings." : !f.required ? `${f.label} is the Record Name Field, so it must be required.` : false;
     })(),
+    ...checklist.items.map((i) => (i.key === "duplicate" && i.level === "error" ? `${i.message} Untick Duplicate check on some fields.` : `${i.message} ${checklistHint[i.key]}`)),
   ].filter(Boolean) as string[];
 
   // The chip in your hand. Its box and motion are set every frame by the drag loop, not by React.
@@ -925,8 +936,9 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       {sending && (
         <SendWindow
           connection={connection}
-          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(sections), formProps: design.formProps }}
+          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(toSend), formProps: design.formProps }}
           problems={problems}
+          changes={checklist.changes.map((c) => c.message)}
           parentName={forms.find((f) => f.id === design.parentId)?.name}
           onClose={() => setSending(false)}
           onCreated={async (formId, formGuid) => {
@@ -1838,6 +1850,7 @@ function SendWindow({
   connection,
   request: asDesigned,
   problems,
+  changes,
   onClose,
   onCreated,
   parentName,
@@ -1845,6 +1858,8 @@ function SendWindow({
   connection: Connection;
   request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number> };
   problems: string[];
+  /** Settings turned on for Apricot's publish checklist, in the form as it's sent. */
+  changes: string[];
   onClose: () => void;
   onCreated: (formId: number, formGuid: string) => void;
   parentName?: string;
@@ -1873,6 +1888,11 @@ function SendWindow({
         {problems.length > 0 && (
           <Callout tone="amber" title="Before it can go to Apricot">
             {[...new Set(problems)].map((p) => <div key={p}>{p}</div>)}
+          </Callout>
+        )}
+        {changes.length > 0 && (
+          <Callout tone="neutral" title="Changed for Apricot's publish checklist">
+            {changes.map((c) => <div key={c}>{c}</div>)}
           </Callout>
         )}
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-700">

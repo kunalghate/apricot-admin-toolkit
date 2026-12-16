@@ -138,7 +138,7 @@ func strp(s string) *string { return &s }
 func intp(n int) *int       { return &n }
 
 // Compile checks a spec (as Parse reads it). newGUID makes field GUIDs; nil for random ones.
-var placeholderRe = regexp.MustCompile(`(?i)^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$`)
+var placeholderRe = regexp.MustCompile(`(?i)^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|tbd|tbc|todo|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$`)
 var placeholderSep = regexp.MustCompile(`[_-]+`)
 
 // LooksLikePlaceholder: a name a model wrote instead of asking ("REPLACE_WITH_TIER1_FORM", "<parent form>", "TBD").
@@ -1028,31 +1028,7 @@ func Compile(input any, newGUID func() string) *Compiled {
 			anyDup = false
 		}
 
-		// Duplicate labels make the form hard to use and refs ambiguous.
 		all := allFields()
-		order := []string{}
-		count := map[string]int{}
-		for _, x := range all {
-			if HoldsValue(x.Type) {
-				k := Loose(x.Label)
-				if _, ok := count[k]; !ok {
-					order = append(order, k)
-				}
-				count[k]++
-			}
-		}
-		for _, k := range order {
-			if n := count[k]; n > 1 {
-				first := ""
-				for _, x := range all {
-					if Loose(x.Label) == k {
-						first = x.Label
-						break
-					}
-				}
-				add("warning", fp, fmt.Sprintf("%d fields on %q have the label %q.", n, name, first), "Give each its own label, so people can tell them apart in reports.", name, "")
-			}
-		}
 		// A person's first and last name as separate text fields: Apricot has one Name field for that.
 		part := func(f *DField, re *regexp.Regexp) (string, bool) {
 			if f.Type == 5 {
@@ -1095,8 +1071,32 @@ func Compile(input any, newGUID func() string) *Compiled {
 			add("error", path, fmt.Sprintf("%q and %q are separate fields. Apricot keeps a person's name in one Name field, with first, middle and last parts.", first.Label, last.Label), fmt.Sprintf(`Replace them (and any middle name field) with one field: { "label": %q, "type": "Name" }, required if either was. Note the change in "note".`, nm), name, first.Label)
 		}
 
-		if len(sections) > 0 && !anyDup && tier == 1 {
-			add("warning", fp, fmt.Sprintf("%q has no duplicate check, so Apricot won't stop two records for the same person or thing.", name), `Mark the fields that identify a record (for example Name and Date of Birth) with "duplicate": true.`, name, "")
+		// Apricot's publish checklist: what the Form Designer needs before it publishes the form.
+		items, changes := PublishChecklist(sections, tier == 2)
+		for _, it := range items {
+			at := fp + "." + it.Key
+			if it.Field != nil {
+				p := paths[it.Field.ID]
+				if p == "" {
+					p = fp
+				}
+				at = p + "." + it.Key
+			} else if it.Section != nil {
+				n, _ := strconv.Atoi(strings.TrimPrefix(it.Section.ID, "s"))
+				at = fmt.Sprintf("%s.sections[%d].name", fp, n-1)
+			}
+			label := ""
+			if it.Field != nil {
+				label = it.Field.Label
+			}
+			add(it.Level, at, it.Message, it.Fix, name, label)
+		}
+		for _, c := range changes {
+			p := paths[c.Field.ID]
+			if p == "" {
+				p = fp
+			}
+			add("warning", p, c.Message, "", name, c.Field.Label)
 		}
 
 		design := &Design{Name: name, Sections: sections, Tier2: tier == 2}

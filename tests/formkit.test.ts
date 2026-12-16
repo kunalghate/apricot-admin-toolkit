@@ -14,6 +14,8 @@ let n = 0;
 const guid = () => `g-${++n}`;
 const run = (spec: unknown) => compile(spec, { newGuid: guid });
 const one = (fields: unknown[], form: Record<string, unknown> = {}) => run({ forms: [{ name: "F", sections: [{ name: "S", fields }], ...form }] });
+/** Problems about the fields themselves, without the form-level publish checklist (duplicate check, Quick View). */
+const own = (c: Compiled, level: string) => c.problems.filter((p) => p.level === level && !/^forms\[\d+\]\.(duplicate|required)$/.test(p.path)).length;
 const fieldsOf = (c: Compiled, i = 0) => c.forms[i]!.design.sections.flatMap((s) => s.rows.flat());
 const has = (c: Compiled, level: string, re: RegExp) => c.problems.some((p) => p.level === level && re.test(p.message + " " + (p.fix ?? "")));
 
@@ -68,7 +70,7 @@ describe("compile", () => {
       { label: "St", type: "Dropdown", options: { proposed: ["Alabama", "Alaska"], from: "US states" } },
     ]);
     expect(c.counts.error).toBe(0);
-    expect(c.counts.needs).toBe(2);
+    expect(own(c, "needs")).toBe(2);
   });
 
   test("a choice field without options is a question", () => {
@@ -178,7 +180,7 @@ describe("compile", () => {
   test("a Link needs linkTo: a question when it's missing", () => {
     expect(one([{ label: "P", type: "Link" }]).counts.needs).toBeGreaterThan(0);
     const c = one([{ label: "P", type: "Link", linkTo: "Programs" }]);
-    expect(c.counts.needs + c.counts.error).toBe(0);
+    expect(own(c, "needs") + own(c, "error")).toBe(0);
     expect(Object.values(c.forms[0]!.meta).some((m) => m.linkToName === "Programs")).toBe(true);
     expect(fieldsOf(one([{ label: "P", type: "Link", linkTo: 140 }]))[0]!.props.link_to).toBe("140");
   });
@@ -212,7 +214,8 @@ describe("canonical", () => {
       const back = canonical(a);
       n = 0;
       const b = run(JSON.parse(JSON.stringify(back)));
-      expect(b.counts).toEqual(a.counts);
+      // Notes can differ: the written-back spec already has what the first compile turned on (Quick View).
+      expect({ ...b.counts, warning: 0 }).toEqual({ ...a.counts, warning: 0 });
       expect(b.forms.map((f) => f.design)).toEqual(a.forms.map((f) => f.design));
     }
   });
@@ -280,11 +283,11 @@ describe("placeholder names", () => {
       { name: "Visit", parent: "REPLACE_WITH_TIER1_FORM", sections: [{ name: "S", fields: [{ label: "Program", type: "Link", linkTo: "<program form>" }] }] },
       { name: "Note", parent: { name: "Client Profile" }, sections: [{ name: "S", fields: [{ label: "Where", type: "Link", linkTo: "Programs Offered" }] }] },
     ] });
-    const needs = c.problems.filter((p) => p.level === "needs").map((p) => p.path);
+    const needs = c.problems.filter((p) => p.level === "needs" && !p.path.endsWith(".required")).map((p) => p.path);
     expect(needs).toEqual(["forms[0].parent", "forms[0].sections[0].fields[0].linkTo"]);
     expect(c.forms[1]!.parent).toEqual({ name: "Client Profile" });
-    for (const s of ["TBD", "???", "your form", "Parent Form", "[tier 1 form]", "xxx"]) expect(looksLikePlaceholder(s), s).toBe(true);
-    for (const s of ["Client Profile", "Programs Offered", "Form Names Registry", "Household", "Tier 2 Visits"]) expect(looksLikePlaceholder(s), s).toBe(false);
+    for (const s of ["TBD", "???", "your form", "Parent Form", "[tier 1 form]", "xxx", "TIER1_PARENT_TBD", "Intake form (TBC)", "todo-parent"]) expect(looksLikePlaceholder(s), s).toBe(true);
+    for (const s of ["Client Profile", "Programs Offered", "Form Names Registry", "Household", "Tier 2 Visits", "Parent Intake", "Todos and Tasks"]) expect(looksLikePlaceholder(s), s).toBe(false);
   });
 });
 
@@ -311,9 +314,9 @@ describe("design files (the toolkit's Open a design file)", () => {
   const spec = {
     forms: [
       { name: "Main", sections: [{ name: "S", fields: [{ label: "Who", type: "Name", required: true, duplicate: true }, { label: "Program", type: "Link", linkTo: "programs offered" }, { label: "Other", type: "Link", linkTo: "Twin" }] }] },
-      { name: "Kids", parent: "Main", sections: [{ name: "S", fields: [{ label: "A", type: "Text" }] }] },
-      { name: "Notes", parent: { name: "client profile" }, sections: [{ name: "S", fields: [{ label: "A", type: "Text" }] }] },
-      { name: "Gone", parent: { id: 999 }, sections: [{ name: "S", fields: [{ label: "A", type: "Text" }] }] },
+      { name: "Kids", parent: "Main", sections: [{ name: "S", fields: [{ label: "A", type: "Text", required: true }] }] },
+      { name: "Notes", parent: { name: "client profile" }, sections: [{ name: "S", fields: [{ label: "A", type: "Text", required: true }] }] },
+      { name: "Gone", parent: { id: 999 }, sections: [{ name: "S", fields: [{ label: "A", type: "Text", required: true }] }] },
     ],
   };
 
@@ -341,5 +344,61 @@ describe("design files (the toolkit's Open a design file)", () => {
     expect(() => readDesignFile({ forms: [{ name: "F", sections: [{ name: "S", fields: [{ label: "A", type: "Dropdown", options: "unknown" }] }] }] }, forms)).toThrow(/open question/);
     expect(() => readDesignFile({ hello: 1 }, forms)).toThrow(/isn't a form file/);
     expect(() => readDesignFile({ tool: "apricot-form-builder", designs: [{}] }, forms)).toThrow(/damaged/);
+  });
+});
+
+describe("Apricot's publish checklist (the Form Designer's validation.js)", () => {
+  const field = (c: Compiled, label: string) => fieldsOf(c).find((f) => f.label === label)!;
+  const paths = (c: Compiled, level: string) => c.problems.filter((p) => p.level === level).map((p) => p.path);
+
+  test("a required field goes in Quick View: the duplicate-check Name first", () => {
+    const c = one([{ label: "Date", type: "Date", required: true }, { label: "Who", type: "Name", required: true, duplicate: true }]);
+    expect(field(c, "Who").settings.quickView).toBe(true);
+    expect(field(c, "Date").settings.quickView).toBe(false);
+    expect(has(c, "warning", /"Who" is in Quick View/)).toBe(true);
+    expect(c.counts.needs + c.counts.error).toBe(0);
+  });
+
+  test("a required field already in Quick View is kept, and nothing is added", () => {
+    const c = one([{ label: "Who", type: "Name", required: true, duplicate: true }, { label: "Date", type: "Date", required: true, settings: { quickView: true } }]);
+    expect(field(c, "Who").settings.quickView).toBe(false);
+    expect(has(c, "warning", /Quick View/)).toBe(false);
+  });
+
+  test("no required field is a question, on Tier 1 and Tier 2", () => {
+    const c = run({ forms: [
+      { name: "P", sections: [{ name: "S", fields: [{ label: "Who", type: "Name", duplicate: true }] }] },
+      { name: "K", parent: "P", sections: [{ name: "S", fields: [{ label: "Note", type: "Text" }] }] },
+    ] });
+    expect(paths(c, "needs")).toEqual(["forms[0].required", "forms[1].required"]);
+  });
+
+  test("a Tier 1 form needs a duplicate check field, and no more than 10; a Tier 2 form needs none", () => {
+    const t1 = run({ forms: [{ name: "P", sections: [{ name: "S", fields: [{ label: "Who", type: "Name", required: true }] }] }] });
+    expect(paths(t1, "needs")).toEqual(["forms[0].duplicate"]);
+    const t2 = run({ forms: [{ name: "K", parent: { id: 5 }, sections: [{ name: "S", fields: [{ label: "Date", type: "Date", required: true }] }] }] });
+    expect(t2.counts.needs + t2.counts.error).toBe(0);
+    const many = one(Array.from({ length: 11 }, (_, i) => ({ label: `F${i}`, type: "Text", duplicate: true, required: i === 0 })));
+    expect(paths(many, "error")).toEqual(["forms[0].duplicate"]);
+  });
+
+  test("labels and section names must differ, as the designer compares them", () => {
+    const c = run({ forms: [{ name: "P", sections: [
+      { name: "About", fields: [{ label: "Who", type: "Name", required: true, duplicate: true }, { label: "Notes", type: "Text" }, { label: "Read this", type: "Label" }] },
+      { name: " about ", fields: [{ label: "notes ", type: "Text Area" }, { label: "Read this", type: "Label" }] },
+    ] }] });
+    expect(paths(c, "error")).toEqual(["forms[0].sections[1].fields[0].label", "forms[0].sections[1].name"]);
+  });
+
+  test("a masked field's options need different values", () => {
+    const c = one([{ label: "Score", type: "Masked Dropdown", options: ["Low|1", "Mid|1", "High|3"] }, { label: "Who", type: "Name", required: true, duplicate: true }]);
+    expect(paths(c, "error")).toEqual(["forms[0].sections[0].fields[0].options"]);
+  });
+
+  test("a Tier 1 form with nothing searchable gets its Quick View field searchable", () => {
+    const c = one([{ label: "Who", type: "Name", required: true, duplicate: true, settings: { searchable: false } }, { label: "Date", type: "Date", settings: { searchable: false } }]);
+    expect(field(c, "Who").settings.searchable).toBe(true);
+    expect(field(c, "Date").settings.searchable).toBe(false);
+    expect(has(c, "warning", /"Who" is searchable/)).toBe(true);
   });
 });

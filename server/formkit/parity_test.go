@@ -17,6 +17,7 @@ type paritySpec struct {
 	Report     string          `json:"report"`
 	DesignFile json.RawMessage `json:"designFile"`
 	ScriptData json.RawMessage `json:"scriptData"`
+	ScriptErr  string          `json:"scriptError"`
 	NoScript   bool            `json:"noScript"`
 }
 
@@ -143,15 +144,13 @@ func TestParitySpecs(t *testing.T) {
 			if c.NoScript {
 				return
 			}
-			if (needs == 0) != (len(c.ScriptData) > 0) {
-				t.Fatalf("questions: %d, but the TypeScript side made a script: %v", needs, len(c.ScriptData) > 0)
-			}
-			if needs > 0 {
-				return
-			}
+			// Compared even with open questions (the tool makes no script then), to cover more cases.
 			data, err := MakeScriptData(comp, true)
-			if err != nil {
-				t.Fatal(err)
+			if c.ScriptErr != "" || err != nil {
+				if err == nil || c.ScriptErr == "" || !strings.HasSuffix(err.Error(), c.ScriptErr) {
+					t.Fatalf("script data: TypeScript failed with %q, Go with %v (questions: %d)", c.ScriptErr, err, needs)
+				}
+				return
 			}
 			if ok, d := sameJSON(t, c.ScriptData, data); !ok {
 				t.Fatalf("script data differs: %s", d)

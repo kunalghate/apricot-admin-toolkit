@@ -75,8 +75,11 @@ Read `references/option-sources.md`, then either:
 
 Write every option in full. "…", "etc." and "other options" are errors.
 
-**Duplicate check.** Mark the fields that identify a record with `"duplicate": true` (for a person, usually
-Name and Date of Birth). If the source doesn't make it clear, propose fields and ask.
+**What Apricot needs to publish a form.** Every form needs a required field (the tool puts one in Quick
+View). A Tier 1 form needs 1 to 10 fields with `"duplicate": true`: the ones that identify a record (for a
+person, usually Name and Date of Birth). If the source doesn't make that clear, propose fields and ask.
+Labels of fields on one form must all differ, and so must section names: for a second "State" or "Email",
+say which one it is ("Mailing State").
 
 ## 4. When options or rules are hidden
 

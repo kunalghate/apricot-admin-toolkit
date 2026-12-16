@@ -367,13 +367,18 @@ function hintFor(p: Problem, field?: SpecField): string {
   const tail = p.path.replace(/\[\d+\]$/, "");
   // Notes explain themselves; the one with something to do is a long form name.
   if (p.level === "warning") return /^forms\[\d+\]\.name$/.test(tail) ? "Use a shorter name." : "";
+  if (/\.sections\[\d+\]\.name$/.test(tail)) return "Rename one of the sections: select its name above the fields.";
+  if (/^forms\[\d+\]\.duplicate$/.test(tail))
+    return p.level === "needs" ? "Select the fields that identify a record, such as Name and Date of Birth, and tick Part of the duplicate check." : "Untick Part of the duplicate check on some fields.";
+  if (/^forms\[\d+\]\.required$/.test(tail)) return "Select the field every record must have, usually the name, and tick Required. It then goes in Quick View.";
+  if (tail.endsWith(".options") && p.level === "error") return "Change the options in the field's settings.";
   if (tail.endsWith(".options")) {
     const proposed = !!field && typeof field.options === "object" && !!field.options && !Array.isArray(field.options) && "proposed" in field.options;
     return proposed ? "Check them in the field's settings, then select Use these options." : "Type them in the field's settings, one per line, then select Use these options.";
   }
   if (tail.endsWith(".parent")) return "Type its Tier 1 form in the form's settings: a form here, or the name or form ID of one in Apricot.";
   if (tail.endsWith(".linkTo")) return "Type the form's name or Apricot form ID in the field's settings.";
-  if (tail.endsWith(".label")) return "Type a label in the field's settings.";
+  if (tail.endsWith(".label")) return "Change the label in the field's settings.";
   if (/^forms\[\d+\]\.name$/.test(tail)) return "Give each form its own name in the form's settings.";
   if (tail.endsWith(".recordName")) return "Pick another record name in the form's settings, or make the field required.";
   if (tail.endsWith(".inputs")) return "Pick the fields it reads in the field's settings.";
