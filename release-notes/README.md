@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.10.0](v0.10.0.md) | 16 December 2026 | Build forms with Claude (Apricot form builder skill), open a design file on the Forms page |
 | [0.9.1](v0.9.1.md) | 2 December 2026 | Attach files: find records by duplicate-check fields |
 | [0.9.0](v0.9.0.md) | 2 December 2026 | Attach files redesigned (one question per step, mapping CSV first), CSV only |
 | [0.8.1](v0.8.1.md) | 1 December 2026 | Forms (Alpha) on the Home page |
