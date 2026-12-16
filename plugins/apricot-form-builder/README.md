@@ -28,11 +28,15 @@ update later: `/plugin marketplace update apricot-admin-toolkit`.
 **claude.ai (and the Claude desktop app)**
 
 1. Download `apricot-form-builder.zip` from the
-   [latest release](https://github.com/kunalghate/apricot-admin-toolkit/releases/latest).
-2. In Claude, open Settings > Capabilities, and check that code execution is on.
-3. Under Skills, select Upload skill, and pick the zip. Don't unzip it.
+   [latest release](https://github.com/kunalghate/apricot-admin-toolkit/releases/latest). Don't unzip it.
+2. Check that code execution is on: Settings > Capabilities, "Code execution and file creation" (on a
+   Team or Enterprise plan, an owner turns on code execution and skills for the organization).
+3. Open your skills: in claude.ai, [claude.ai/customize/skills](https://claude.ai/customize/skills); in
+   the desktop app, Customize in the sidebar, then Skills.
+4. Select Add, then Upload skill, and pick the zip. Then turn the skill on in the list.
 
-For a team or enterprise plan, an owner can add it for everyone in the organization settings.
+On a Team or Enterprise plan, you can share the skill with colleagues from its page (Share), or an owner
+can add it for the whole organization.
 
 ## Use
 
