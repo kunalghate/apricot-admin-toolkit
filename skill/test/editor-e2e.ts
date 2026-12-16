@@ -23,18 +23,31 @@ await page.goto("file://" + file);
 await page.evaluate(() => { (window as any).__copied = ""; navigator.clipboard.writeText = async (t: string) => { (window as any).__copied = t; }; });
 const text = () => page.evaluate(() => document.body.innerText);
 const clickCard = (label: string) => page.evaluate((l) => ([...document.querySelectorAll(".card")].find((c) => (c as HTMLElement).innerText.split("\n")[0]!.replace("*", "") === l) as HTMLElement).click(), label);
-const clickButton = (label: string) => page.evaluate((l) => ([...document.querySelectorAll("button")].find((b) => b.innerText.trim() === l) as HTMLButtonElement).click(), label);
+const clickButton = async (label: string) => { await page.evaluate((l) => ([...document.querySelectorAll("button")].find((b) => b.innerText.trim() === l) as HTMLButtonElement).click(), label); await new Promise((r) => setTimeout(r, 100)); };
 const rowLabels = (row: number) => page.evaluate((r) => [...document.querySelectorAll(".section")[0]!.querySelectorAll(".row")[r]!.querySelectorAll(".card .label")].map((x) => (x as HTMLElement).innerText.replace("*", "")), row);
 
+const panelLabel = () => page.evaluate(() => (document.querySelector(".panel input") as HTMLInputElement | null)?.value ?? null);
+const press = async (key: "Escape") => { await page.keyboard.press(key); await new Promise((r) => setTimeout(r, 50)); };
 ok(/2 questions/.test(await text()), "the page shows 2 questions");
-ok(await page.evaluate(() => ([...document.querySelectorAll("button")].find((b) => b.innerText === "Copy the script") as HTMLButtonElement).disabled), "Copy the script waits for the answers");
+ok(!(await page.$(".panel")), "the settings panel starts closed");
+await clickButton("Get the script");
+ok(await page.evaluate(() => ([...document.querySelectorAll(".dialog button")].find((b) => (b as HTMLElement).innerText === "Copy the script") as HTMLButtonElement).disabled), "Copy the script waits for the answers");
+await press("Escape");
+ok(!(await page.$(".dialog")), "Esc closes the script dialog");
 
-await clickCard("Preferred Language");
+// The questions walk: each answer moves on to the next question.
+await page.evaluate(() => (document.querySelector("button.pill.amber") as HTMLElement).click());
+ok(/Question 1 of 2/.test(await text()), "the walk starts at question 1 of 2");
+ok((await panelLabel()) === "Preferred Language", `the walk opens the field with the question (${await panelLabel()})`);
+ok(/Type them in the field's settings/.test(await text()) && !/Ask the user|the spec|"options"/.test(await text()), "questions are worded for people, not for Claude");
 await page.type(".opts-edit textarea", "English\nSpanish\nVietnamese");
 await clickButton("Use these options");
-await clickCard("State of Residence");
+ok(/Question 1 of 1/.test(await text()) && (await panelLabel()) === "State of Residence", `after an answer the walk shows the next question (${await panelLabel()})`);
 await clickButton("Use these options");
+ok(!(await page.$(".walk")), "the walk ends when every question is answered");
 ok(/Ready/.test(await text()) && !/question/.test((await text()).split("\n").slice(0, 6).join(" ")), "after the answers the page says Ready");
+await press("Escape");
+ok(!(await page.$(".panel")), "Esc closes the settings panel");
 
 // Drag Email to the left of Phone.
 await page.setDragInterception(true);
@@ -56,12 +69,36 @@ await addr.dragAndDrop(gap).catch(() => {});
 const lastRow = await page.evaluate(() => { const rows = document.querySelectorAll(".section")[0]!.querySelectorAll(".row"); return (rows[rows.length - 1] as HTMLElement).innerText.split("\n")[0]; });
 ok(/Client Name/.test(lastRow ?? ""), `Client Name moved to a new last row (${lastRow})`);
 
+await clickButton("Get the script");
 await clickButton("Copy the script");
 const script: string = await page.evaluate(() => (window as any).__copied);
 ok(script.startsWith("// Apricot form builder"), "the script is copied");
+await press("Escape");
+await page.click("button[aria-label=More]");
 await clickButton("Copy the spec for Claude");
 const spec = JSON.parse(await page.evaluate(() => (window as any).__copied));
 ok(JSON.stringify(spec.forms[0].sections[0].rows[3][0].options) === JSON.stringify(["English", "Spanish", "Vietnamese"]), "the spec for Claude has the answered options");
+
+// Screen sizes: beside the form when wide, over it at half screen, a sheet from the bottom on a phone.
+// A six-field row wraps, marked as one row, only when it doesn't fit.
+const wide = structuredClone(EXAMPLES.tier1) as any;
+wide.forms[0].sections[0].rows.splice(1, 0, ["Street", "City", "State", "Zip", "County", "Country"].map((l) => ({ label: l, type: "Text" })));
+const file2 = join(dir, "wide.html");
+writeFileSync(file2, tpl.replace("/*__SPEC__*/null", JSON.stringify(wide)));
+const sizes = await browser.newPage();
+sizes.on("pageerror", (e) => errors.push(String(e)));
+for (const [w, mode] of [[1400, "beside"], [760, "over"], [420, "sheet"]] as const) {
+  await sizes.setViewport({ width: w, height: 900 });
+  await sizes.goto("file://" + file2);
+  const wrapped = await sizes.evaluate(() => document.querySelectorAll(".row.wrapped").length);
+  ok(w === 1400 ? wrapped === 0 : wrapped >= 1, `${w} px: the six-field row ${w === 1400 ? "stays on one line" : "wraps and is marked as one row"} (${wrapped})`);
+  const before = await sizes.evaluate(() => document.querySelector(".canvas")!.getBoundingClientRect().width);
+  ok(before >= w - 2, `${w} px: with settings closed the form has the whole width (${Math.round(before)})`);
+  await sizes.evaluate(() => (document.querySelector(".card") as HTMLElement).click());
+  const g = await sizes.evaluate(() => { const c = document.querySelector(".canvas")!.getBoundingClientRect(); const p = document.querySelector(".panel")!.getBoundingClientRect(); return { canvas: c.width, pLeft: p.left, pTop: p.top, pWidth: p.width, cRight: c.right, cTop: c.top }; });
+  const got = g.pWidth >= w - 2 && g.pTop > g.cTop + 50 ? "sheet" : g.canvas >= w - 2 ? "over" : g.cRight <= g.pLeft + 1 ? "beside" : "?";
+  ok(got === mode, `${w} px: settings open ${mode} the form (${got})`);
+}
 ok(errors.length === 0, `no page errors ${errors.join("; ")}`);
 
 // The copied script works.

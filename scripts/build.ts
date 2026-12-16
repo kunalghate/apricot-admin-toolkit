@@ -84,6 +84,7 @@ if (!currentOnly) {
 
   // The form builder skill for claude.ai: the committed skill folder, zipped. Stops if it's out of date.
   run([process.execPath, "scripts/build-skill.ts", "--check"]);
-  run(["zip", "-qr", join("..", "..", "..", "dist", "out", "apricot-form-builder.zip"), "apricot-form-builder", "-x", "*.DS_Store"], { cwd: "plugins/apricot-form-builder/skills" });
+  // claude.ai runs skills on Linux: the Mac and Windows programs stay out (same as build-skill.ts).
+  run(["zip", "-qr", join("..", "..", "..", "dist", "out", "apricot-form-builder.zip"), "apricot-form-builder", "-x", "*.DS_Store", "-x", "*/bin/apricot-forms-darwin-*", "-x", "*/bin/apricot-forms-windows-*"], { cwd: "plugins/apricot-form-builder/skills" });
   console.log("✓ dist/out/apricot-form-builder.zip");
 }
