@@ -1,5 +1,6 @@
 // Builds the small single-file programs users download.
 //   bun run build            → all platforms, plus the zip/tar.gz files for a release in dist/out
+//                              (and apricot-form-builder.zip, the Claude skill for claude.ai)
 //   bun run build --current  → only this computer's platform (quick local test)
 //
 // 1. Bun builds the screens (React + Tailwind) into server/web/dist.
@@ -80,4 +81,9 @@ if (!currentOnly) {
     console.log(`✓ dist/out/${t.pack}  (${(Bun.file(`dist/out/${t.pack}`).size / 1024 / 1024).toFixed(1)} MB)`);
   }
   rmSync("dist/pkg", { recursive: true, force: true });
+
+  // The form builder skill for claude.ai: the committed skill folder, zipped. Stops if it's out of date.
+  run([process.execPath, "scripts/build-skill.ts", "--check"]);
+  run(["zip", "-qr", join("..", "..", "..", "dist", "out", "apricot-form-builder.zip"), "apricot-form-builder", "-x", "*.DS_Store"], { cwd: "plugins/apricot-form-builder/skills" });
+  console.log("✓ dist/out/apricot-form-builder.zip");
 }

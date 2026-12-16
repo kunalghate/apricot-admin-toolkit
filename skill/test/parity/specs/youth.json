@@ -1,0 +1,60 @@
+{
+  "forms": [
+    {
+      "name": "Youth Program Registration",
+      "description": "Recreated from the BrightPath Youth Program Registration screenshot",
+      "recordName": "Participant Name",
+      "sections": [
+        {
+          "name": "Participant",
+          "rows": [
+            [ { "label": "Participant Name", "type": "Name", "required": true, "duplicate": true, "source": "separate First Name and Last Name boxes" },
+              { "label": "Date of Birth", "type": "Date", "required": true, "duplicate": true } ],
+            [ { "label": "Grade", "type": "Dropdown",
+                "options": { "proposed": ["Pre-K", "Kindergarten", "1st grade", "2nd grade", "3rd grade", "4th grade", "5th grade", "6th grade", "7th grade", "8th grade", "9th grade", "10th grade", "11th grade", "12th grade"], "from": "US K-12 grade levels (suggested; the list is hidden in the screenshot)" } },
+              { "label": "School", "type": "Dropdown", "options": { "unknown": true, "note": "The organization's school list; the screenshot shows only one chosen value" } },
+              { "label": "T-Shirt Size", "type": "Dropdown", "options": "unknown" } ]
+          ]
+        },
+        {
+          "name": "Parent / Guardian",
+          "rows": [
+            [ { "label": "Guardian Name", "type": "Name", "required": true },
+              { "label": "Relationship", "type": "Dropdown",
+                "options": { "proposed": ["Parent", "Legal guardian", "Grandparent", "Aunt or uncle", "Sibling", "Other"], "from": "Suggested family relationships (the list is hidden in the screenshot)" } } ],
+            [ { "label": "Phone", "type": "Phone", "required": true },
+              { "label": "Email", "type": "Email" } ]
+          ]
+        },
+        {
+          "name": "Program",
+          "rows": [
+            [ { "label": "Programs of interest (check all that apply)", "type": "Checkbox", "options": ["Tutoring", "Sports", "Arts", "Coding Club"] } ],
+            [ { "label": "If returning, how satisfied were you last year?", "type": "Likert Scale",
+                "options": ["1 star|1", "2 stars|2", "3 stars|3", "4 stars|4", "5 stars|5"],
+                "source": "5-star rating",
+                "note": "Shows 5 stars in the screenshot; check how Apricot displays it" },
+              { "label": "Photo release", "type": "Radio Button", "required": true, "options": ["Yes", "No"] } ],
+            [ { "label": "Allergies or medical notes", "type": "Multi-Line" } ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Emergency Contact",
+      "parent": "Youth Program Registration",
+      "description": "One record per emergency contact (the screenshot's Emergency Contacts table)",
+      "recordName": "Contact Name",
+      "sections": [
+        {
+          "name": "Emergency Contacts",
+          "rows": [
+            [ { "label": "Contact Name", "type": "Name", "required": true, "duplicate": true },
+              { "label": "Phone", "type": "Phone" },
+              { "label": "Relationship to participant", "type": "Text", "source": "table column: free text" } ]
+          ]
+        }
+      ]
+    }
+  ]
+}

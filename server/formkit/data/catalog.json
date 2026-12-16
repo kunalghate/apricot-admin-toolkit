@@ -1,0 +1,3655 @@
+{
+ "types": [
+  {
+   "id": 1,
+   "label": "Text",
+   "group": "Text and numbers",
+   "use": "One line of text.",
+   "aliases": [
+    "text",
+    "short text",
+    "single line",
+    "single line text",
+    "text box",
+    "textbox",
+    "input",
+    "string",
+    "short answer",
+    "free text"
+   ]
+  },
+  {
+   "id": 4,
+   "label": "Multi-Line",
+   "group": "Text and numbers",
+   "use": "Several lines of text.",
+   "aliases": [
+    "long text",
+    "paragraph",
+    "textarea",
+    "text area",
+    "multi line",
+    "multiline",
+    "notes",
+    "comments",
+    "long answer",
+    "rich text",
+    "memo"
+   ]
+  },
+  {
+   "id": 3,
+   "label": "Append Only",
+   "group": "Text and numbers",
+   "use": "A text log: people add to it, nobody changes what's there.",
+   "aliases": [
+    "append",
+    "log",
+    "running notes",
+    "case notes log",
+    "journal"
+   ]
+  },
+  {
+   "id": 2,
+   "label": "Numeric",
+   "group": "Text and numbers",
+   "use": "A whole number.",
+   "aliases": [
+    "number",
+    "integer",
+    "numeric",
+    "count",
+    "whole number",
+    "spinner",
+    "stepper"
+   ]
+  },
+  {
+   "id": 13,
+   "label": "Decimal",
+   "group": "Text and numbers",
+   "use": "A number with decimals.",
+   "aliases": [
+    "decimal",
+    "float",
+    "double",
+    "percentage",
+    "percent"
+   ]
+  },
+  {
+   "id": 14,
+   "label": "Currency",
+   "group": "Text and numbers",
+   "use": "An amount of money.",
+   "aliases": [
+    "currency",
+    "money",
+    "amount",
+    "dollar",
+    "price",
+    "cost"
+   ]
+  },
+  {
+   "id": 11,
+   "label": "Email",
+   "group": "Text and numbers",
+   "use": "An email address.",
+   "aliases": [
+    "email",
+    "e-mail",
+    "email address"
+   ]
+  },
+  {
+   "id": 19,
+   "label": "Phone",
+   "group": "Text and numbers",
+   "use": "A phone number.",
+   "aliases": [
+    "phone",
+    "telephone",
+    "phone number",
+    "mobile",
+    "cell",
+    "tel"
+   ]
+  },
+  {
+   "id": 7,
+   "label": "Website",
+   "group": "Text and numbers",
+   "use": "A web address.",
+   "aliases": [
+    "website",
+    "url",
+    "web address",
+    "link url",
+    "web link"
+   ]
+  },
+  {
+   "id": 16,
+   "label": "Social Security Number",
+   "group": "Text and numbers",
+   "use": "A Social Security number, shown masked.",
+   "aliases": [
+    "ssn",
+    "social security number",
+    "social security",
+    "tax id"
+   ]
+  },
+  {
+   "id": 17,
+   "label": "Date",
+   "group": "Dates and places",
+   "use": "A date with a calendar picker.",
+   "aliases": [
+    "date",
+    "date picker",
+    "calendar",
+    "dob",
+    "date of birth",
+    "birthdate"
+   ]
+  },
+  {
+   "id": 92,
+   "label": "Dropdown Date",
+   "group": "Dates and places",
+   "use": "A date picked as month, day and year dropdowns.",
+   "aliases": [
+    "dropdown date",
+    "date dropdowns",
+    "month day year"
+   ]
+  },
+  {
+   "id": 30,
+   "label": "Time",
+   "group": "Dates and places",
+   "use": "A time of day.",
+   "aliases": [
+    "time",
+    "time picker",
+    "clock"
+   ]
+  },
+  {
+   "id": 32,
+   "label": "Scheduler",
+   "group": "Dates and places",
+   "use": "An appointment with start and end times.",
+   "aliases": [
+    "scheduler",
+    "appointment",
+    "calendar event",
+    "booking"
+   ],
+   "setup": "Calendar groups and resources, if used, are set in Apricot."
+  },
+  {
+   "id": 5,
+   "label": "Name",
+   "group": "Dates and places",
+   "use": "A person's name in parts (first, middle, last).",
+   "aliases": [
+    "name",
+    "full name",
+    "person name",
+    "client name"
+   ]
+  },
+  {
+   "id": 6,
+   "label": "Address",
+   "group": "Dates and places",
+   "use": "Street address lines only.",
+   "aliases": [
+    "address lines",
+    "street address",
+    "street"
+   ]
+  },
+  {
+   "id": 69,
+   "label": "Address Lookup",
+   "group": "Dates and places",
+   "use": "A full US address (street, city, state, zip, county) with lookup and map.",
+   "aliases": [
+    "address",
+    "address lookup",
+    "mailing address",
+    "home address",
+    "us address",
+    "location"
+   ]
+  },
+  {
+   "id": 75,
+   "label": "Address Global Lookup",
+   "group": "Dates and places",
+   "use": "An address anywhere in the world, with lookup.",
+   "aliases": [
+    "global address",
+    "international address",
+    "address global lookup"
+   ]
+  },
+  {
+   "id": 100,
+   "label": "Universal Address Lookup",
+   "group": "Dates and places",
+   "use": "An address in a chosen region, with the parts you pick.",
+   "aliases": [
+    "universal address",
+    "universal address lookup"
+   ]
+  },
+  {
+   "id": 8,
+   "label": "State",
+   "group": "Dates and places",
+   "use": "A US state.",
+   "aliases": [
+    "state",
+    "us state",
+    "province"
+   ]
+  },
+  {
+   "id": 9,
+   "label": "Zip",
+   "group": "Dates and places",
+   "use": "A US zip code.",
+   "aliases": [
+    "zip",
+    "zip code",
+    "postal code",
+    "postcode"
+   ]
+  },
+  {
+   "id": 22,
+   "label": "Dropdown",
+   "group": "Choices",
+   "use": "Pick one option from a list.",
+   "aliases": [
+    "dropdown",
+    "drop down",
+    "select",
+    "picklist",
+    "pick list",
+    "combobox",
+    "combo box",
+    "single select",
+    "choice",
+    "list"
+   ]
+  },
+  {
+   "id": 23,
+   "label": "Multi-Select Dropdown",
+   "group": "Choices",
+   "use": "Pick several options from a dropdown list.",
+   "aliases": [
+    "multi select",
+    "multiselect",
+    "multi-select",
+    "multiple select",
+    "tags",
+    "chips",
+    "multi select dropdown",
+    "multi picklist"
+   ]
+  },
+  {
+   "id": 24,
+   "label": "Radio Button",
+   "group": "Choices",
+   "use": "Pick one option, all shown as buttons.",
+   "aliases": [
+    "radio",
+    "radio button",
+    "radio buttons",
+    "radio group",
+    "single choice",
+    "option buttons",
+    "yes no",
+    "yes/no",
+    "toggle",
+    "switch",
+    "segmented control",
+    "choose one",
+    "pick one",
+    "single choice radio"
+   ]
+  },
+  {
+   "id": 26,
+   "label": "Checkbox",
+   "group": "Choices",
+   "use": "Tick any number of options, all shown. One option makes a single tick box.",
+   "aliases": [
+    "checkbox",
+    "checkboxes",
+    "check box",
+    "check boxes",
+    "tick box",
+    "tick boxes",
+    "checklist",
+    "multiple choice",
+    "select all that apply",
+    "check all that apply",
+    "tick all that apply"
+   ]
+  },
+  {
+   "id": 76,
+   "label": "Masked Dropdown",
+   "group": "Choices",
+   "use": "A dropdown whose stored values are hidden from the people filling it in.",
+   "aliases": [
+    "masked dropdown",
+    "scored dropdown",
+    "hidden value dropdown"
+   ]
+  },
+  {
+   "id": 77,
+   "label": "Masked Radio Button",
+   "group": "Choices",
+   "use": "Radio buttons whose stored values are hidden from the people filling them in.",
+   "aliases": [
+    "masked radio",
+    "masked radio button",
+    "scored radio",
+    "hidden value radio"
+   ]
+  },
+  {
+   "id": 62,
+   "label": "Likert Scale",
+   "group": "Choices",
+   "use": "A rating scale; each answer stores a number (\"Agree|3\").",
+   "aliases": [
+    "likert",
+    "likert scale",
+    "rating",
+    "rating scale",
+    "scale",
+    "star rating",
+    "stars",
+    "slider",
+    "satisfaction",
+    "score",
+    "nps",
+    "agreement scale"
+   ]
+  },
+  {
+   "id": 31,
+   "label": "Milestones/Goals",
+   "group": "Choices",
+   "use": "Progress on a goal: up to 10 levels, stored as 10 down to 1.",
+   "aliases": [
+    "milestones",
+    "goals",
+    "milestones/goals",
+    "goal progress",
+    "progress"
+   ]
+  },
+  {
+   "id": 88,
+   "label": "User List",
+   "group": "Choices",
+   "use": "Pick an Apricot user (staff member).",
+   "aliases": [
+    "user list",
+    "user",
+    "staff",
+    "staff picker",
+    "assigned to",
+    "case manager",
+    "worker",
+    "owner"
+   ]
+  },
+  {
+   "id": 101,
+   "label": "Smart List",
+   "group": "Choices",
+   "use": "A list Apricot fills from a preset (programs, sites, users…).",
+   "aliases": [
+    "smart list"
+   ],
+   "setup": "Pick the preset in Apricot after creating the form."
+  },
+  {
+   "id": 45,
+   "label": "Calculation (+) Add",
+   "group": "Calculations",
+   "use": "Adds two or more number fields.",
+   "aliases": [
+    "add",
+    "sum",
+    "total",
+    "calculation add",
+    "plus"
+   ]
+  },
+  {
+   "id": 46,
+   "label": "Calculation (-) Subtract",
+   "group": "Calculations",
+   "use": "Subtracts one number field from another.",
+   "aliases": [
+    "subtract",
+    "difference",
+    "minus",
+    "calculation subtract"
+   ]
+  },
+  {
+   "id": 47,
+   "label": "Calculation (×) Multiply",
+   "group": "Calculations",
+   "use": "Multiplies two or more number fields.",
+   "aliases": [
+    "multiply",
+    "product",
+    "times",
+    "calculation multiply"
+   ]
+  },
+  {
+   "id": 48,
+   "label": "Calculation (÷) Divide",
+   "group": "Calculations",
+   "use": "Divides one number field by another.",
+   "aliases": [
+    "divide",
+    "ratio",
+    "division",
+    "calculation divide"
+   ]
+  },
+  {
+   "id": 68,
+   "label": "Calculation Round",
+   "group": "Calculations",
+   "use": "Rounds a number field.",
+   "aliases": [
+    "round",
+    "rounding",
+    "calculation round"
+   ],
+   "setup": "Pick the rounding function in Apricot after creating the form."
+  },
+  {
+   "id": 56,
+   "label": "Calculation Date After",
+   "group": "Calculations",
+   "use": "A date some time after another date field.",
+   "aliases": [
+    "date after",
+    "due date",
+    "follow up date",
+    "calculation date after"
+   ]
+  },
+  {
+   "id": 57,
+   "label": "Calculation Date Before",
+   "group": "Calculations",
+   "use": "A date some time before another date field.",
+   "aliases": [
+    "date before",
+    "calculation date before"
+   ]
+  },
+  {
+   "id": 58,
+   "label": "Calculation Date Difference",
+   "group": "Calculations",
+   "use": "The time between two date fields (days, months, years).",
+   "aliases": [
+    "date difference",
+    "age",
+    "duration",
+    "days between",
+    "length of stay",
+    "calculation date difference"
+   ]
+  },
+  {
+   "id": 93,
+   "label": "Calculation Time Difference",
+   "group": "Calculations",
+   "use": "The time between two time fields.",
+   "aliases": [
+    "time difference",
+    "hours",
+    "duration time",
+    "calculation time difference"
+   ]
+  },
+  {
+   "id": 38,
+   "label": "Link",
+   "group": "Links and automation",
+   "use": "Connects this record to records on another form.",
+   "aliases": [
+    "link",
+    "relationship",
+    "lookup",
+    "reference",
+    "related record",
+    "linked record"
+   ],
+   "setup": "Needs the form it links to."
+  },
+  {
+   "id": 64,
+   "label": "Auto Populate",
+   "group": "Links and automation",
+   "use": "Copies a field from a linked record.",
+   "aliases": [
+    "auto populate",
+    "autopopulate",
+    "auto fill",
+    "copied field"
+   ],
+   "setup": "Needs a Link on this form and the field to copy, picked in Apricot."
+  },
+  {
+   "id": 49,
+   "label": "Dynamic Dropdown",
+   "group": "Links and automation",
+   "use": "A dropdown filled from another form's records, through a query.",
+   "aliases": [
+    "dynamic dropdown",
+    "dependent dropdown",
+    "cascading dropdown",
+    "record dropdown"
+   ],
+   "setup": "Needs a form and a saved query in Apricot."
+  },
+  {
+   "id": 50,
+   "label": "Dynamic Checkboxes",
+   "group": "Links and automation",
+   "use": "Checkboxes filled from another form's records, through a query.",
+   "aliases": [
+    "dynamic checkboxes",
+    "record checkboxes"
+   ],
+   "setup": "Needs a form and a saved query in Apricot."
+  },
+  {
+   "id": 89,
+   "label": "Dynamic Number",
+   "group": "Links and automation",
+   "use": "A number Apricot fills from a query.",
+   "aliases": [
+    "dynamic number",
+    "query number"
+   ],
+   "setup": "Needs a saved query in Apricot."
+  },
+  {
+   "id": 91,
+   "label": "Dynamic Text",
+   "group": "Links and automation",
+   "use": "Text Apricot fills from a query.",
+   "aliases": [
+    "dynamic text",
+    "query text"
+   ],
+   "setup": "Needs a saved query in Apricot."
+  },
+  {
+   "id": 40,
+   "label": "Email Trigger",
+   "group": "Links and automation",
+   "use": "Sends an email when a record is saved.",
+   "aliases": [
+    "email trigger",
+    "notification",
+    "email alert",
+    "send email"
+   ],
+   "setup": "Set the recipients and message in Apricot after creating the form."
+  },
+  {
+   "id": 67,
+   "label": "User Creation",
+   "group": "Links and automation",
+   "use": "Makes an Apricot user from the record.",
+   "aliases": [
+    "user creation",
+    "create user",
+    "portal user"
+   ],
+   "setup": "Pick the user template in Apricot after creating the form."
+  },
+  {
+   "id": 70,
+   "label": "Record Lock",
+   "group": "Links and automation",
+   "use": "Locks the record once it's saved.",
+   "aliases": [
+    "record lock",
+    "lock",
+    "lock record",
+    "finalize"
+   ],
+   "setup": "Set who can unlock it in Apricot after creating the form."
+  },
+  {
+   "id": 27,
+   "label": "Label",
+   "group": "Other",
+   "use": "Text on the form that holds no value: a heading, instructions or a note.",
+   "aliases": [
+    "label",
+    "heading",
+    "header",
+    "instructions",
+    "static text",
+    "description",
+    "note",
+    "help text",
+    "paragraph text",
+    "divider",
+    "section header",
+    "display text"
+   ]
+  },
+  {
+   "id": 28,
+   "label": "Label (HTML)",
+   "group": "Other",
+   "use": "Formatted text (HTML) that holds no value.",
+   "aliases": [
+    "html",
+    "label html",
+    "rich label",
+    "formatted text",
+    "html block"
+   ]
+  },
+  {
+   "id": 29,
+   "label": "Attach Doc",
+   "group": "Other",
+   "use": "One uploaded file.",
+   "aliases": [
+    "file",
+    "file upload",
+    "upload",
+    "attachment",
+    "attach doc",
+    "document",
+    "attach file"
+   ]
+  },
+  {
+   "id": 102,
+   "label": "Attach Docs - Multiple",
+   "group": "Other",
+   "use": "Several uploaded files.",
+   "aliases": [
+    "multiple files",
+    "attach docs multiple",
+    "multi file",
+    "files",
+    "attachments"
+   ]
+  },
+  {
+   "id": 72,
+   "label": "Image",
+   "group": "Other",
+   "use": "A picture, shown on the record.",
+   "aliases": [
+    "image",
+    "photo",
+    "picture",
+    "headshot"
+   ]
+  },
+  {
+   "id": 61,
+   "label": "Signature",
+   "group": "Other",
+   "use": "A signature drawn or typed on the record.",
+   "aliases": [
+    "signature",
+    "sign",
+    "e-signature",
+    "esignature",
+    "signature pad"
+   ]
+  }
+ ],
+ "settings": {
+  "1": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "field-width",
+    "kind": "text",
+    "label": "Field Width",
+    "default": ""
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "char_limit",
+    "kind": "number",
+    "label": "Character Limit",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "text",
+    "label": "Hint",
+    "default": ""
+   }
+  ],
+  "2": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "text",
+    "label": "Hint",
+    "default": ""
+   }
+  ],
+  "3": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "field-width",
+    "kind": "text",
+    "label": "Field Width",
+    "default": ""
+   },
+   {
+    "property": "char_limit",
+    "kind": "text",
+    "label": "Character Limit",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "text",
+    "label": "Hint",
+    "default": "Enter New Text"
+   }
+  ],
+  "4": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "field_width",
+    "kind": "text",
+    "label": "Field Width",
+    "default": ""
+   },
+   {
+    "property": "word_limit",
+    "kind": "number",
+    "label": "Word Limit",
+    "default": ""
+   },
+   {
+    "property": "char_limit",
+    "kind": "number",
+    "label": "Character Limit",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "textarea",
+    "label": "Hint",
+    "default": "Notes"
+   }
+  ],
+  "5": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "display_style",
+    "kind": "radio",
+    "label": "Display Style",
+    "default": "auto",
+    "choices": [
+     {
+      "value": "auto",
+      "label": "Auto"
+     },
+     {
+      "value": "first",
+      "label": "First Last"
+     },
+     {
+      "value": "last",
+      "label": "Last, First"
+     }
+    ]
+   }
+  ],
+  "6": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "7": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "8": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "display_style",
+    "kind": "select",
+    "label": "Display Style",
+    "default": "masked",
+    "choices": [
+     {
+      "value": "masked",
+      "label": "Numeric"
+     },
+     {
+      "value": "masked_char",
+      "label": "Mixed"
+     }
+    ]
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "9": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "11": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "13": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "text",
+    "label": "Hint",
+    "default": ""
+   }
+  ],
+  "14": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "hint",
+    "kind": "text",
+    "label": "Hint",
+    "default": ""
+   },
+   {
+    "property": "money_type",
+    "kind": "select",
+    "label": "Format",
+    "default": "US",
+    "choices": [
+     {
+      "value": "US",
+      "label": "Dollars ($)"
+     },
+     {
+      "value": "UK",
+      "label": "Pounds (£)"
+     }
+    ]
+   }
+  ],
+  "16": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "17": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_date",
+    "kind": "checkbox",
+    "label": "Default to current date",
+    "default": 0
+   },
+   {
+    "property": "earliest_allowed",
+    "kind": "select",
+    "label": "Earliest Allowed Date",
+    "default": "any",
+    "choices": [
+     {
+      "value": "any",
+      "label": "Any"
+     },
+     {
+      "value": "today",
+      "label": "Today"
+     },
+     {
+      "value": "custom",
+      "label": "Custom"
+     }
+    ]
+   },
+   {
+    "property": "earliest_custom_date",
+    "kind": "text",
+    "label": "Earliest Custom Date",
+    "default": ""
+   },
+   {
+    "property": "latest_allowed",
+    "kind": "select",
+    "label": "Latest Allowed Date",
+    "default": "any",
+    "choices": [
+     {
+      "value": "any",
+      "label": "Any"
+     },
+     {
+      "value": "today",
+      "label": "Today"
+     },
+     {
+      "value": "custom",
+      "label": "Custom"
+     }
+    ]
+   },
+   {
+    "property": "latest_custom_date",
+    "kind": "text",
+    "label": "Latest Custom Date",
+    "default": ""
+   },
+   {
+    "property": "allow_edit",
+    "kind": "checkbox",
+    "label": "Allow Any Date in Edit of Existing Records",
+    "default": 1
+   }
+  ],
+  "19": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "phone_type",
+    "kind": "select",
+    "label": "Format",
+    "default": "Global",
+    "choices": [
+     {
+      "value": "US",
+      "label": "US"
+     },
+     {
+      "value": "Global",
+      "label": "Global"
+     }
+    ]
+   }
+  ],
+  "22": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "23": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "24": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "clear_selection_enabled",
+    "kind": "checkbox",
+    "label": "Allow Clear Selection",
+    "default": 0
+   }
+  ],
+  "26": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "27": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   }
+  ],
+  "28": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   }
+  ],
+  "29": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ],
+  "30": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "time_type",
+    "kind": "select",
+    "label": "Time Format",
+    "default": "12",
+    "choices": [
+     {
+      "value": "12",
+      "label": "12 Time"
+     },
+     {
+      "value": "24",
+      "label": "24 Time"
+     }
+    ]
+   },
+   {
+    "property": "show_now",
+    "kind": "checkbox",
+    "label": "Show Now Button",
+    "default": 0
+   },
+   {
+    "property": "default_to_now",
+    "kind": "checkbox",
+    "label": "Default to Current Time",
+    "default": 0
+   }
+  ],
+  "31": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "32": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other Attendees",
+    "default": 0
+   },
+   {
+    "property": "allow_location",
+    "kind": "checkbox",
+    "label": "Allow Location",
+    "default": 0
+   },
+   {
+    "property": "allow_description",
+    "kind": "checkbox",
+    "label": "Allow Details",
+    "default": 0
+   },
+   {
+    "property": "time_type",
+    "kind": "select",
+    "label": "Time Format",
+    "default": "24",
+    "choices": [
+     {
+      "value": "12",
+      "label": "12 Time"
+     },
+     {
+      "value": "24",
+      "label": "24 Time"
+     }
+    ]
+   },
+   {
+    "property": "exchange_calendar_group_ids",
+    "kind": "text",
+    "label": "Exchange Calendar Group IDs",
+    "default": ""
+   },
+   {
+    "property": "exchange_calendar_resource_ids",
+    "kind": "text",
+    "label": "Exchange Calendar Resource IDs",
+    "default": ""
+   }
+  ],
+  "38": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "target_form_guid",
+    "kind": "hidden",
+    "label": "target form guid",
+    "default": ""
+   },
+   {
+    "property": "target_field_guid",
+    "kind": "hidden",
+    "label": "target field guid",
+    "default": ""
+   },
+   {
+    "property": "link_to",
+    "kind": "select",
+    "label": "Link To",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "allowed_base_links",
+    "kind": "select",
+    "label": "Allowed Base Links",
+    "default": "1",
+    "choices": [
+     {
+      "value": "0",
+      "label": "Many"
+     },
+     {
+      "value": "1",
+      "label": "1"
+     },
+     {
+      "value": "2",
+      "label": "2"
+     },
+     {
+      "value": "3",
+      "label": "3"
+     },
+     {
+      "value": "4",
+      "label": "4"
+     },
+     {
+      "value": "5",
+      "label": "5"
+     },
+     {
+      "value": "6",
+      "label": "6"
+     },
+     {
+      "value": "7",
+      "label": "7"
+     },
+     {
+      "value": "8",
+      "label": "8"
+     },
+     {
+      "value": "9",
+      "label": "9"
+     },
+     {
+      "value": "10",
+      "label": "10"
+     },
+     {
+      "value": "15",
+      "label": "15"
+     },
+     {
+      "value": "20",
+      "label": "20"
+     },
+     {
+      "value": "25",
+      "label": "25"
+     },
+     {
+      "value": "30",
+      "label": "30"
+     }
+    ]
+   },
+   {
+    "property": "allowed_target_links",
+    "kind": "select",
+    "label": "Allowed Target Links",
+    "default": "1",
+    "choices": [
+     {
+      "value": "0",
+      "label": "Many"
+     },
+     {
+      "value": "1",
+      "label": "1"
+     },
+     {
+      "value": "2",
+      "label": "2"
+     },
+     {
+      "value": "3",
+      "label": "3"
+     },
+     {
+      "value": "4",
+      "label": "4"
+     },
+     {
+      "value": "5",
+      "label": "5"
+     },
+     {
+      "value": "6",
+      "label": "6"
+     },
+     {
+      "value": "7",
+      "label": "7"
+     },
+     {
+      "value": "8",
+      "label": "8"
+     },
+     {
+      "value": "9",
+      "label": "9"
+     },
+     {
+      "value": "10",
+      "label": "10"
+     },
+     {
+      "value": "15",
+      "label": "15"
+     },
+     {
+      "value": "20",
+      "label": "20"
+     },
+     {
+      "value": "25",
+      "label": "25"
+     },
+     {
+      "value": "30",
+      "label": "30"
+     }
+    ]
+   },
+   {
+    "property": "page_limit",
+    "kind": "select",
+    "label": "Number of Links per page",
+    "default": "5",
+    "choices": [
+     {
+      "value": "5",
+      "label": "5"
+     },
+     {
+      "value": "10",
+      "label": "10"
+     },
+     {
+      "value": "15",
+      "label": "15"
+     },
+     {
+      "value": "20",
+      "label": "20"
+     },
+     {
+      "value": "25",
+      "label": "25"
+     },
+     {
+      "value": "30",
+      "label": "30"
+     }
+    ]
+   },
+   {
+    "property": "same_folder_link",
+    "kind": "checkbox",
+    "label": "Same Folder Linking (only allow links to records in the same folder) Warning: Some existing links do not comply with same folder linking. These links will be shown as gray text on the record.",
+    "default": 0
+   },
+   {
+    "property": "wizard_style",
+    "kind": "checkbox",
+    "label": "Wizard Style (enables wizard style linking)",
+    "default": 0
+   },
+   {
+    "property": "show_assoc",
+    "kind": "checkbox",
+    "label": "Show Associated Records (show other records of THIS form that are linked to the same record)",
+    "default": 0
+   },
+   {
+    "property": "show_desc",
+    "kind": "checkbox",
+    "label": "Show Link Description (allow users to specify additional information to identify each link)",
+    "default": 0
+   },
+   {
+    "property": "desc_label",
+    "kind": "text",
+    "label": "Description Label",
+    "default": "Description"
+   }
+  ],
+  "40": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   }
+  ],
+  "45": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "money_type",
+    "kind": "select",
+    "label": "Currency Type",
+    "default": "NONE",
+    "choices": [
+     {
+      "value": "NONE",
+      "label": "None"
+     },
+     {
+      "value": "US",
+      "label": "Dollars ($)"
+     },
+     {
+      "value": "UK",
+      "label": "Pounds (£)"
+     }
+    ]
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Field 1",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Field 2",
+    "default": "",
+    "ref": "numeric"
+   }
+  ],
+  "46": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "money_type",
+    "kind": "select",
+    "label": "Currency Type",
+    "default": "NONE",
+    "choices": [
+     {
+      "value": "NONE",
+      "label": "None"
+     },
+     {
+      "value": "US",
+      "label": "Dollars ($)"
+     },
+     {
+      "value": "UK",
+      "label": "Pounds (£)"
+     }
+    ]
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Field 1",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Field 2",
+    "default": "",
+    "ref": "numeric"
+   }
+  ],
+  "47": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "money_type",
+    "kind": "select",
+    "label": "Currency Type",
+    "default": "NONE",
+    "choices": [
+     {
+      "value": "NONE",
+      "label": "None"
+     },
+     {
+      "value": "US",
+      "label": "Dollars ($)"
+     },
+     {
+      "value": "UK",
+      "label": "Pounds (£)"
+     }
+    ]
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Field 1",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Field 2",
+    "default": "",
+    "ref": "numeric"
+   }
+  ],
+  "48": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "money_type",
+    "kind": "select",
+    "label": "Currency Type",
+    "default": "NONE",
+    "choices": [
+     {
+      "value": "NONE",
+      "label": "None"
+     },
+     {
+      "value": "US",
+      "label": "Dollars ($)"
+     },
+     {
+      "value": "UK",
+      "label": "Pounds (£)"
+     }
+    ]
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Field 1",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Field 2",
+    "default": "",
+    "ref": "numeric"
+   }
+  ],
+  "49": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "target_form_guid",
+    "kind": "hidden",
+    "label": "Form",
+    "default": ""
+   },
+   {
+    "property": "target_field_guid",
+    "kind": "hidden",
+    "label": "target field guid",
+    "default": ""
+   },
+   {
+    "property": "link_to",
+    "kind": "select",
+    "label": "Link To",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     },
+     {
+      "value": "4",
+      "label": "Users"
+     },
+     {
+      "value": "5",
+      "label": "Programs"
+     }
+    ]
+   },
+   {
+    "property": "query_id",
+    "kind": "select",
+    "label": "Query",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "show_link",
+    "kind": "checkbox",
+    "label": "Show Link",
+    "default": 0
+   },
+   {
+    "property": "auto_update",
+    "kind": "checkbox",
+    "label": "Auto Update",
+    "default": 0
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Previous Value",
+    "default": 0
+   }
+  ],
+  "50": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "target_form_guid",
+    "kind": "hidden",
+    "label": "Form",
+    "default": ""
+   },
+   {
+    "property": "target_field_guid",
+    "kind": "hidden",
+    "label": "target field guid",
+    "default": ""
+   },
+   {
+    "property": "link_to",
+    "kind": "select",
+    "label": "Link To",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     },
+     {
+      "value": "4",
+      "label": "Users"
+     },
+     {
+      "value": "5",
+      "label": "Programs"
+     }
+    ]
+   },
+   {
+    "property": "query_id",
+    "kind": "select",
+    "label": "Query",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "show_link",
+    "kind": "checkbox",
+    "label": "Show Link",
+    "default": 0
+   },
+   {
+    "property": "auto_update",
+    "kind": "checkbox",
+    "label": "Auto Update",
+    "default": 0
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Previous Value",
+    "default": 1
+   }
+  ],
+  "56": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "calc_field_date",
+    "kind": "field",
+    "label": "Initial Date",
+    "default": "",
+    "ref": "date"
+   },
+   {
+    "property": "calc_field_span",
+    "kind": "field",
+    "label": "Time Span",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "interval",
+    "kind": "select",
+    "label": "Interval",
+    "default": "Days",
+    "choices": [
+     {
+      "value": "Days",
+      "label": "Days"
+     },
+     {
+      "value": "Weeks",
+      "label": "Weeks"
+     },
+     {
+      "value": "Months",
+      "label": "Months"
+     },
+     {
+      "value": "Years",
+      "label": "Years"
+     }
+    ]
+   }
+  ],
+  "57": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "calc_field_date",
+    "kind": "field",
+    "label": "Initial Date",
+    "default": "",
+    "ref": "date"
+   },
+   {
+    "property": "calc_field_span",
+    "kind": "field",
+    "label": "Time Span",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "interval",
+    "kind": "select",
+    "label": "Interval",
+    "default": "Days",
+    "choices": [
+     {
+      "value": "Days",
+      "label": "Days"
+     },
+     {
+      "value": "Weeks",
+      "label": "Weeks"
+     },
+     {
+      "value": "Months",
+      "label": "Months"
+     },
+     {
+      "value": "Years",
+      "label": "Years"
+     }
+    ]
+   }
+  ],
+  "58": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Initial Date",
+    "default": "",
+    "ref": "date"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Follow-up Date",
+    "default": "",
+    "ref": "date"
+   },
+   {
+    "property": "interval",
+    "kind": "select",
+    "label": "Interval",
+    "default": "Days",
+    "choices": [
+     {
+      "value": "Days",
+      "label": "Days"
+     },
+     {
+      "value": "Weeks",
+      "label": "Weeks"
+     },
+     {
+      "value": "Months",
+      "label": "Months"
+     },
+     {
+      "value": "Years",
+      "label": "Years"
+     }
+    ]
+   }
+  ],
+  "61": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "time_type",
+    "kind": "select",
+    "label": "Time Format",
+    "default": "24",
+    "choices": [
+     {
+      "value": "12",
+      "label": "12 Time"
+     },
+     {
+      "value": "24",
+      "label": "24 Time"
+     }
+    ]
+   },
+   {
+    "property": "field_width",
+    "kind": "text",
+    "label": "Field Width",
+    "default": ""
+   },
+   {
+    "property": "signature_type",
+    "kind": "radio",
+    "label": "Signature Type",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "None"
+     },
+     {
+      "value": "sign_in",
+      "label": "Sign In Signature"
+     },
+     {
+      "value": "sign_out",
+      "label": "Sign Out Signature"
+     }
+    ]
+   }
+  ],
+  "62": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "clear_selection_enabled",
+    "kind": "checkbox",
+    "label": "Allow Clear Selection",
+    "default": 0
+   }
+  ],
+  "64": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "linking_field_guid",
+    "kind": "field",
+    "label": "Link Field",
+    "default": "",
+    "ref": "link"
+   },
+   {
+    "property": "linked_field_guid",
+    "kind": "hidden",
+    "label": "linked field guid",
+    "default": ""
+   },
+   {
+    "property": "linked_field_id",
+    "kind": "select",
+    "label": "Linked Field",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "auto_update",
+    "kind": "checkbox",
+    "label": "Auto Update",
+    "default": 0
+   }
+  ],
+  "67": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "generic_user",
+    "kind": "select",
+    "label": "User to copy",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "show_message",
+    "kind": "checkbox",
+    "label": "Show 'User Created' Message on Record",
+    "default": 0
+   },
+   {
+    "property": "link_to",
+    "kind": "hidden",
+    "label": "Special Properties",
+    "default": "4"
+   },
+   {
+    "property": "target_field_id",
+    "kind": "hidden",
+    "label": "target field id",
+    "default": ""
+   },
+   {
+    "property": "allowed_base_links",
+    "kind": "hidden",
+    "label": "Allowed Base Links",
+    "default": "1"
+   },
+   {
+    "property": "allowed_target_links",
+    "kind": "hidden",
+    "label": "Allowed Target Links",
+    "default": "0"
+   },
+   {
+    "property": "show_assoc",
+    "kind": "hidden",
+    "label": "show assoc",
+    "default": ""
+   },
+   {
+    "property": "show_desc",
+    "kind": "hidden",
+    "label": "show desc",
+    "default": ""
+   },
+   {
+    "property": "desc_label",
+    "kind": "hidden",
+    "label": "desc label",
+    "default": ""
+   },
+   {
+    "property": "page_limit",
+    "kind": "hidden",
+    "label": "page limit",
+    "default": "1"
+   }
+  ],
+  "68": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "calc_field",
+    "kind": "field",
+    "label": "Input",
+    "default": "",
+    "ref": "numeric"
+   },
+   {
+    "property": "math_function",
+    "kind": "select",
+    "label": "Math Function",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   }
+  ],
+  "69": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "require_line1",
+    "kind": "checkbox",
+    "label": "Address Line 1",
+    "default": 1
+   },
+   {
+    "property": "require_line2",
+    "kind": "checkbox",
+    "label": "Address Line 2",
+    "default": 0
+   },
+   {
+    "property": "require_city",
+    "kind": "checkbox",
+    "label": "City",
+    "default": 1
+   },
+   {
+    "property": "require_state",
+    "kind": "checkbox",
+    "label": "State",
+    "default": 0
+   },
+   {
+    "property": "require_county",
+    "kind": "checkbox",
+    "label": "County",
+    "default": 0
+   },
+   {
+    "property": "require_zip",
+    "kind": "checkbox",
+    "label": "Zip",
+    "default": 1
+   },
+   {
+    "property": "require_country",
+    "kind": "checkbox",
+    "label": "Country",
+    "default": 0
+   },
+   {
+    "property": "require_neighborhood",
+    "kind": "checkbox",
+    "label": "Neighborhood",
+    "default": 0
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "show_neighborhood",
+    "kind": "checkbox",
+    "label": "Show Neighborhood",
+    "default": 0
+   },
+   {
+    "property": "show_country",
+    "kind": "checkbox",
+    "label": "Show Country",
+    "default": 0
+   },
+   {
+    "property": "show_coordinates",
+    "kind": "checkbox",
+    "label": "Show Coordinates",
+    "default": 0
+   },
+   {
+    "property": "default_zoom_level",
+    "kind": "number",
+    "label": "Default Zoom Level",
+    "default": "12"
+   },
+   {
+    "property": "hide_map",
+    "kind": "checkbox",
+    "label": "Hide Map",
+    "default": 0
+   }
+  ],
+  "70": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "display_type",
+    "kind": "select",
+    "label": "Display Type",
+    "default": "text",
+    "choices": [
+     {
+      "value": "text",
+      "label": "Text"
+     },
+     {
+      "value": "icon",
+      "label": "Icon"
+     }
+    ]
+   }
+  ],
+  "72": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "user_height",
+    "kind": "number",
+    "label": "Height on Record",
+    "default": "100"
+   },
+   {
+    "property": "user_width",
+    "kind": "number",
+    "label": "Width on Record",
+    "default": "100"
+   },
+   {
+    "property": "hide_label",
+    "kind": "checkbox",
+    "label": "Hide Field Label",
+    "default": 0
+   }
+  ],
+  "75": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "require_address",
+    "kind": "checkbox",
+    "label": "Address",
+    "default": 1
+   },
+   {
+    "property": "require_postal_code",
+    "kind": "checkbox",
+    "label": "Postal Code",
+    "default": 1
+   },
+   {
+    "property": "require_country",
+    "kind": "checkbox",
+    "label": "Country",
+    "default": 1
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "show_country",
+    "kind": "checkbox",
+    "label": "Show Country",
+    "default": 0
+   },
+   {
+    "property": "show_coordinates",
+    "kind": "checkbox",
+    "label": "Show Coordinates",
+    "default": 0
+   },
+   {
+    "property": "default_zoom_level",
+    "kind": "number",
+    "label": "Default Zoom Level",
+    "default": "12"
+   },
+   {
+    "property": "hide_map",
+    "kind": "checkbox",
+    "label": "Hide Map",
+    "default": 0
+   },
+   {
+    "property": "hint",
+    "kind": "textarea",
+    "label": "Hint",
+    "default": ""
+   }
+  ],
+  "76": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "display_style",
+    "kind": "select",
+    "label": "Display Style",
+    "default": "masked_char",
+    "choices": [
+     {
+      "value": "masked",
+      "label": "Numeric"
+     },
+     {
+      "value": "masked_char",
+      "label": "Mixed"
+     }
+    ]
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   }
+  ],
+  "77": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_guid",
+    "kind": "hidden",
+    "label": "Use Lookup List",
+    "default": ""
+   },
+   {
+    "property": "lookuplist_id",
+    "kind": "select",
+    "label": "Use Lookup List",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   },
+   {
+    "property": "allow_other",
+    "kind": "checkbox",
+    "label": "Allow Other",
+    "default": 0
+   },
+   {
+    "property": "display_style",
+    "kind": "select",
+    "label": "Display Style",
+    "default": "masked_char",
+    "choices": [
+     {
+      "value": "masked",
+      "label": "Numeric"
+     },
+     {
+      "value": "masked_char",
+      "label": "Mixed"
+     }
+    ]
+   },
+   {
+    "property": "default_value",
+    "kind": "text",
+    "label": "Default Value",
+    "default": ""
+   },
+   {
+    "property": "clear_selection_enabled",
+    "kind": "checkbox",
+    "label": "Allow Clear Selection",
+    "default": 0
+   }
+  ],
+  "88": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "allowed_sites",
+    "kind": "hidden",
+    "label": "allowed sites",
+    "default": ""
+   },
+   {
+    "property": "allowed_programs",
+    "kind": "hidden",
+    "label": "allowed programs",
+    "default": ""
+   },
+   {
+    "property": "allowed_user_type",
+    "kind": "radio",
+    "label": "Allowed User Type",
+    "default": "Standard",
+    "choices": [
+     {
+      "value": "any",
+      "label": "All User Types"
+     },
+     {
+      "value": "Standard",
+      "label": "Standard Users Only"
+     },
+     {
+      "value": "Administrator",
+      "label": "Admin Users Only"
+     }
+    ]
+   },
+   {
+    "property": "clear_selection_enabled",
+    "kind": "checkbox",
+    "label": "Allow Clear Selection",
+    "default": 0
+   }
+  ],
+  "89": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "display_type",
+    "kind": "select",
+    "label": "Display Type",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     },
+     {
+      "value": "decimal",
+      "label": "Decimal"
+     },
+     {
+      "value": "numeric",
+      "label": "Numeric"
+     }
+    ]
+   },
+   {
+    "property": "query_id",
+    "kind": "select",
+    "label": "Query",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "manual_update",
+    "kind": "checkbox",
+    "label": "Manually",
+    "default": 0
+   },
+   {
+    "property": "load_update",
+    "kind": "checkbox",
+    "label": "When a record is opened",
+    "default": 0
+   },
+   {
+    "property": "new_update",
+    "kind": "checkbox",
+    "label": "When a record is created",
+    "default": 0
+   },
+   {
+    "property": "dynamic_update",
+    "kind": "checkbox",
+    "label": "When a dynamic value is changed",
+    "default": 0
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   }
+  ],
+  "91": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "query_id",
+    "kind": "select",
+    "label": "Query",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "-- Please Select --"
+     }
+    ]
+   },
+   {
+    "property": "manual_update",
+    "kind": "checkbox",
+    "label": "Manually",
+    "default": 0
+   },
+   {
+    "property": "load_update",
+    "kind": "checkbox",
+    "label": "When a record is opened",
+    "default": 0
+   },
+   {
+    "property": "new_update",
+    "kind": "checkbox",
+    "label": "When a record is created",
+    "default": 0
+   },
+   {
+    "property": "dynamic_update",
+    "kind": "checkbox",
+    "label": "When a dynamic value is changed",
+    "default": 0
+   },
+   {
+    "property": "field_width",
+    "kind": "text",
+    "label": "Field Width",
+    "default": ""
+   }
+  ],
+  "92": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "display_style",
+    "kind": "radio",
+    "label": "Display Style",
+    "default": "d_m_y",
+    "choices": [
+     {
+      "value": "d_m_y",
+      "label": "Month, Day and Year"
+     },
+     {
+      "value": "m_y",
+      "label": "Month and Year"
+     },
+     {
+      "value": "y",
+      "label": "Year"
+     }
+    ]
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "min_year",
+    "kind": "number",
+    "label": "Minimum year (4 digits)",
+    "default": "1970"
+   },
+   {
+    "property": "max_year",
+    "kind": "number",
+    "label": "Maximum year (4 digits)",
+    "default": "2030"
+   },
+   {
+    "property": "default_date",
+    "kind": "checkbox",
+    "label": "Default to current date",
+    "default": 0
+   },
+   {
+    "property": "today_button",
+    "kind": "checkbox",
+    "label": "Show the 'Today' Button",
+    "default": 0
+   }
+  ],
+  "93": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "minimum_value",
+    "kind": "text",
+    "label": "Minimum Value",
+    "default": ""
+   },
+   {
+    "property": "maximum_value",
+    "kind": "text",
+    "label": "Maximum Value",
+    "default": ""
+   },
+   {
+    "property": "calc_field_0",
+    "kind": "field",
+    "label": "Initial Time",
+    "default": "",
+    "ref": "time"
+   },
+   {
+    "property": "calc_field_1",
+    "kind": "field",
+    "label": "Follow-up Time",
+    "default": "",
+    "ref": "time"
+   },
+   {
+    "property": "display_style",
+    "kind": "select",
+    "label": "Display Style",
+    "default": "minute",
+    "choices": [
+     {
+      "value": "minute",
+      "label": "minutes"
+     },
+     {
+      "value": "hour",
+      "label": "hours"
+     }
+    ]
+   }
+  ],
+  "100": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "location_region",
+    "kind": "select",
+    "label": "Format",
+    "default": "US",
+    "choices": [
+     {
+      "value": "US",
+      "label": "United States"
+     },
+     {
+      "value": "CA",
+      "label": "Canada"
+     },
+     {
+      "value": "UK",
+      "label": "United Kingdom"
+     },
+     {
+      "value": "AU",
+      "label": "Australia"
+     }
+    ]
+   },
+   {
+    "property": "show_address",
+    "kind": "checkbox",
+    "label": "Street Address",
+    "default": 0
+   },
+   {
+    "property": "require_address",
+    "kind": "checkbox",
+    "label": "Require address",
+    "default": 0
+   },
+   {
+    "property": "show_premise",
+    "kind": "checkbox",
+    "label": "Building/Unit",
+    "default": 0
+   },
+   {
+    "property": "require_premise",
+    "kind": "checkbox",
+    "label": "Require premise",
+    "default": 0
+   },
+   {
+    "property": "show_neighborhood",
+    "kind": "checkbox",
+    "label": "Neighborhood",
+    "default": 0
+   },
+   {
+    "property": "require_neighborhood",
+    "kind": "checkbox",
+    "label": "Require neighborhood",
+    "default": 0
+   },
+   {
+    "property": "show_locality",
+    "kind": "checkbox",
+    "label": "City",
+    "default": 0
+   },
+   {
+    "property": "require_locality",
+    "kind": "checkbox",
+    "label": "Require city",
+    "default": 0
+   },
+   {
+    "property": "show_administrative_area_1",
+    "kind": "checkbox",
+    "label": "State",
+    "default": 0
+   },
+   {
+    "property": "require_administrative_area_1",
+    "kind": "checkbox",
+    "label": "Require state",
+    "default": 0
+   },
+   {
+    "property": "show_administrative_area_2",
+    "kind": "checkbox",
+    "label": "County",
+    "default": 0
+   },
+   {
+    "property": "require_administrative_area_2",
+    "kind": "checkbox",
+    "label": "Require county",
+    "default": 0
+   },
+   {
+    "property": "show_postal_code",
+    "kind": "checkbox",
+    "label": "Zip Code",
+    "default": 0
+   },
+   {
+    "property": "require_postal_code",
+    "kind": "checkbox",
+    "label": "Require zip code",
+    "default": 0
+   },
+   {
+    "property": "show_country",
+    "kind": "checkbox",
+    "label": "Country",
+    "default": 0
+   },
+   {
+    "property": "require_country",
+    "kind": "checkbox",
+    "label": "Require country",
+    "default": 0
+   },
+   {
+    "property": "show_coordinates",
+    "kind": "checkbox",
+    "label": "GeoLocation",
+    "default": 0
+   },
+   {
+    "property": "require_geolocation",
+    "kind": "checkbox",
+    "label": "Require geolocation",
+    "default": 0
+   }
+  ],
+  "101": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   },
+   {
+    "property": "smart_preset_id",
+    "kind": "select",
+    "label": "Smart Field Presets",
+    "default": "",
+    "choices": [
+     {
+      "value": "",
+      "label": "--Please Select--"
+     }
+    ]
+   }
+  ],
+  "102": [
+   {
+    "property": "restricted_description",
+    "kind": "text",
+    "label": "Restricted Description",
+    "default": ""
+   },
+   {
+    "property": "secure_field",
+    "kind": "checkbox",
+    "label": "Secure Field (role permissions required to view information)",
+    "default": 0
+   }
+  ]
+ },
+ "orgSettings": [
+  "lookuplist_guid",
+  "lookuplist_id",
+  "link_to",
+  "target_form_guid",
+  "target_field_guid",
+  "target_field_id",
+  "linked_field_guid",
+  "linked_field_id",
+  "linking_field_guid",
+  "query_id",
+  "smart_preset_id",
+  "generic_user",
+  "allowed_sites",
+  "allowed_programs",
+  "exchange_calendar_group_ids",
+  "exchange_calendar_resource_ids",
+  "math_function"
+ ],
+ "formSettings": [
+  {
+   "key": "is_hidden",
+   "label": "Hide from Navigation Menu",
+   "kind": "flag",
+   "default": 0,
+   "verified": true
+  },
+  {
+   "key": "use_linked_search",
+   "label": "Allow Search by Linked Forms",
+   "kind": "flag",
+   "default": 1,
+   "verified": true
+  },
+  {
+   "key": "can_copy",
+   "label": "Allow Copies",
+   "kind": "flag",
+   "default": 0,
+   "verified": true
+  },
+  {
+   "key": "is_reporting_data_source",
+   "label": "Enable In Apricot Results Reporting",
+   "kind": "flag",
+   "default": 0,
+   "verified": true
+  },
+  {
+   "key": "form_logic_enabled",
+   "label": "Enable Form Logic",
+   "kind": "flag",
+   "default": 0,
+   "verified": true,
+   "note": "Turns form logic on. Add the rules in Apricot."
+  },
+  {
+   "key": "allow_draft_records",
+   "label": "Allow Drafts",
+   "kind": "flag",
+   "default": 0,
+   "verified": true
+  },
+  {
+   "key": "is_visible_in_mobile",
+   "label": "Visible in Mobile (Beta)",
+   "kind": "flag",
+   "default": 0,
+   "verified": true,
+   "note": "Also allows drafts and shows every section in mobile, as Apricot does."
+  },
+  {
+   "key": "program_assignment_type",
+   "label": "Program Assignment Type",
+   "kind": "choice",
+   "default": "0",
+   "verified": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "User selects program assignment"
+    },
+    {
+     "value": "1",
+     "label": "Assign records to form's associated programs"
+    },
+    {
+     "value": "2",
+     "label": "Assign records to user's active programs"
+    }
+   ]
+  },
+  {
+   "key": "is_bulk",
+   "label": "Allow Batch Records",
+   "kind": "flag",
+   "default": 0,
+   "tier2": true
+  },
+  {
+   "key": "record_limit",
+   "label": "Record Limit",
+   "kind": "number",
+   "default": 0,
+   "tier2": true,
+   "note": "0: no limit."
+  },
+  {
+   "key": "hide_from_docfolder",
+   "label": "Hide from Document Folder",
+   "kind": "flag",
+   "default": 0,
+   "tier2": true
+  },
+  {
+   "key": "is_qv_expanded",
+   "label": "Expand Quick View",
+   "kind": "flag",
+   "default": 0
+  },
+  {
+   "key": "exclude_from_ai_snapshot",
+   "label": "Exclude from AI Snapshot",
+   "kind": "flag",
+   "default": 0
+  }
+ ],
+ "calcInputs": {
+  "45": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "numeric",
+     "label": "Field 1"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "numeric",
+     "label": "Field 2"
+    }
+   ],
+   "more": true
+  },
+  "46": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "numeric",
+     "label": "Field 1"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "numeric",
+     "label": "Minus"
+    }
+   ]
+  },
+  "47": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "numeric",
+     "label": "Field 1"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "numeric",
+     "label": "Field 2"
+    }
+   ],
+   "more": true
+  },
+  "48": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "numeric",
+     "label": "Field 1"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "numeric",
+     "label": "Divided by"
+    }
+   ]
+  },
+  "56": {
+   "slots": [
+    {
+     "key": "calc_field_date",
+     "ref": "date",
+     "label": "Initial Date"
+    },
+    {
+     "key": "calc_field_span",
+     "ref": "numeric",
+     "label": "Time Span"
+    }
+   ]
+  },
+  "57": {
+   "slots": [
+    {
+     "key": "calc_field_date",
+     "ref": "date",
+     "label": "Initial Date"
+    },
+    {
+     "key": "calc_field_span",
+     "ref": "numeric",
+     "label": "Time Span"
+    }
+   ]
+  },
+  "58": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "date",
+     "label": "Initial Date"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "date",
+     "label": "Follow-up Date"
+    }
+   ]
+  },
+  "68": {
+   "slots": [
+    {
+     "key": "calc_field",
+     "ref": "numeric",
+     "label": "Input"
+    }
+   ]
+  },
+  "93": {
+   "slots": [
+    {
+     "key": "calc_field_0",
+     "ref": "time",
+     "label": "Initial Time"
+    },
+    {
+     "key": "calc_field_1",
+     "ref": "time",
+     "label": "Follow-up Time"
+    }
+   ]
+  }
+ },
+ "refTypes": {
+  "numeric": [
+   2,
+   13,
+   14,
+   31,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   58,
+   62,
+   68,
+   76,
+   77,
+   89,
+   93
+  ],
+  "date": [
+   17,
+   56,
+   57,
+   92
+  ],
+  "time": [
+   30
+  ],
+  "link": [
+   38
+  ]
+ },
+ "lookupParts": [
+  "line1",
+  "line2",
+  "city",
+  "state",
+  "county",
+  "zip",
+  "country",
+  "neighborhood"
+ ]
+}

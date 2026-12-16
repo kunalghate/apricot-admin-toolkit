@@ -1,0 +1,10 @@
+{"forms":[{"name":"Food Pantry Intake","recordName":"Client Name","sections":[{"name":"Client Information","rows":[
+[{"label":"Client Name","type":"Name","required":true,"duplicate":true},{"label":"Date of Birth","type":"Date","required":true,"duplicate":true}],
+[{"label":"Household Size","type":"Numeric","min":1}],
+[{"label":"Phone","type":"Phone","settings":{"phone_type":"US"}},{"label":"Email","type":"Email"}],
+[{"label":"Home Address","type":"Address Lookup"}],
+[{"label":"How did you hear about us?","type":"Dropdown","options":"unknown","note":"Options not provided"}]]},
+{"name":"Additional Information","rows":[
+[{"label":"Dietary Restrictions","type":"Checkbox","options":["Vegetarian","Vegan","Gluten free","Halal","Kosher","Diabetic","None"]}],
+[{"label":"Are you a veteran?","type":"Radio Button","options":["Yes","No"]}],
+[{"label":"Signature","type":"Signature"}]]}]}]}

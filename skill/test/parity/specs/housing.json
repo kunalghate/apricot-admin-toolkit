@@ -1,0 +1,147 @@
+{
+ "forms": [
+  {
+   "name": "Housing Assessment",
+   "tier": 1,
+   "sections": [
+    {
+     "name": "Household",
+     "rows": [
+      [
+       {
+        "label": "Head of Household",
+        "type": "Text",
+        "source": "text \"hoh\"",
+        "required": true
+       },
+       {
+        "label": "Assessment Date",
+        "type": "Date",
+        "source": "text (date)",
+        "required": true
+       }
+      ],
+      [
+       {
+        "label": "Household Size",
+        "type": "Numeric",
+        "source": "text (number)",
+        "min": "1",
+        "max": "20"
+       },
+       {
+        "label": "Monthly Household Income",
+        "type": "Currency",
+        "source": "text (number)"
+       }
+      ],
+      [
+       {
+        "label": "Current Living Situation",
+        "type": "Dropdown",
+        "source": "select",
+        "required": true,
+        "options": [
+         "Emergency shelter",
+         "Transitional housing",
+         "Place not meant for habitation",
+         "Staying with family, temporary",
+         "Staying with friends, temporary",
+         "Hotel or motel paid by client",
+         "Rental, no subsidy",
+         "Rental, with subsidy",
+         "Owned by client",
+         "Jail or prison",
+         "Hospital or medical facility",
+         "Psychiatric facility",
+         "Substance use treatment facility",
+         "Foster care",
+         "Long-term care facility",
+         "Other",
+         "Client doesn't know",
+         "Client prefers not to answer",
+         "Data not collected"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "name": "Risk",
+     "rows": [
+      [
+       {
+        "label": "Has anyone in the household been evicted in the last 12 months?",
+        "type": "Radio Button",
+        "source": "radio \"ev\"",
+        "options": [
+         "Yes",
+         "No",
+         "Unsure"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "Number of evictions",
+        "type": "Numeric",
+        "source": "text (number)",
+        "note": "Hidden in the source until another answer shows it. Add a form logic rule in Apricot for this.",
+        "min": "1"
+       }
+      ],
+      [
+       {
+        "label": "Barriers to housing (check all that apply)",
+        "type": "Checkbox",
+        "source": "checkbox \"b\"",
+        "options": [
+         "Poor credit",
+         "Criminal record",
+         "No income",
+         "Prior eviction",
+         "Disability"
+        ]
+       }
+      ],
+      [
+       {
+        "label": "VI-SPDAT Score",
+        "type": "Numeric",
+        "source": "text (number)",
+        "min": "0",
+        "max": "17"
+       }
+      ]
+     ]
+    },
+    {
+     "name": "Follow-up",
+     "rows": [
+      [
+       {
+        "label": "Assigned Case Manager",
+        "type": "User List",
+        "source": "select",
+        "note": "A list of staff in the source. In Apricot, a User List picks from the organization's users."
+       },
+       {
+        "label": "Next Follow-up Date",
+        "type": "Date",
+        "source": "text (date)"
+       }
+      ],
+      [
+       {
+        "label": "Assessment Notes",
+        "type": "Multi-Line",
+        "source": "textarea",
+        "charLimit": 2000
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

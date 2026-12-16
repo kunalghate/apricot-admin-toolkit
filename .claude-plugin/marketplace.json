@@ -1,0 +1,11 @@
+{
+  "name": "apricot-admin-toolkit",
+  "owner": { "name": "Apricot Admin Toolkit" },
+  "plugins": [
+    {
+      "name": "apricot-form-builder",
+      "source": "./plugins/apricot-form-builder",
+      "description": "Builds Apricot forms (Tier 1 and Tier 2) from a screenshot, a description or another system's form, with an editor page and a script to paste into Apricot."
+    }
+  ]
+}

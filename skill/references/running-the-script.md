@@ -1,0 +1,47 @@
+# Running the script in Apricot
+
+## Steps for the user
+
+1. Open Apricot in Chrome or Edge, signed in to the organization the forms go in. Making them in a test
+   organization first is wise: Apricot can't delete forms through the Form Designer.
+2. Any Apricot page works. Open the console: F12 (or Ctrl+Shift+J), Cmd+Option+J on a Mac.
+3. Chrome or Edge may ask you to type `allow pasting` before pasting. Type it, press Enter.
+4. Paste the script (from the editor page's "Copy the script", or the `-apricot-script.js` file) and press
+   Enter.
+5. Read the confirmation: it names the organization's address and every form. Select OK.
+6. Leave the tab open until a panel says it's finished. A big form takes a minute or two.
+7. Select "Copy the report" and paste it back to Claude.
+
+## What the script does
+
+It uses the Form Designer, the same way the designer page does, with the user's own sign-in. Nothing goes
+anywhere but this Apricot organization.
+1. Checks the tab is an Apricot page, and asks before running again in the same browser.
+2. Finds forms named in the spec (parents and Link targets) by name. If a name matches no form or more
+   than one, it stops before making anything.
+3. For each form, Tier 1 forms first: opens a new draft (a Tier 2 draft under its parent), adds the
+   sections and fields, saves, publishes, and checks every field is on the published form.
+4. Shows a panel with each form's ID and a link to it in the Form Designer.
+
+With drafts (`build --draft`), forms are saved but not published. A Tier 2 form whose Tier 1 form is made
+in the same run is skipped: the Tier 1 form must be published first.
+
+## The panel's messages
+
+| Message | What to do |
+|---|---|
+| "Open a tab that's signed in to Apricot…" | The script was pasted in another site's tab. Paste it in an Apricot tab |
+| "Stopped. Nothing was created." | Cancel was selected. Nothing changed |
+| "This script already ran in this browser…" | Running it again makes copies. Cancel unless copies are wanted |
+| "No form is named "X"" / "More than one form is named "X"" | Nothing was made. Fix the name in the spec, or use `{ "id": <form ID> }`, then build again |
+| "The Form Designer page has no CSRF token…" / "Apricot didn't open a new form. Are you signed in?" | The sign-in has ended, or this user can't design forms. Sign in again, check the user can open the Form Designer, run again |
+| "Apricot didn't open a Tier 2 draft under form N" | The parent form ID is wrong, or this user can't add Tier 2 forms to it. Check the ID in Apricot |
+| "The form builder stopped partway" | Some forms were made: the panel lists them. Don't run the whole script again. Build a spec with only the forms that weren't made (Tier 2 forms then use `"parent": { "id": <new form ID> }`) |
+| "Not found on the form: …" after a form | Those fields didn't come through. Open the form in the Form Designer and add them by hand, or tell Claude |
+| "Its Tier 1 form is only a draft…" | Drafts mode: publish the Tier 1 form in Apricot, then make the Tier 2 form with `"parent": { "id": … }` |
+
+## After it's made
+
+Remind the user of the WARNINGS from `check` that need a step in Apricot: Link targets' list names,
+queries for Dynamic fields, Email Trigger recipients, Record Lock and User Creation settings, form logic
+rules for conditional questions, and who can see the form (permissions).

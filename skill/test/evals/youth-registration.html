@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>BrightPath | Youth Program Registration</title>
+<style>
+body{font:14px/1.4 "Segoe UI",Arial,sans-serif;background:#eef2f6;margin:0;color:#1f2937}
+header{background:#0f4c81;color:#fff;padding:12px 24px;font-weight:600}
+main{max-width:960px;margin:20px auto;background:#fff;border-radius:6px;padding:20px 28px;box-shadow:0 1px 3px #0002}
+h1{font-size:20px;margin:0 0 16px} h2{font-size:15px;color:#0f4c81;border-bottom:1px solid #dbe3ec;padding-bottom:4px;margin:22px 0 12px}
+.row{display:flex;gap:18px;margin-bottom:12px}.row>div{flex:1}
+label{display:block;font-weight:600;font-size:12px;margin-bottom:4px}.req{color:#c0392b}
+input[type=text],input[type=email],input[type=tel],input[type=date],select,textarea{width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #c3ccd6;border-radius:4px;font:inherit;background:#fff}
+textarea{height:70px}.opts label{display:inline-block;font-weight:400;margin-right:14px}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #dbe3ec;padding:6px;text-align:left;font-size:13px}th{background:#f4f7fa}
+.stars{font-size:22px;color:#f5b301;letter-spacing:2px}.btn{background:#0f4c81;color:#fff;border:0;padding:8px 18px;border-radius:4px}
+.link{color:#0f4c81;font-size:13px}
+</style></head>
+<body><header>BrightPath Case Manager</header><main>
+<h1>Youth Program Registration</h1>
+<h2>Participant</h2>
+<div class="row"><div><label>First Name <span class="req">*</span></label><input type="text" value="Maya"></div><div><label>Last Name <span class="req">*</span></label><input type="text" value="Okafor"></div><div><label>Date of Birth <span class="req">*</span></label><input type="text" value="04/12/2012"></div></div>
+<div class="row"><div><label>Grade</label><select><option>Select grade</option></select></div><div><label>School</label><select><option>Lincoln Middle School</option></select></div><div><label>T-Shirt Size</label><select><option>Select size</option></select></div></div>
+<h2>Parent / Guardian</h2>
+<div class="row"><div><label>Guardian Name <span class="req">*</span></label><input type="text"></div><div><label>Relationship</label><select><option>Select one</option></select></div></div>
+<div class="row"><div><label>Phone <span class="req">*</span></label><input type="tel"></div><div><label>Email</label><input type="email"></div></div>
+<h2>Emergency Contacts</h2>
+<table><tr><th>Name</th><th>Phone</th><th>Relationship to participant</th></tr><tr><td>&nbsp;</td><td></td><td></td></tr></table>
+<div class="link" style="margin-top:6px">+ Add contact</div>
+<h2>Program</h2>
+<div class="row"><div><label>Programs of interest (check all that apply)</label><div class="opts"><label><input type="checkbox"> Tutoring</label><label><input type="checkbox"> Sports</label><label><input type="checkbox"> Arts</label><label><input type="checkbox"> Coding Club</label></div></div></div>
+<div class="row"><div><label>If returning, how satisfied were you last year?</label><div class="stars">☆☆☆☆☆</div></div><div><label>Photo release <span class="req">*</span></label><div class="opts"><label><input type="radio" name="p"> Yes</label><label><input type="radio" name="p"> No</label></div></div></div>
+<div class="row"><div><label>Allergies or medical notes</label><textarea></textarea></div></div>
+<button class="btn">Submit</button>
+</main></body></html>

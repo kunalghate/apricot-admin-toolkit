@@ -1,0 +1,20 @@
+{
+  "forms": [
+    {
+      "name": "Service Visit",
+      "tier": 2,
+      "description": "One record per service visit",
+      "recordName": "Visit Date",
+      "sections": [
+        {
+          "name": "Visit details",
+          "rows": [
+            [ { "label": "Visit Date", "type": "Date", "required": true },
+              { "label": "Service Type", "type": "Dropdown", "required": true, "options": ["Food Box", "Clothing", "Hygiene Kit"] } ],
+            [ { "label": "Staff Notes", "type": "Text Area" } ]
+          ]
+        }
+      ]
+    }
+  ]
+}

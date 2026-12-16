@@ -6,6 +6,7 @@ import { Bookmark, Copy, FlaskConical, Search, Send } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Card, Chip, Fact, Input } from "../../components/ui";
 import { DataTable } from "../../components/DataTable";
+import { DRAFT_PATHS, PANEL_JS } from "../../../formkit/script";
 import type { AlphaDefinition, AlphaFieldMatch, AlphaFormResult, AlphaSection, AlphaStep, Connection } from "../../../shared/types";
 
 export type SendProps = {
@@ -24,25 +25,7 @@ export type SendProps = {
 const SCRIPT_COMMON = `
 const log = [];
 const say = (m) => { log.push(m); console.log("[toolkit alpha]", m); };
-const parse = (panel) => new DOMParser().parseFromString(panel, "text/html");
-const kindOf = (el) => {
-  const tag = el.tagName.toLowerCase(), t = (el.getAttribute("type") || "").toLowerCase();
-  return tag === "select" ? "select" : tag === "textarea" ? "textarea" : ["checkbox", "radio", "hidden", "number", "button", "submit"].includes(t) ? t : "text";
-};
-// The field's properties panel, read the way the designer's own JavaScript does: every element whose
-// name starts with special_property (field.js, specialfieldproperty.js).
-const readProps = (panel, index) => {
-  const out = [];
-  for (const el of parse(panel).querySelectorAll("[name^=special_property]")) {
-    const type = el.getAttribute("property"), kind = kindOf(el);
-    if (!type || kind === "button" || kind === "submit") continue;
-    if (kind === "radio" && !el.checked) continue;
-    let value = el.value;
-    if (kind === "checkbox") value = ["attach_files", "shared_files"].includes(type) ? (el.checked ? el.value : "") : (el.checked ? 1 : 0);
-    out.push({ field_id: String(index), type, value });
-  }
-  return out;
-};
+${PANEL_JS}
 const human = (p) => p.replace(/[_-]+/g, " ");
 // The same panel as setting definitions: label, kind, default and choices (the toolkit's properties panel).
 const readDefs = (panel) => {
@@ -88,11 +71,6 @@ if (!/socialsolutions\\.com|bonterra/.test(location.hostname)) throw new Error("
 // A new draft. A Tier 2 form needs a draft under its parent: the first address whose page says so
 // (DRAFT_PATHS, the same list as draftPaths in alpha_forms.go).
 const PID = Number((typeof D !== "undefined" && D.parentId) || 0);
-const hidden = (h) => {
-  const o = {};
-  for (const el of parse(h).querySelectorAll('input[type="hidden"][id]')) o[el.id] = el.getAttribute("value") ?? "";
-  return o;
-};
 let st = "", html = "", page = {}, opened = false, ended = "";
 for (const path of (PID ? DRAFT_PATHS.map((p) => p.replace("{parent}", String(PID))) : ["/formdesign/new/state_id/new"])) {
   const r1 = await fetch(path, { credentials: "include" });
@@ -122,18 +100,6 @@ const post = async (path, body) => {
 const SCRIPT_CREATE = `
 const fieldByGuid = (guid) => {
   for (const s of D.formData.sections) for (const f of s.fields) if (f.guid === guid) return f;
-};
-// Same rules as applyProps in alpha_forms.go: a required field's parts required, the chosen
-// settings, then any required part shown.
-const applyProps = (props, f) => {
-  if (f.requireParts) for (const p of props) if (p.type.startsWith("require_")) p.value = ["require_country", "require_neighborhood", "require_line2"].includes(p.type) ? 0 : 1;
-  for (const [k, v] of Object.entries(f.props || {})) {
-    const hit = props.filter((p) => p.type === k);
-    if (hit.length) hit.forEach((p) => (p.value = v));
-    else props.push({ field_id: String(f.index), type: k, value: v });
-  }
-  for (const p of props) if (p.type.startsWith("require_") && (p.value === 1 || p.value === "1")) for (const q of props) if (q.type === "show_" + p.type.slice(8)) q.value = 1;
-  return props;
 };
 D.formData.state_id = st;
 // A Tier 2 form takes the designer's own position among its parent's forms.
@@ -195,17 +161,6 @@ close.onclick = () => box.remove();
 row.append(copy, close);
 box.append(ta, row);
 document.body.append(box);`;
-
-/**
- * Where a Tier 2 draft may open: Apricot's URLs take key/value pairs, as the save call's parent_id does.
- * Not verified yet; the script keeps the first draft whose page says it's under the parent. Same list
- * as draftPaths in alpha_forms.go.
- */
-export const DRAFT_PATHS = [
-  "/formdesign/new/state_id/new/parent_id/{parent}",
-  "/formdesign/new/parent_id/{parent}/state_id/new",
-  "/formdesign/new/state_id/new/tier2/1/parent_id/{parent}",
-];
 
 const wrap = (data: unknown, body: string) =>
   `(async () => {\nconst D = ${JSON.stringify(data)};\nconst DRAFT_PATHS = ${JSON.stringify(DRAFT_PATHS)};\ntry {${SCRIPT_COMMON}${body}\n} catch (e) {\n  alert("Toolkit alpha: " + e.message + "\\n\\n" + (typeof log !== "undefined" ? log.join("\\n") : ""));\n}\n})();`;

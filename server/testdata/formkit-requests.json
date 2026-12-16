@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Client Intake",
+    "parentId": 0,
+    "parentGuid": "",
+    "sortOrder": 45,
+    "formProps": { "description": "Intake for new clients", "is_visible_in_mobile": 1, "record_name_field_guid": "11111111-1111-4111-8111-111111111111", "is_bulk": 1 },
+    "sections": [
+      { "name": "  About the client ", "fields": [
+        { "label": "Client Name", "type": 5, "required": true, "duplicate": true, "row": 3, "col": 0, "guid": "11111111-1111-4111-8111-111111111111", "props": { "display_style": "first" } },
+        { "label": "Date of Birth", "type": 17, "required": true, "duplicate": true, "row": 3, "col": 4, "guid": "22222222-2222-4222-8222-222222222222" },
+        { "label": "  ", "type": 1, "row": 4, "col": 0 },
+        { "label": "Preferred Name", "type": 1, "row": 7, "col": 0, "props": { "char_limit": "40", "hint": "What they like to be called" }, "settings": { "searchable": true, "quickView": true, "hidden": false, "readOnly": false, "clearOnCopy": true, "restricted": false, "tooltip": "Optional", "referenceTag": "", "externalId": "" } },
+        { "label": "Instructions", "type": 27, "required": true, "duplicate": true, "row": 8, "col": 0 },
+        { "label": "Home Address", "type": 69, "required": true, "row": 9, "col": 0 }
+      ]},
+      { "name": "", "fields": [
+        { "label": "Gender", "type": 22, "row": 0, "col": 0, "options": ["Female", "Male", "Another | gender", " ", "Prefers not to say"], "props": { "allow_other": 1 } },
+        { "label": "Satisfaction", "type": 62, "row": 0, "col": 1, "options": ["Unhappy|1", " | ", "Happy|3"] },
+        { "label": "Goal progress", "type": 31, "row": 1, "col": 0, "options": ["Done", "Close", "Started"] },
+        { "label": "Visits", "type": 2, "row": 2, "col": 0, "guid": "33333333-3333-4333-8333-333333333333" },
+        { "label": "Extra visits", "type": 2, "row": 2, "col": 1, "guid": "44444444-4444-4444-8444-444444444444" },
+        { "label": "Total visits", "type": 45, "row": 2, "col": 2, "props": { "calc_field_0": "33333333-3333-4333-8333-333333333333", "calc_field_1": "44444444-4444-4444-8444-444444444444" } }
+      ]},
+      { "name": "Empty", "fields": [ { "label": "", "type": 1, "row": 0, "col": 0 } ] }
+    ]
+  },
+  {
+    "name": "Household Member",
+    "parentId": 130,
+    "parentGuid": "55555555-5555-4555-8555-555555555555",
+    "sortOrder": 3,
+    "formProps": { "can_copy": 1, "record_limit": 4, "program_assignment_type": "2", "record_name_field_guid": "system:creation_date" },
+    "sections": [
+      { "name": "Member", "fields": [
+        { "label": "Member Name", "type": 5, "required": true, "duplicate": true, "row": 0, "col": 0 },
+        { "label": "Notes", "type": 4, "duplicate": true, "row": 0, "col": 1 },
+        { "label": "Relationship", "type": 24, "required": true, "row": 1, "col": 0, "options": ["Spouse", "Child", "Other"] }
+      ]}
+    ]
+  }
+]

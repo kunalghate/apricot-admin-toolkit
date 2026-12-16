@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs the Apricot form builder program for this computer (macOS, Linux, or Windows with Git Bash).
+dir=$(cd "$(dirname "$0")" && pwd)
+case "$(uname -s)" in
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
+  MINGW*|MSYS*|CYGWIN*|Windows_NT) os=windows ;;
+  *) echo "The Apricot form builder doesn't run on $(uname -s)." >&2; exit 2 ;;
+esac
+case "$(uname -m)" in
+  arm64|aarch64) arch=arm64 ;;
+  *) arch=amd64 ;;
+esac
+if [ "$os" = windows ]; then exe="$dir/bin/apricot-forms-windows-amd64.exe"; else exe="$dir/bin/apricot-forms-$os-$arch"; fi
+if [ ! -f "$exe" ]; then
+  echo "This copy of the skill has no program for $os-$arch. In Claude Code, install the plugin (see the README) instead of the claude.ai zip." >&2
+  exit 2
+fi
+# The program finds the editor page through this.
+APRICOT_FORMS_HOME="$dir/.."
+export APRICOT_FORMS_HOME
+[ -x "$exe" ] || chmod +x "$exe" 2>/dev/null
+if [ ! -x "$exe" ]; then
+  # A read-only folder that lost the program's run permission: run a copy.
+  tmp="${TMPDIR:-/tmp}/apricot-forms-$(id -u 2>/dev/null || echo 0)"
+  mkdir -p "$tmp" && cp "$exe" "$tmp/" && chmod +x "$tmp/$(basename "$exe")" && exe="$tmp/$(basename "$exe")"
+fi
+exec "$exe" "$@"

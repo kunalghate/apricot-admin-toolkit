@@ -33,6 +33,11 @@ The toolkit runs on your own computer and opens in your web browser.
   Apricot API for this, so it uses the Form Designer's own calls and can stop working when Apricot changes.
   Try it in a test organization first.
 
+- **Build forms with Claude.** The [Apricot form builder](plugins/apricot-form-builder/README.md) is a
+  Claude skill: give Claude a screenshot of a form in another system, or describe the form, and it makes
+  the Apricot form (Tier 1 and Tier 2), with an editor page to change it and a script you paste into
+  Apricot. Its design files open in the toolkit's Forms page too.
+
 More tools are on the way.
 
 ## Big jobs
