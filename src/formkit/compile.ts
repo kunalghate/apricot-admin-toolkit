@@ -4,7 +4,7 @@
 //   needs   something only the user can answer (unknown options, which Tier 1 form): ask, then fix.
 //   warning the spec was adjusted or something needs a step in Apricot afterwards: tell the user.
 // A script is made only when there are no errors and nothing is needed.
-import { CALC_INPUTS, canDuplicate, defaultSettings, FORM_SETTINGS, MAX_COLUMNS, noRequiredParts, RECORD_NAME_TYPES, REF_TYPES, type Design, type DField, type DSection } from "../web/pages/alpha/layout";
+import { CALC_INPUTS, canDuplicate, defaultSettings, FORM_SETTINGS, MAX_COLUMNS, noRequiredParts, publishChecklist, RECORD_NAME_TYPES, REF_TYPES, type Design, type DField, type DSection } from "../web/pages/alpha/layout";
 import { findType, holdsValue, loose, nearTypes, optionStyle, ORG_SETTINGS, typeInfo, typeSettings } from "./fieldtypes";
 import type { Spec, SpecField, SpecForm, SpecOption } from "./spec";
 import type { AlphaFieldSettings, AlphaPropDef } from "../shared/types";
@@ -97,7 +97,7 @@ const yes = (v: unknown): boolean | undefined => {
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v)).trim();
 
 /** A name a model wrote instead of asking: "REPLACE_WITH_TIER1_FORM", "<parent form>", "TBD". */
-export const looksLikePlaceholder = (s: string) => /^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n\/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$/i.test(s.replace(/[_-]+/g, " ").trim());
+export const looksLikePlaceholder = (s: string) => /^(?:<.*>|\[.*\]|\{.*\}|\?+|tbd|todo|unknown|n\/?a|none|x{3,}|.*\b(?:replace|placeholder|fill in|tbd|tbc|todo|your (?:tier ?1 )?form|parent form|tier ?1 form|form name|the parent)\b.*)$/i.test(s.replace(/[_-]+/g, " ").trim());
 
 export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
   const newGuid = opts.newGuid ?? (() => crypto.randomUUID());
@@ -505,10 +505,6 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
       for (const s of sections) for (const r of s.rows) for (const f of r) f.duplicate = false;
     }
 
-    // Duplicate labels make the form hard to use and refs ambiguous.
-    const labels = new Map<string, number>();
-    for (const f of sections.flatMap((s) => s.rows.flat())) if (holdsValue(f.type)) labels.set(loose(f.label), (labels.get(loose(f.label)) ?? 0) + 1);
-    for (const [l, n] of labels) if (n > 1) add("warning", fp, `${n} fields on "${name}" have the label "${sections.flatMap((s) => s.rows.flat()).find((f) => loose(f.label) === l)!.label}".`, "Give each its own label, so people can tell them apart in reports.", name);
     // A person's first and last name as separate text fields: Apricot has one Name field for that, which its
     // duplicate check, record names and searches use.
     const all = sections.flatMap((s) => s.rows.flat());
@@ -525,9 +521,13 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
       add("error", paths.get(first.id) ?? fp, `"${first.label}" and "${last.label}" are separate fields. Apricot keeps a person's name in one Name field, with first, middle and last parts.`, `Replace them (and any middle name field) with one field: { "label": "${who ? who.replace(/\b\w/g, (c) => c.toUpperCase()) + " Name" : "Name"}", "type": "Name" }, required if either was. Note the change in "note".`, name, first.label);
     }
 
-    if (sections.length && !sections.some((s) => s.rows.flat().some((f) => f.duplicate)) && tier === 1) {
-      add("warning", fp, `"${name}" has no duplicate check, so Apricot won't stop two records for the same person or thing.`, 'Mark the fields that identify a record (for example Name and Date of Birth) with "duplicate": true.', name);
+    // Apricot's publish checklist: what the Form Designer needs before it publishes the form.
+    const checklist = publishChecklist(sections, tier === 2);
+    for (const it of checklist.items) {
+      const at = it.field ? `${paths.get(it.field.id) ?? fp}.${it.key}` : it.section ? `${fp}.sections[${Number(it.section.id.slice(1)) - 1}].name` : `${fp}.${it.key}`;
+      add(it.level, at, it.message, it.fix, name, it.field?.label);
     }
+    for (const c of checklist.changes) add("warning", paths.get(c.field.id) ?? fp, c.message, undefined, name, c.field.label);
 
     compiled.push({
       name,

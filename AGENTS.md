@@ -135,6 +135,13 @@ calls, because there is no form API. Facts verified against the live designer:
   Link on the form) and the copied field's `linked_field_guid`, `linked_field_id`, `linked_field_type_id`.
 - Every send gives each field a new GUID (`withNewGuids`), so one design can be created many times. A
   design's settings point at forms, users and programs of the connection it was designed with.
+- Publish checklist (the designer's `js/validation.js`, read 2026-12-16): the designer's Publish button refuses
+  a form without a visible field that's both Required and Quick View; on Tier 1, without 1 to 10 duplicate
+  check fields or a searchable field; with two fields (Labels excepted) or two sections of the same name
+  (case and spaces ignored); or with a masked field's options sharing a value. **Apricot's server doesn't
+  check it**: a direct `save/type/publish` publishes anyway, but the form then can't be published again
+  from the designer. `publishChecklist` (`layout.ts`, Go `checklist.go`) checks it for the Forms page and the
+  skill, and turns on Quick View and Searchable where a field fits.
 
 ## Form builder skill (Claude)
 

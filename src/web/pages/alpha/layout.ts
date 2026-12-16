@@ -378,3 +378,100 @@ export function withNewGuids(sections: AlphaSection[], formProps?: Record<string
     })),
   };
 }
+
+/** A part of Apricot's publish checklist that a form fails and that needs a person to decide. */
+export interface ChecklistItem {
+  level: "error" | "needs";
+  /** What's wrong, for people. */
+  message: string;
+  /** What to change in a spec, for Claude. */
+  fix: string;
+  /** Where: a field, a section, or the form itself. */
+  field?: DField;
+  section?: DSection;
+  key: "label" | "name" | "options" | "duplicate" | "required";
+}
+
+/** A setting the checklist turned on by itself. */
+export interface ChecklistChange {
+  field: DField;
+  message: string;
+}
+
+/** How the Form Designer compares names (common.js getDuplicates: MooTools clean() and lower case). */
+const designerName = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Apricot's publish checklist (the Form Designer's validation.js). The designer's Publish button refuses a
+ * form that fails it. Apricot's server doesn't check it, so a form published directly (by the toolkit or
+ * the skill's script) could fail it, and then can't be published again from the designer.
+ *
+ * Quick View and Searchable are turned on here when a field fits: this changes the fields' settings in
+ * place, so pass a copy if the sections must stay as they are. Everything else is returned for a person.
+ * Not covered because the toolkit can't make them: Check-In and secure fields, grant form types, form logic.
+ * Email Trigger recipients and messages are set in Apricot afterwards (the type's setup note).
+ */
+export function publishChecklist(sections: DSection[], tier2: boolean): { items: ChecklistItem[]; changes: ChecklistChange[] } {
+  const items: ChecklistItem[] = [];
+  const changes: ChecklistChange[] = [];
+  const fields = sections.flatMap((s) => s.rows.flat());
+  if (!fields.length) return { items, changes };
+  const sectionOf = (f: DField) => sections.find((s) => s.rows.some((r) => r.includes(f)))!;
+
+  // Every field label differs, apart from Labels (types 27 and 28).
+  const labels = new Set<string>();
+  for (const f of fields) {
+    if (f.type === 27 || f.type === 28) continue;
+    const k = designerName(f.label);
+    if (labels.has(k)) items.push({ level: "error", key: "label", field: f, message: `Two fields are labeled "${f.label.trim()}". Apricot needs each label on a form to be different.`, fix: `Give one of them its own label, for example "${f.label.trim()} (${sectionOf(f).name})".` });
+    labels.add(k);
+  }
+  // Every section name differs.
+  const names = new Set<string>();
+  for (const s of sections) {
+    const k = designerName(s.name);
+    if (names.has(k)) items.push({ level: "error", key: "name", section: s, message: `Two sections are called "${s.name.trim()}". Apricot needs each section name on a form to be different.`, fix: "Give one of them its own name." });
+    names.add(k);
+  }
+  // A masked field's options have different values.
+  for (const f of fields) {
+    if (![76, 77, 78, 79].includes(f.type)) continue;
+    const values = new Set<string>();
+    for (const o of f.options ?? []) {
+      const raw = o.lastIndexOf("|") < 0 ? "" : o.slice(o.lastIndexOf("|") + 1).trim();
+      const v = designerName(raw);
+      if (!v) continue;
+      if (values.has(v)) {
+        items.push({ level: "error", key: "options", field: f, message: `"${f.label}" has the value "${raw}" on more than one option. Apricot needs each value of a masked field to be different.`, fix: 'Give each option its own value, as "Label|Value".' });
+        break;
+      }
+      values.add(v);
+    }
+  }
+  // Tier 1: from 1 to 10 fields in the duplicate check.
+  const dupes = fields.filter((f) => f.duplicate).length;
+  if (!tier2 && dupes > 10) items.push({ level: "error", key: "duplicate", message: `${dupes} fields are in the duplicate check. Apricot allows up to 10 on a form.`, fix: 'Keep "duplicate": true only on the fields that identify a record.' });
+  if (!tier2 && dupes === 0) items.push({ level: "needs", key: "duplicate", message: "No field is in the duplicate check. Apricot publishes a Tier 1 form only when at least one is.", fix: 'Ask the user which fields identify a record (for example Name and Date of Birth). Then set "duplicate": true on them.' });
+
+  // A required field in Quick View. The designer counts any active field in a section that isn't hidden.
+  const values = fields.filter((f) => holdsValue(f.type));
+  let quick = values.find((f) => f.required && f.settings.quickView);
+  if (!quick) {
+    const req = values.filter((f) => f.required);
+    const shown = req.filter((f) => !f.settings.hidden);
+    quick = shown.find((f) => f.duplicate && f.type === 5) ?? shown.find((f) => f.duplicate) ?? shown.find((f) => f.type === 5) ?? shown[0] ?? req[0];
+    if (quick) {
+      quick.settings.quickView = true;
+      changes.push({ field: quick, message: `"${quick.label}" is in Quick View, because Apricot publishes a form only when a required field is in Quick View.` });
+    } else {
+      items.push({ level: "needs", key: "required", message: "No field is required. Apricot publishes a form only when a required field is in Quick View.", fix: 'Ask the user which field must be filled in on every record (usually the name). Then set "required": true on it.' });
+    }
+  }
+  // Tier 1: a searchable field.
+  if (!tier2 && values.length && !values.some((f) => f.settings.searchable)) {
+    const f = quick ?? values[0]!;
+    f.settings.searchable = true;
+    changes.push({ field: f, message: `"${f.label}" is searchable, because Apricot needs a searchable field on a Tier 1 form.` });
+  }
+  return { items, changes };
+}

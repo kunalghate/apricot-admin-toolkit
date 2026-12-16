@@ -54,6 +54,8 @@ function everyType(): Spec {
     if (calc) f.inputs = calc.slots.map((s) => (s.ref === "numeric" ? (s.key.endsWith("span") ? "N1" : s.key.endsWith("1") ? "N2" : "N1") : s.ref === "date" ? (s.key.endsWith("1") ? "D2" : "D1") : s.key.endsWith("1") ? "T2" : "T1"));
     if (t.id === 49 || t.id === 50) f.linkTo = "Programs";
     if (t.id === 69) f.required = true;
+    // Apricot's publish checklist: a required field (it goes in Quick View) and a duplicate check.
+    if (t.id === 5) Object.assign(f, { required: true, duplicate: true });
     fields.push(f);
   }
   const rows: SpecField[][] = [];
@@ -127,6 +129,10 @@ try {
     ok(dyn?.special_properties.some((p: any) => p.type === "link_to" && p.value === "5"), "the Dynamic Dropdown uses Programs (5) from its own list");
     const addr = fields.find((x: any) => x.field_type_id === "69");
     ok(addr?.special_properties.some((p: any) => p.type === "require_city" && p.value === 1), "a required Address Lookup has its city required");
+    // Apricot's publish checklist: a required field in Quick View (the duplicate-check Name), a duplicate check.
+    const quick = fields.filter((x: any) => Number(x.is_quick_view) === 1 && Number(x.is_required) === 1).map((x: any) => x.label);
+    ok(JSON.stringify(quick) === JSON.stringify(["Name field"]), `the required Name field is in Quick View (${quick})`);
+    ok(fields.some((x: any) => Number(x.is_duplicate) === 1), "a field is in the duplicate check");
   }
   {
     const s = await run(browser, "Draft only: the Tier 2 form waits for its Tier 1 form", EXAMPLES.both, { publish: false });

@@ -109,6 +109,7 @@ export interface SpecCase {
   report: string;
   designFile?: unknown;
   scriptData?: unknown;
+  scriptError?: string;
   noScript?: true;
 }
 export interface CaptureCase {
@@ -123,7 +124,15 @@ function specCase(name: string, spec: unknown, withScript = true): SpecCase {
   const c = compile(spec, { newGuid: g });
   const out: SpecCase = { name, spec, report: report(c), ...(withScript ? {} : { noScript: true as const }) };
   if (!c.counts.error) out.designFile = designFile(c);
-  if (!c.counts.error && !c.counts.needs && withScript) out.scriptData = scriptData(c, true, g);
+  // Script data even with open questions (the tool makes no script then): comparing it, or the reason it
+  // can't be made, covers more cases.
+  if (!c.counts.error && withScript) {
+    try {
+      out.scriptData = scriptData(c, true, g);
+    } catch (e) {
+      out.scriptError = (e as Error).message;
+    }
+  }
   return out;
 }
 
@@ -146,7 +155,7 @@ export function makeGolden() {
     capCases.push({ name: `random capture ${i}`, capture: cap, ...(formName ? { formName } : {}), spec: fromCapture(cap, formName) });
   }
   for (const c of capCases.slice(0, 30)) cases.push(specCase(`spec from ${c.name}`, c.spec));
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 180; i++) {
     const base = specs[Math.floor(r() * specs.length)]!;
     // No script data for these (it's most of the file's size): their reports and designs test enough.
     cases.push(specCase(`changed ${base.name} #${i}`, mutate(base.value, r), false));

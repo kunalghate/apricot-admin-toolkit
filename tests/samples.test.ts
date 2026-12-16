@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { SAMPLE_FORMS } from "../src/web/pages/alpha/samples";
-import { FIELD_TYPES, MAX_COLUMNS, optionStyle, toRequestSections } from "../src/web/pages/alpha/layout";
+import { FIELD_TYPES, MAX_COLUMNS, optionStyle, publishChecklist, toRequestSections } from "../src/web/pages/alpha/layout";
 
 // Settings that point at one organization's forms, fields, lists, sites or queries. Samples work anywhere.
 const ORG_SETTINGS = ["lookuplist_guid", "lookuplist_id", "link_to", "target_form_guid", "target_field_guid", "target_field_id", "linked_field_guid",
@@ -34,3 +34,12 @@ for (const sample of SAMPLE_FORMS) {
 test("sample IDs are unique", () => {
   expect(new Set(SAMPLE_FORMS.map((s) => s.id)).size).toBe(SAMPLE_FORMS.length);
 });
+
+for (const sample of SAMPLE_FORMS) {
+  test(`sample ${sample.name} passes Apricot's publish checklist as it is`, () => {
+    const d = structuredClone(sample.design);
+    const { items, changes } = publishChecklist(d.sections, !!d.tier2);
+    expect(items.map((i) => i.message)).toEqual([]);
+    expect(changes.map((c) => c.message)).toEqual([]);
+  });
+}
