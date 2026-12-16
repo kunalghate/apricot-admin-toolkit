@@ -10,7 +10,15 @@ import { CALC_INPUTS, FORM_SETTINGS, MAX_COLUMNS } from "../../src/web/pages/alp
 import type { Spec, SpecField, SpecForm } from "../../src/formkit/spec";
 
 type Pos = { s: number; r: number; c: number };
-type Sel = { kind: "field"; form: number; pos: Pos } | { kind: "form"; form: number } | null;
+// What the side panel shows. null: the panel is closed and the form has the whole width.
+type Sel = { kind: "field"; form: number; pos: Pos } | { kind: "form"; form: number } | { kind: "list" } | null;
+
+// Cards are at least this wide; a row with more fields than fit wraps onto more lines.
+const CARD_MIN = 140;
+const CARD_MIN_COMPACT = 110;
+const COMPACT_BELOW = 640;
+const ORDER = { error: 0, needs: 1, warning: 2 } as const;
+const PATH = /^forms\[(\d+)\](?:\.sections\[(\d+)\]\.rows\[(\d+)\]\[(\d+)\])?/;
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const rowsOf = (f: SpecForm) => f.sections.map((s) => s.rows ?? []);
@@ -31,9 +39,39 @@ export function Editor({ initial }: { initial: unknown }) {
   const [sel, setSel] = useState<Sel>(null);
   const [publish, setPublish] = useState(true);
   const [copied, setCopied] = useState("");
-  const [showProblems, setShowProblems] = useState(true);
+  const [scriptOpen, setScriptOpen] = useState(false);
+  const [walk, setWalk] = useState<number | null>(null);
+  const [canvasWidth, setCanvasWidth] = useState(() => window.innerWidth);
+  const canvasRef = useRef<HTMLElement | null>(null);
 
   const compiled = useMemo(() => (spec ? compile(spec) : null), [spec]);
+  // The questions walk goes through what blocks the script: things to fix first, then questions.
+  const open = useMemo(() => (compiled?.problems ?? []).filter((p) => p.level !== "warning").sort((a, b) => ORDER[a.level] - ORDER[b.level]), [compiled]);
+  const walkAt = walk === null || !open.length ? null : Math.min(walk, open.length - 1);
+  const current = walkAt === null ? null : open[walkAt]!;
+
+  const pick = (p: Problem) => {
+    const m = PATH.exec(p.path);
+    if (!m) return;
+    setFormIx(Number(m[1]));
+    setSel(m[2] !== undefined ? { kind: "field", form: Number(m[1]), pos: { s: Number(m[2]), r: Number(m[3]), c: Number(m[4]) } } : { kind: "form", form: Number(m[1]) });
+  };
+  // Answering a question removes it, so the same place in the list now holds the next one: show it.
+  useEffect(() => {
+    if (walk !== null && !open.length) setWalk(null);
+    else if (current) pick(current);
+  }, [walk, current?.path, current?.message, open.length]);
+  useEffect(() => {
+    document.querySelector(".card.on")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [sel]);
+  // The canvas's own width decides card size and wrapping, so it works the same with the panel open or closed.
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setCanvasWidth(e!.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [!!spec]);
   const ready = !!compiled && compiled.counts.error === 0 && compiled.counts.needs === 0 && compiled.forms.length > 0;
   const script = useMemo(() => (ready && compiled ? makeScript(scriptData(compiled, publish)) : ""), [ready, compiled, publish]);
 
@@ -56,6 +94,10 @@ export function Editor({ initial }: { initial: unknown }) {
       if ((e.metaKey || e.ctrlKey) && e.key === "z" && !(e.target as HTMLElement).closest("input,textarea,select")) {
         e.preventDefault();
         undo();
+      }
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (scriptOpen) setScriptOpen(false);
+        else if (sel) setSel(null);
       }
     };
     window.addEventListener("keydown", on);
@@ -101,17 +143,11 @@ export function Editor({ initial }: { initial: unknown }) {
   const fi = spec.forms.indexOf(form);
   const problemsAt = (form: number, pos?: Pos) =>
     compiled.problems.filter((p) => {
-      const m = /^forms\[(\d+)\](?:\.sections\[(\d+)\]\.rows\[(\d+)\]\[(\d+)\])?/.exec(p.path);
+      const m = PATH.exec(p.path);
       if (!m || Number(m[1]) !== form) return false;
       if (!pos) return m[2] === undefined;
       return Number(m[2]) === pos.s && Number(m[3]) === pos.r && Number(m[4]) === pos.c;
     });
-  const pick = (p: Problem) => {
-    const m = /^forms\[(\d+)\](?:\.sections\[(\d+)\]\.rows\[(\d+)\]\[(\d+)\])?/.exec(p.path);
-    if (!m) return;
-    setFormIx(Number(m[1]));
-    setSel(m[2] !== undefined ? { kind: "field", form: Number(m[1]), pos: { s: Number(m[2]), r: Number(m[3]), c: Number(m[4]) } } : { kind: "form", form: Number(m[1]) });
-  };
   const field = sel?.kind === "field" && sel.form === fi ? form.sections[sel.pos.s]?.rows?.[sel.pos.r]?.[sel.pos.c] : undefined;
 
   const move = (from: Pos, to: { s: number; r: number; c?: number }) =>
@@ -133,58 +169,95 @@ export function Editor({ initial }: { initial: unknown }) {
       setSel(null);
     });
 
+  const tierOf = (f: SpecForm) => Number(f.tier ?? (f.parent ? 2 : 1));
+  const formFlagged = (i: number) => compiled.problems.some((p) => p.level !== "warning" && PATH.exec(p.path)?.[1] === String(i));
+  const compact = canvasWidth < COMPACT_BELOW;
+  const cardMin = compact ? CARD_MIN_COMPACT : CARD_MIN;
+  // The section box takes about 30 px of the canvas; cards have 8 px gaps.
+  const wraps = (n: number) => n > 1 && n * cardMin + (n - 1) * 8 > canvasWidth - 30;
+  const blocked = compiled.counts.error ? `Fix ${compiled.counts.error === 1 ? "the problem" : `the ${compiled.counts.error} problems`} first.` : `Answer the ${compiled.counts.needs} question${compiled.counts.needs === 1 ? "" : "s"} first.`;
+  const startWalk = () => { setScriptOpen(false); setWalk(0); };
+  const addTier2 = () => change((s) => { s.forms.push({ name: `New Tier 2 form ${s.forms.length + 1}`, tier: 2, parent: s.forms.find((x) => tierOf(x) === 1)?.name, sections: [{ name: "Main", rows: [[{ label: "Date", type: "Date", required: true }]] }] }); setFormIx(s.forms.length - 1); setSel({ kind: "form", form: s.forms.length - 1 }); });
+  const showForm = (i: number) => { setFormIx(i); if (sel && sel.kind !== "list") setSel({ kind: "form", form: i }); };
+
   return (
     <div className="app">
       <header>
         <div className="title">
           <b>Apricot form builder</b>
-          <span className="muted">{spec.forms.length} form{spec.forms.length === 1 ? "" : "s"} · {compiled.forms.reduce((a, f) => a + f.design.sections.flatMap((s) => s.rows.flat()).length, 0)} fields</span>
+          <span className="muted counts">{spec.forms.length} form{spec.forms.length === 1 ? "" : "s"} · {compiled.forms.reduce((a, f) => a + f.design.sections.flatMap((s) => s.rows.flat()).length, 0)} fields</span>
         </div>
         <div className="status">
-          {compiled.counts.error > 0 && <span className="pill red">{compiled.counts.error} to fix</span>}
-          {compiled.counts.needs > 0 && <span className="pill amber">{compiled.counts.needs} question{compiled.counts.needs === 1 ? "" : "s"}</span>}
-          {compiled.counts.warning > 0 && <span className="pill">{compiled.counts.warning} note{compiled.counts.warning === 1 ? "" : "s"}</span>}
+          {compiled.counts.error > 0 && <button className="pill red" onClick={startWalk} title="Go through them one at a time">{compiled.counts.error} to fix</button>}
+          {compiled.counts.needs > 0 && <button className="pill amber" onClick={startWalk} title="Go through them one at a time">{compiled.counts.needs} question{compiled.counts.needs === 1 ? "" : "s"}</button>}
+          {compiled.counts.warning > 0 && <button className="pill" onClick={() => setSel({ kind: "list" })}>{compiled.counts.warning} note{compiled.counts.warning === 1 ? "" : "s"}</button>}
           {ready && <span className="pill green">Ready</span>}
         </div>
         <div className="actions">
-          <button disabled={!history.length} onClick={undo}>Undo</button>
-          <button onClick={() => copy(JSON.stringify(spec, null, 1), "spec")}>{copied === "spec" ? "Copied" : "Copy the spec for Claude"}</button>
-          <button onClick={() => download(`${slug(spec.forms[0]?.name ?? "form")}-spec.json`, JSON.stringify(spec, null, 1))}>Download the spec</button>
+          <button disabled={!history.length} onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
+          <button className={ready ? "primary" : "primary waiting"} onClick={() => setScriptOpen(true)} title={ready ? "" : blocked}>Get the script</button>
+          <Menu items={[
+            [copied === "spec" ? "Copied" : "Copy the spec for Claude", () => copy(JSON.stringify(spec, null, 1), "spec")],
+            ["Download the spec", () => download(`${slug(spec.forms[0]?.name ?? "form")}-spec.json`, JSON.stringify(spec, null, 1))],
+            [`Questions and notes (${compiled.problems.length})`, () => setSel({ kind: "list" })],
+            ["Add a Tier 2 form", addTier2],
+          ]} />
         </div>
       </header>
 
       <nav className="tabs">
         {spec.forms.map((f, i) => (
-          <button key={i} className={i === fi ? "tab on" : "tab"} onClick={() => { setFormIx(i); setSel({ kind: "form", form: i }); }}>
-            {f.name || "Untitled"} <span className="muted">{Number(f.tier ?? (f.parent ? 2 : 1)) === 2 ? "Tier 2" : "Tier 1"}</span>
-            {problemsAt(i).length + compiled.problems.filter((p) => p.path.startsWith(`forms[${i}].`) && p.level !== "warning").length > 0 && <span className="dot" />}
+          <button key={i} className={i === fi ? "tab on" : "tab"} onClick={() => showForm(i)}>
+            {f.name || "Untitled"} <span className="muted">{tierOf(f) === 2 ? "Tier 2" : "Tier 1"}</span>
+            {formFlagged(i) && <span className="dot" />}
           </button>
         ))}
-        <button className="tab add" onClick={() => change((s) => { s.forms.push({ name: `New Tier 2 form ${s.forms.length + 1}`, tier: 2, parent: s.forms.find((x) => Number(x.tier ?? (x.parent ? 2 : 1)) === 1)?.name, sections: [{ name: "Main", rows: [[{ label: "Date", type: "Date", required: true }]] }] }); setFormIx(s.forms.length - 1); setSel({ kind: "form", form: s.forms.length - 1 }); })}>
-          Add a Tier 2 form
-        </button>
+        <label className="formpick">
+          <span className="muted small">Form</span>
+          <select value={fi} onChange={(e) => showForm(Number(e.target.value))}>
+            {spec.forms.map((f, i) => <option key={i} value={i}>{f.name || "Untitled"} · Tier {tierOf(f)}{formFlagged(i) ? " · questions" : ""}</option>)}
+          </select>
+        </label>
+        <button className="tab add" onClick={addTier2}>Add a Tier 2 form</button>
       </nav>
 
-      <main>
-        <section className="canvas">
+      {current && walkAt !== null && (
+        <div className="walk" role="status">
+          <b>{current.level === "error" ? "Fix" : "Question"} {walkAt + 1} of {open.length}</b>
+          <span className="msg">{current.form && <span className="muted">{current.form}: </span>}{current.message} {hintFor(current, fieldAt(spec, current))}</span>
+          <span className="walkbtns">
+            <button disabled={open.length < 2} onClick={() => setWalk((walkAt - 1 + open.length) % open.length)}>Back</button>
+            <button disabled={open.length < 2} onClick={() => setWalk((walkAt + 1) % open.length)}>Next</button>
+            <button onClick={() => setWalk(null)}>Done</button>
+          </span>
+        </div>
+      )}
+
+      <div className="body">
+        <section
+          className={compact ? "canvas compact" : "canvas"}
+          ref={canvasRef}
+          onClick={(e) => { if (!(e.target as HTMLElement).closest(".card,button,input,select,textarea,label,.formhead")) setSel(null); }}
+        >
           <div className="formhead" onClick={() => setSel({ kind: "form", form: fi })}>
             <h2>{form.name || "Untitled form"}</h2>
-            <span className="muted">Form settings</span>
+            <button className="link">Form settings</button>
           </div>
           {form.sections.map((sec, si) => (
             <div className="section" key={si}>
               <div className="sechead">
-                <input className="secname" value={sec.name} onChange={(e) => change((s) => { s.forms[fi]!.sections[si]!.name = e.target.value; })} />
+                <input className="secname" aria-label="Section name" value={sec.name} onChange={(e) => change((s) => { s.forms[fi]!.sections[si]!.name = e.target.value; })} />
                 <span className="secbtns">
-                  <button disabled={si === 0} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si - 1], a[si]] = [a[si]!, a[si - 1]!]; })}>Up</button>
-                  <button disabled={si === form.sections.length - 1} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si + 1], a[si]] = [a[si]!, a[si + 1]!]; })}>Down</button>
-                  <button onClick={() => change((s) => { s.forms[fi]!.sections.splice(si, 1); setSel(null); })} disabled={form.sections.length === 1}>Delete section</button>
+                  <button className="icon" aria-label="Move the section up" title="Move up" disabled={si === 0} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si - 1], a[si]] = [a[si]!, a[si - 1]!]; })}>↑</button>
+                  <button className="icon" aria-label="Move the section down" title="Move down" disabled={si === form.sections.length - 1} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si + 1], a[si]] = [a[si]!, a[si + 1]!]; })}>↓</button>
+                  <button onClick={() => change((s) => { s.forms[fi]!.sections.splice(si, 1); setSel(null); })} disabled={form.sections.length === 1} title="Delete the section">Delete</button>
                 </span>
               </div>
               {(sec.rows ?? []).map((row, ri) => (
                 <div key={ri}>
                   <RowGap onDrop={(from) => move(from, { s: si, r: ri })} />
-                  <div className="row">
+                  {wraps(row.length) && <div className="rowcap">One row in Apricot · {row.length} fields</div>}
+                  <div className={wraps(row.length) ? "row wrapped" : "row"}>
                     {row.map((f, ci) => {
                       const pos = { s: si, r: ri, c: ci };
                       const ps = problemsAt(fi, pos);
@@ -203,34 +276,49 @@ export function Editor({ initial }: { initial: unknown }) {
           <button className="addsection" onClick={() => change((s) => { s.forms[fi]!.sections.push({ name: `Section ${s.forms[fi]!.sections.length + 1}`, rows: [] }); })}>Add a section</button>
         </section>
 
-        <aside>
-          {field && sel?.kind === "field" ? (
-            <FieldPanel
-              key={`${fi}-${sel.pos.s}-${sel.pos.r}-${sel.pos.c}`}
-              f={field}
-              form={form}
-              tier2={Number(form.tier ?? (form.parent ? 2 : 1)) === 2}
-              problems={problemsAt(fi, sel.pos)}
-              onChange={(patch) => change((s) => { const row = s.forms[fi]!.sections[sel.pos.s]!.rows![sel.pos.r]!; row[sel.pos.c] = clean({ ...row[sel.pos.c]!, ...patch }); })}
-              onRemove={() => change((s) => { const rows = s.forms[fi]!.sections[sel.pos.s]!.rows!; rows[sel.pos.r]!.splice(sel.pos.c, 1); if (!rows[sel.pos.r]!.length) rows.splice(sel.pos.r, 1); setSel(null); })}
-            />
-          ) : sel?.kind === "form" || !sel ? (
-            <FormPanel
-              form={form}
-              forms={spec.forms}
-              index={fi}
-              problems={problemsAt(fi)}
-              onChange={(patch) => change((s) => { s.forms[fi] = clean({ ...s.forms[fi]!, ...patch }) as SpecForm; })}
-              onRemove={spec.forms.length > 1 ? () => change((s) => { s.forms.splice(fi, 1); setFormIx(0); setSel(null); }) : undefined}
-            />
-          ) : null}
+        {sel && (
+          <aside className="panel" aria-label="Settings">
+            <div className="panelhead">
+              <h3>{sel.kind === "field" ? "Field" : sel.kind === "form" ? "Form" : "Questions and notes"}</h3>
+              <button className="icon" aria-label="Close" title="Close (Esc)" onClick={() => setSel(null)}>×</button>
+            </div>
+            {sel.kind === "field" && field ? (
+              <FieldPanel
+                key={`${fi}-${sel.pos.s}-${sel.pos.r}-${sel.pos.c}`}
+                f={field}
+                form={form}
+                tier2={tierOf(form) === 2}
+                problems={problemsAt(fi, sel.pos)}
+                onChange={(patch) => change((s) => { const row = s.forms[fi]!.sections[sel.pos.s]!.rows![sel.pos.r]!; row[sel.pos.c] = clean({ ...row[sel.pos.c]!, ...patch }); })}
+                onRemove={() => change((s) => { const rows = s.forms[fi]!.sections[sel.pos.s]!.rows!; rows[sel.pos.r]!.splice(sel.pos.c, 1); if (!rows[sel.pos.r]!.length) rows.splice(sel.pos.r, 1); setSel(null); })}
+              />
+            ) : sel.kind === "form" ? (
+              <FormPanel
+                form={form}
+                forms={spec.forms}
+                index={fi}
+                problems={problemsAt(fi)}
+                onChange={(patch) => change((s) => { s.forms[fi] = clean({ ...s.forms[fi]!, ...patch }) as SpecForm; })}
+                onRemove={spec.forms.length > 1 ? () => change((s) => { s.forms.splice(fi, 1); setFormIx(0); setSel(null); }) : undefined}
+              />
+            ) : sel.kind === "list" ? (
+              compiled.problems.length ? <Problems problems={compiled.problems} onPick={pick} /> : <p className="muted">No questions or notes.</p>
+            ) : null}
+          </aside>
+        )}
+      </div>
 
-          <div className="box send">
-            <h3>Create in Apricot</h3>
+      {scriptOpen && (
+        <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setScriptOpen(false); }}>
+          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="script-title">
+            <div className="panelhead">
+              <h3 id="script-title">Create the forms in Apricot</h3>
+              <button className="icon" aria-label="Close" title="Close (Esc)" onClick={() => setScriptOpen(false)} autoFocus>×</button>
+            </div>
             <label className="check"><input type="radio" checked={publish} onChange={() => setPublish(true)} /> Create and publish</label>
             <label className="check"><input type="radio" checked={!publish} onChange={() => setPublish(false)} /> Save as drafts only</label>
-            {!ready && <p className="warn">{compiled.counts.error ? "Fix the problems first." : `Answer the ${compiled.counts.needs} question${compiled.counts.needs === 1 ? "" : "s"} first.`}</p>}
-            <button className="primary" disabled={!ready} onClick={() => copy(script, "script")}>{copied === "script" ? "Copied" : "Copy the script"}</button>
+            {!ready && <p className="warn">{blocked} <button className="link" onClick={startWalk}>Go through them</button></p>}
+            <button className="primary wide" disabled={!ready} onClick={() => copy(script, "script")}>{copied === "script" ? "Copied" : "Copy the script"}</button>
             <ol className="steps">
               <li>Open Apricot in Chrome or Edge and sign in to the organization.</li>
               <li>Open the console: F12, or Cmd+Option+J on a Mac.</li>
@@ -239,17 +327,63 @@ export function Editor({ initial }: { initial: unknown }) {
               <li>Copy the report it shows and paste it back to Claude.</li>
             </ol>
           </div>
-        </aside>
-      </main>
+        </div>
+      )}
 
-      {compiled.problems.length > 0 && (
-        <footer className={showProblems ? "" : "closed"}>
-          <button className="toggle" onClick={() => setShowProblems(!showProblems)}>{showProblems ? "Hide" : "Show"} questions and notes ({compiled.problems.length})</button>
-          {showProblems && <Problems problems={compiled.problems} onPick={pick} />}
-        </footer>
+      {copied && <div className="toast" role="status">{copied === "spec" ? "Copied the spec. Paste it to Claude." : "Copied the script."}</div>}
+    </div>
+  );
+}
+
+/** The ⋯ menu: actions used now and then. */
+function Menu({ items }: { items: [string, () => void][] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
+    document.addEventListener("mousedown", away);
+    window.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("mousedown", away); window.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  return (
+    <div className="menu" ref={ref}>
+      <button className="icon" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {open && (
+        <div className="menulist" role="menu">
+          {items.map(([label, run]) => <button key={label} role="menuitem" onClick={() => { setOpen(false); run(); }}>{label}</button>)}
+        </div>
       )}
     </div>
   );
+}
+
+/**
+ * What a person can do about a problem on this page. A problem's own "fix" is written for Claude (it talks
+ * about the spec and asking the user), so the page never shows it.
+ */
+function hintFor(p: Problem, field?: SpecField): string {
+  const tail = p.path.replace(/\[\d+\]$/, "");
+  // Notes explain themselves; the one with something to do is a long form name.
+  if (p.level === "warning") return /^forms\[\d+\]\.name$/.test(tail) ? "Use a shorter name." : "";
+  if (tail.endsWith(".options")) {
+    const proposed = !!field && typeof field.options === "object" && !!field.options && !Array.isArray(field.options) && "proposed" in field.options;
+    return proposed ? "Check them in the field's settings, then select Use these options." : "Type them in the field's settings, one per line, then select Use these options.";
+  }
+  if (tail.endsWith(".parent")) return "Type its Tier 1 form in the form's settings: a form here, or the name or form ID of one in Apricot.";
+  if (tail.endsWith(".linkTo")) return "Type the form's name or Apricot form ID in the field's settings.";
+  if (tail.endsWith(".label")) return "Type a label in the field's settings.";
+  if (/^forms\[\d+\]\.name$/.test(tail)) return "Give each form its own name in the form's settings.";
+  if (tail.endsWith(".recordName")) return "Pick another record name in the form's settings, or make the field required.";
+  if (tail.endsWith(".inputs")) return "Pick the fields it reads in the field's settings.";
+  return "";
+}
+
+/** The field a problem's path points at, if any. */
+function fieldAt(spec: Spec, p: Problem): SpecField | undefined {
+  const m = PATH.exec(p.path);
+  return m && m[2] !== undefined ? spec.forms[Number(m[1])]?.sections[Number(m[2])]?.rows?.[Number(m[3])]?.[Number(m[4])] : undefined;
 }
 
 function slug(s: string) {
@@ -387,8 +521,7 @@ function FieldPanel({ f, form, tier2, problems, onChange, onRemove }: { f: SpecF
 
   return (
     <div className="box">
-      <h3>Field</h3>
-      {problems.map((p, i) => <p key={i} className={p.level === "warning" ? "note" : "warn"}>{p.message}{p.fix ? ` ${p.fix}` : ""}</p>)}
+      {problems.map((p, i) => <p key={i} className={p.level === "warning" ? "note" : "warn"}>{p.message} {hintFor(p, f)}</p>)}
       {(f.source || f.note) && (
         <p className="note">{f.source && <>From: {f.source}. </>}{f.note}</p>
       )}
@@ -478,8 +611,7 @@ function FormPanel({ form, forms, index, problems, onChange, onRemove }: { form:
   const fields = rowsOf(form).flat(2).filter((f) => f.required);
   return (
     <div className="box">
-      <h3>Form</h3>
-      {problems.map((p, i) => <p key={i} className={p.level === "warning" ? "note" : "warn"}>{p.message}{p.fix ? ` ${p.fix}` : ""}</p>)}
+      {problems.map((p, i) => <p key={i} className={p.level === "warning" ? "note" : "warn"}>{p.message} {hintFor(p)}</p>)}
       <label>Name<input value={form.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
       <label>
         Tier
