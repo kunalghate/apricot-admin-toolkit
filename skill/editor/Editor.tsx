@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { compile, type Problem } from "../../src/formkit/compile";
 import { canonical } from "../../src/formkit/canonical";
 import { makeScript, scriptData } from "../../src/formkit/script";
+import { designFile } from "../../src/formkit/designfile";
 import { findType, optionStyle, ORG_SETTINGS, TYPES, typeInfo, typeSettings } from "../../src/formkit/fieldtypes";
 import { CALC_INPUTS, FORM_SETTINGS, MAX_COLUMNS } from "../../src/web/pages/alpha/layout";
 import type { Spec, SpecField, SpecForm } from "../../src/formkit/spec";
@@ -40,6 +41,8 @@ export function Editor({ initial }: { initial: unknown }) {
   const [publish, setPublish] = useState(true);
   const [copied, setCopied] = useState("");
   const [scriptOpen, setScriptOpen] = useState(false);
+  // Text the page couldn't copy (some frames block the clipboard): shown selected, to copy by hand.
+  const [manual, setManual] = useState<{ what: "script" | "spec"; text: string } | null>(null);
   const [walk, setWalk] = useState<number | null>(null);
   const [canvasWidth, setCanvasWidth] = useState(() => window.innerWidth);
   const canvasRef = useRef<HTMLElement | null>(null);
@@ -96,7 +99,8 @@ export function Editor({ initial }: { initial: unknown }) {
         undo();
       }
       if (e.key === "Escape" && !e.defaultPrevented) {
-        if (scriptOpen) setScriptOpen(false);
+        if (manual?.what === "spec") setManual(null);
+        else if (scriptOpen) setScriptOpen(false);
         else if (sel) setSel(null);
       }
     };
@@ -104,28 +108,33 @@ export function Editor({ initial }: { initial: unknown }) {
     return () => window.removeEventListener("keydown", on);
   });
 
+  useEffect(() => { if (!scriptOpen) setManual((m) => (m?.what === "script" ? null : m)); }, [scriptOpen]);
   const flash = (what: string) => {
     setCopied(what);
     setTimeout(() => setCopied(""), 2000);
   };
-  const copy = async (text: string, what: string) => {
+  const copy = async (text: string, what: "script" | "spec") => {
+    let done = false;
     try {
       await navigator.clipboard.writeText(text);
+      done = true;
     } catch {
       const ta = document.createElement("textarea");
       ta.value = text;
       document.body.append(ta);
       ta.select();
-      document.execCommand("copy");
+      try { done = document.execCommand("copy"); } catch {}
       ta.remove();
     }
-    flash(what);
+    if (done) { setManual(null); flash(what); }
+    else setManual({ what, text });
   };
-  const download = (name: string, text: string) => {
+  const download = (name: string, text: string, type = "application/json") => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([text], { type }));
     a.download = name;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
 
   if (!spec || !compiled) return <Paste onSpec={(s) => setSpec(tidy(s).spec)} />;
@@ -140,6 +149,7 @@ export function Editor({ initial }: { initial: unknown }) {
   }
 
   const form = spec.forms[formIx] ?? spec.forms[0]!;
+  const base = slug(spec.forms[0]?.name ?? "form");
   const fi = spec.forms.indexOf(form);
   const problemsAt = (form: number, pos?: Pos) =>
     compiled.problems.filter((p) => {
@@ -198,7 +208,8 @@ export function Editor({ initial }: { initial: unknown }) {
           <button className={ready ? "primary" : "primary waiting"} onClick={() => setScriptOpen(true)} title={ready ? "" : blocked}>Get the script</button>
           <Menu items={[
             [copied === "spec" ? "Copied" : "Copy the spec for Claude", () => copy(JSON.stringify(spec, null, 1), "spec")],
-            ["Download the spec", () => download(`${slug(spec.forms[0]?.name ?? "form")}-spec.json`, JSON.stringify(spec, null, 1))],
+            ["Download the spec", () => download(`${base}-spec.json`, JSON.stringify(spec, null, 1))],
+            ["Download the design file for the Admin Toolkit", () => download(`${base}-designs.json`, JSON.stringify(designFile(compiled), null, 1))],
             [`Questions and notes (${compiled.problems.length})`, () => setSel({ kind: "list" })],
             ["Add a Tier 2 form", addTier2],
           ]} />
@@ -319,6 +330,8 @@ export function Editor({ initial }: { initial: unknown }) {
             <label className="check"><input type="radio" checked={!publish} onChange={() => setPublish(false)} /> Save as drafts only</label>
             {!ready && <p className="warn">{blocked} <button className="link" onClick={startWalk}>Go through them</button></p>}
             <button className="primary wide" disabled={!ready} onClick={() => copy(script, "script")}>{copied === "script" ? "Copied" : "Copy the script"}</button>
+            {manual?.what === "script" && ready && <ManualCopy text={script} />}
+            <button className="link" disabled={!ready} onClick={() => download(`${base}-apricot-script.js`, script, "text/javascript")}>Download the script as a file</button>
             <ol className="steps">
               <li>Open Apricot in Chrome or Edge and sign in to the organization.</li>
               <li>Open the console: F12, or Cmd+Option+J on a Mac.</li>
@@ -330,7 +343,33 @@ export function Editor({ initial }: { initial: unknown }) {
         </div>
       )}
 
+      {manual?.what === "spec" && (
+        <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setManual(null); }}>
+          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="spec-title">
+            <div className="panelhead">
+              <h3 id="spec-title">Copy the spec for Claude</h3>
+              <button className="icon" aria-label="Close" title="Close (Esc)" onClick={() => setManual(null)}>×</button>
+            </div>
+            <ManualCopy text={manual.text} />
+            <p className="muted">Then paste it in the chat with Claude.</p>
+          </div>
+        </div>
+      )}
+
       {copied && <div className="toast" role="status">{copied === "spec" ? "Copied the spec. Paste it to Claude." : "Copied the script."}</div>}
+    </div>
+  );
+}
+
+/** Shown when the page can't copy: the text, already selected, to copy with the keyboard. */
+function ManualCopy({ text }: { text: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, [text]);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  return (
+    <div className="manual">
+      <p className="warn">This page isn't allowed to copy. Everything is selected below: press {mac ? "Cmd+C" : "Ctrl+C"} to copy it.</p>
+      <textarea ref={ref} readOnly rows={6} value={text} onFocus={(e) => e.currentTarget.select()} aria-label="Text to copy" />
     </div>
   );
 }

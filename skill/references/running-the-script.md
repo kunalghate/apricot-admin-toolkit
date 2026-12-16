@@ -6,8 +6,9 @@
    organization first is wise: Apricot can't delete forms through the Form Designer.
 2. Any Apricot page works. Open the console: F12 (or Ctrl+Shift+J), Cmd+Option+J on a Mac.
 3. Chrome or Edge may ask you to type `allow pasting` before pasting. Type it, press Enter.
-4. Paste the script (from the editor page's "Copy the script", or the `-apricot-script.js` file) and press
-   Enter.
+4. Paste the script (from the editor page: Get the script, then Copy the script) and press Enter. If the
+   page can't copy, it shows the script selected, to copy with Ctrl+C; or use "Download the script as a
+   file", or ask Claude for the `-apricot-script.js` file.
 5. Read the confirmation: it names the organization's address and every form. Select OK.
 6. Leave the tab open until a panel says it's finished. A big form takes a minute or two.
 7. Select "Copy the report" and paste it back to Claude.

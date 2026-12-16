@@ -98,11 +98,13 @@ func main() {
 			base = slug(c.Forms[0].Name)
 		}
 		made := []string{}
+		editor := false
 		// The editor page: always, so the questions can be answered in it too.
 		if tpl, ok := editorTemplate(); ok {
 			spec := strings.ReplaceAll(formkit.Marshal(value), "<", `<`)
 			html := strings.Replace(tpl, "/*__SPEC__*/null", spec, 1)
 			write(filepath.Join(out, base+"-editor.html"), html)
+			editor = true
 			made = append(made, base+"-editor.html   Open it in a browser to review the forms, drag fields, change settings and copy the script.")
 		}
 		// The toolkit's form designs (Forms page > Open a design file).
@@ -113,7 +115,11 @@ func main() {
 			for i, m := range made {
 				paths[i] = filepath.Join(out, m)
 			}
-			return "Made:\n  " + strings.Join(paths, "\n  ")
+			text := "Made:\n  " + strings.Join(paths, "\n  ")
+			if editor {
+				text += "\n\nGive the user only " + base + "-editor.html: it has the script and the design file. The other files are for when they ask."
+			}
+			return text
 		}
 		// The script, only when nothing is open.
 		if n := c.Counts["needs"]; n > 0 {
