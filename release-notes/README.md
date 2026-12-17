@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.11.0](v0.11.0.md) | 17 December 2026 | Download files from records to a folder or a file server |
 | [0.10.4](v0.10.4.md) | 16 December 2026 | Forms with three or more sections can be created (Forms page and Claude form builder) |
 | [0.10.3](v0.10.3.md) | 16 December 2026 | Form builder: Claude gives you only the editor page; the script and design file come from it |
 | [0.10.2](v0.10.2.md) | 16 December 2026 | Forms pass Apricot's publish checklist (Quick View and Required, duplicate check, unique names) |
