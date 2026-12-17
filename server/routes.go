@@ -214,7 +214,7 @@ func routes(mux *http.ServeMux) {
 		if platform == "windows" {
 			platform = "win32"
 		}
-		return map[string]string{"name": appName, "version": appVersion(), "platform": platform}, nil
+		return map[string]any{"name": appName, "version": appVersion(), "platform": platform, "sharefile": sharefileEnabled()}, nil
 	}))
 
 	// ── Apricot connections ──

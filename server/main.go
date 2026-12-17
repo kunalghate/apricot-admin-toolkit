@@ -117,6 +117,7 @@ func main() {
 	database() // opens toolkit.db, and moves the files of older versions into it
 	loadJobs()
 	cleanDownloadPlans()
+	cleanShareFileStaging()
 	go cleanSheets()
 	go closeIdleZips()
 	go closeIdleRemotes()

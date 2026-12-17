@@ -27,12 +27,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export interface ServerInput {
   name?: string;
   settings: { protocol: string; host: string; port?: number; username: string; auth: "password" | "key" };
-  credentials: { password?: string; privateKey?: string; passphrase?: string };
+  credentials: { password?: string; privateKey?: string; passphrase?: string; clientId?: string; clientSecret?: string };
   hostKey?: string | null;
 }
 
 export const api = {
-  app: () => call<{ name: string; version: string; platform: string }>("GET", "/api/app"),
+  app: () => call<{ name: string; version: string; platform: string; sharefile?: boolean }>("GET", "/api/app"),
   connections: () => call<Connection[]>("GET", "/api/connections"),
   addConnection: (input: { name: string; clientId: string; clientSecret: string }) =>
     call<Connection>("POST", "/api/connections", input),
