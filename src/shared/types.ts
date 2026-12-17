@@ -146,6 +146,16 @@ export interface JobItem {
   sheetRow?: number;
   /** Which of JobSpec.locations the file is in (default 0). */
   loc?: number;
+  /** Download jobs: the record's form, its parent (Tier 2), and when the file was added in Apricot. */
+  dl?: DownloadInfo;
+}
+
+export interface DownloadInfo {
+  form: string;
+  parentId?: number;
+  parentLabel?: string;
+  /** RFC 3339. */
+  added?: string;
 }
 
 export interface JobSpec {
@@ -161,11 +171,60 @@ export interface JobSpec {
   fields: { id: number; label: string; imageOnly: boolean }[];
   replaceExisting: boolean;
   items: JobItem[];
-  /** "load" for creating records from a spreadsheet. Missing for attaching files. */
-  kind?: "load";
+  /** "load" for creating records from a spreadsheet, "download" for downloading files. Missing for attaching files. */
+  kind?: "load" | "download";
   load?: LoadSpec;
+  download?: DownloadSpec;
   /** Attach jobs: how the files were matched to records, so another job can start from it. */
   attach?: AttachSetup;
+}
+
+/** What a download job was set up with, in words for its page. */
+export interface DownloadSpec {
+  records: string;
+  layout: DownloadLayout;
+  names: boolean;
+  forms: string[];
+  /** The job's new folder, in full. */
+  folder: string;
+  /** The folder is on this computer, so it can be opened. */
+  local: boolean;
+}
+
+export type DownloadLayout = "record" | "field" | "flat";
+
+/** Download files: what the steps chose. */
+export interface DownloadRequest {
+  formId: number;
+  fields: number[];
+  tier2: { formId: number; fields: number[] }[];
+  records: { kind: "all" | "created" | "changed" | "ids"; from?: string; to?: string; ids?: number[] };
+  layout: DownloadLayout;
+  /** False: record IDs only. */
+  names: boolean;
+  /** Fields of the chosen form that name its records. Empty: its duplicate-check fields. */
+  nameFields: number[];
+  destination: FileLocation;
+  destinationLabel: string;
+}
+
+/** Download files: the Check, while it lists records and when it's done. */
+export interface DownloadPlan {
+  done: boolean;
+  error?: string;
+  listed: number;
+  expected: number;
+  records: number;
+  files: number;
+  bytes: number;
+  biggest: number;
+  notFound?: number[];
+  renamed: number;
+  clashes: number;
+  sample: string[];
+  folder: string;
+  free?: number;
+  multiFields?: number;
 }
 
 /** How an attach job matched files to records. Spreadsheet columns are kept by name. */
@@ -383,8 +442,10 @@ export interface JobSummary {
   /** Files finished per minute over the recent past, and the estimated seconds left. */
   perMinute: number | null;
   etaSeconds: number | null;
-  /** "load" for record uploads. */
-  kind?: "load";
+  /** "load" for record uploads, "download" for downloading files. */
+  kind?: "load" | "download";
+  /** Download jobs: their setup in words. */
+  download?: DownloadSpec;
   /** Record uploads: creating new records or updating existing ones. */
   mode?: "create" | "update";
 }

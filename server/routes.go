@@ -629,6 +629,69 @@ func routes(mux *http.ServeMux) {
 		return j, nil
 	}
 
+	// ── Download files from records ──
+
+	// Check: list the records and work out where each file goes. Poll GET /api/downloads/{id}.
+	mux.HandleFunc("POST /api/c/{cid}/downloads", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var body DownloadRequest
+		if err := decodeBody(r, &body); err != nil {
+			return nil, err
+		}
+		if body.Destination.Kind == "server" && getServer(body.Destination.ServerID) == nil {
+			return nil, httpErr(400, "This file server is no longer saved. Add it again.")
+		}
+		id, err := startDownloadCheck(r.PathValue("cid"), body)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id}, nil
+	}))
+
+	mux.HandleFunc("GET /api/downloads/{id}", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		ch, err := downloadCheck(r.PathValue("id"))
+		if err != nil {
+			return nil, err
+		}
+		ch.mu.Lock()
+		defer ch.mu.Unlock()
+		return ch.plan, nil
+	}))
+
+	// Start: the checked plan becomes a job. limit > 0 downloads only that many (the test).
+	mux.HandleFunc("POST /api/downloads/{id}/start", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		ch, err := downloadCheck(r.PathValue("id"))
+		if err != nil {
+			return nil, err
+		}
+		var body struct {
+			Limit json.Number `json:"limit"`
+		}
+		_ = decodeBody(r, &body)
+		s, err := ch.startJob(toInt(body.Limit))
+		if err != nil {
+			return nil, err
+		}
+		return created{s}, nil
+	}))
+
+	// Show a download job's folder in Finder or File Explorer.
+	mux.HandleFunc("POST /api/runs/{id}/open-folder", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		j, err := jobOr404(r)
+		if err != nil {
+			return nil, err
+		}
+		j.mu.Lock()
+		loc, kind := j.spec.Location, j.spec.Kind
+		j.mu.Unlock()
+		if kind != "download" || loc.Kind != "computer" {
+			return nil, httpErr(400, "Only a folder on this computer can be opened.")
+		}
+		if err := openFolder(loc.Root); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, nil
+	}))
+
 	mux.HandleFunc("GET /api/runs", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return listJobs(), nil
 	}))

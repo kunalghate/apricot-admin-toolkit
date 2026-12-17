@@ -1,7 +1,7 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
   AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep, FormDesign, FormDesignSummary,
-  BrowseResult, CheckProblem, CheckSummary, Connection, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
+  BrowseResult, CheckProblem, DownloadPlan, DownloadRequest, CheckSummary, Connection, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
   JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
 
@@ -116,6 +116,12 @@ export const api = {
   copyDesign: (id: string) => call<FormDesign>("POST", `/api/alpha/designs/${id}/copy`),
   removeDesign: (id: string) => call<{ ok: true }>("DELETE", `/api/alpha/designs/${id}`),
   designMade: (id: string, body: { connectionId: string; formId: number; formGuid: string }) => call<FormDesign>("POST", `/api/alpha/designs/${id}/made`, body),
+
+  // Downloading files from records
+  downloadCheck: (cid: string, body: DownloadRequest) => call<{ id: string }>("POST", `/api/c/${cid}/downloads`, body),
+  downloadPlan: (id: string) => call<DownloadPlan>("GET", `/api/downloads/${id}`),
+  downloadStart: (id: string, limit?: number) => call<JobSummary>("POST", `/api/downloads/${id}/start`, { limit }),
+  openFolder: (runId: string) => call<{ ok: true }>("POST", `/api/runs/${runId}/open-folder`, {}),
 
   // Runs
   runs: () => call<JobSummary[]>("GET", "/api/runs"),

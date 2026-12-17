@@ -38,7 +38,8 @@ export const STATUS_OPTIONS = [
 ];
 
 /** What a job does, in words. */
-export const jobKind = (r: { kind?: string; mode?: string }) => (r.kind === "load" ? (r.mode === "update" ? "Update records" : "Create records") : "Attach files");
+export const jobKind = (r: { kind?: string; mode?: string }) =>
+  r.kind === "load" ? (r.mode === "update" ? "Update records" : "Create records") : r.kind === "download" ? "Download files" : "Attach files";
 
 /** The last two folders of a path say the most: "Pet Profile test load / files". */
 export const shortPath = (p: string) => {

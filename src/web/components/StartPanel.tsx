@@ -18,6 +18,7 @@ export function StartPanel({
   count,
   labels,
   preparing,
+  disabled,
   onStart,
   onBack,
 }: {
@@ -27,8 +28,10 @@ export function StartPanel({
   subtitle: ReactNode;
   /** Notes and options between the title and the buttons. */
   children?: ReactNode;
-  /** What the user confirms: "I understand that this changes 12 records in Hope Center". */
-  confirm: ReactNode;
+  /** What the user confirms: "I understand that this changes 12 records in Hope Center". None when nothing changes in Apricot. */
+  confirm?: ReactNode;
+  /** The job can't start, and children say why. */
+  disabled?: boolean;
   count: number;
   labels: { test: string; all: string; only: string; testNote: string; allIcon?: ReactNode };
   /** Progress of work before the job starts, like copying dropped files. */
@@ -37,7 +40,8 @@ export function StartPanel({
   onStart: (trial: boolean) => Promise<void>;
   onBack: () => void;
 }) {
-  const [confirmed, setConfirmed] = useState(false);
+  const [checked, setConfirmed] = useState(false);
+  const confirmed = (checked || !confirm) && !disabled;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,10 +73,12 @@ export function StartPanel({
 
         <div className="mt-6 space-y-4">
           {children}
-          <label className="flex items-start gap-3 rounded-xl bg-amber-50 ring-1 ring-amber-200 p-4 cursor-pointer">
-            <input type="checkbox" className="accent-amber-700 mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-            <span className="text-sm text-amber-950">{confirm}</span>
-          </label>
+          {confirm && (
+            <label className="flex items-start gap-3 rounded-xl bg-amber-50 ring-1 ring-amber-200 p-4 cursor-pointer">
+              <input type="checkbox" className="accent-amber-700 mt-0.5 size-4" checked={checked} onChange={(e) => setConfirmed(e.target.checked)} />
+              <span className="text-sm text-amber-950">{confirm}</span>
+            </label>
+          )}
           {preparing && (
             <div className="space-y-2">
               <div className="text-sm text-stone-600">{preparing.label} {preparing.done.toLocaleString()} of {preparing.total.toLocaleString()}</div>

@@ -57,7 +57,8 @@ export function JobPage({ id, onBack, onReuse }: { id: string; onBack: () => voi
 
   // The job's rows or files, a page at a time from the server: sorted, searched and filtered there.
   const query = async (q: TableQuery) => {
-    const r = await api.runItems(id, q.filters.status || "all", q.offset, q.limit, { sort: q.sort, dir: q.dir, q: q.q }).catch(() => null);
+    // Without a sorted column: finished items newest first, so new results show at the top while it runs.
+    const r = await api.runItems(id, q.filters.status || "all", q.offset, q.limit, { sort: q.sort || "activity", dir: q.dir, q: q.q }).catch(() => null);
     if (r) setPage(r);
   };
 
@@ -191,7 +192,7 @@ export function JobPage({ id, onBack, onReuse }: { id: string; onBack: () => voi
         {run.pausedReason === "trial" && run.state === "paused" && <p className="text-sm text-stone-500 mt-3">{v.trialNote}</p>}
       </Card>
 
-      <JobSetupCard id={id} kind={run.kind === "load" ? "load" : "attach"} onReuse={(how) => onReuse(run.kind === "load" ? "load" : "attach", how)} />
+      {run.kind !== "download" && <JobSetupCard id={id} kind={run.kind === "load" ? "load" : "attach"} onReuse={(how) => onReuse(run.kind === "load" ? "load" : "attach", how)} />}
 
       <DataTable<JobItemView>
         mode="server"

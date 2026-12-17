@@ -89,12 +89,13 @@ with a fact about this toolkit (a number, a place, a button name) or delete it.
 | Where files are | location | place, source |
 | A folder | folder | directory |
 | SFTP/FTP computer | file server | server, host (in text) |
-| One piece of work the toolkit does (attach files, create or update records) | job | run, batch, task, upload (for the whole job) |
+| One piece of work the toolkit does (attach files, download files, create or update records) | job | run, batch, task, upload (for the whole job) |
 | The list of jobs | Jobs | Runs, History, Uploads |
 | Sending one file to Apricot | upload (verb) | send, push |
 | Apricot record number | record ID | ID number |
 | Make a file part of a record | attach | add, put |
 | Send a file to Apricot | upload | send, push |
+| Save a file from Apricot on this computer or a file server | download | export, fetch, save (for this meaning) |
 | Read a record again after upload | verify | check, confirm (for this meaning) |
 | Make a choice | select | choose, pick |
 | Start again after a stop | continue | resume |

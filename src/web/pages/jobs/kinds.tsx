@@ -1,9 +1,9 @@
 // What a job page says and shows for each kind of job. Add a new kind of job here: the page itself
 // (JobPage.tsx) stays the same.
 import type { ReactNode } from "react";
-import { CircleAlert, FilePen, FilePlus2, Undo2, Upload } from "lucide-react";
+import { CircleAlert, FilePen, FilePlus2, FolderOpen, HardDriveDownload, ListChecks, Undo2, Upload } from "lucide-react";
 import { api } from "../../api";
-import { Badge, plural } from "../../components/ui";
+import { Badge, formatBytes, plural } from "../../components/ui";
 import type { Column } from "../../components/DataTable";
 import { downloadCsv } from "../../lib/sheets";
 import { problemsOf, when } from "./status";
@@ -34,7 +34,7 @@ export interface KindView {
 }
 
 export function kindView(run: JobSummary, items: JobItemView[]): KindView {
-  return run.kind === "load" ? recordsView(run) : attachView(run, items);
+  return run.kind === "load" ? recordsView(run) : run.kind === "download" ? downloadView(run) : attachView(run, items);
 }
 
 const time = (r: JobItemView) => <span className="text-xs text-stone-500 whitespace-nowrap">{r.result ? new Date(r.result.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : ""}</span>;
@@ -135,6 +135,128 @@ async function attachReport(id: string, run: JobSummary) {
       i.result ? label[i.result.status] : "Not uploaded yet",
       i.result?.message ?? (i.result?.file ? `The record shows "${i.result.file.filename}"` : ""),
       i.result ? when(i.result.at) : "",
+    ]),
+  );
+}
+
+// ── Download files ───────────────────────────────────────────────────────────
+
+const LAYOUT_WORDS = { record: "a folder for each record", field: "a folder for each file field", flat: "all in one folder" } as const;
+
+function downloadView(run: JobSummary): KindView {
+  const c = run.counts;
+  const problems = problemsOf(run);
+  const saved = c.verified + c.already;
+  const d = run.download;
+  return {
+    unit: "file",
+    jobWord: "job",
+    perMinute: "files",
+    icon: <HardDriveDownload className="size-6" />,
+    problems,
+    readyTitle: `Ready to download ${plural(run.total, "file")}`,
+    runningTitle: "Downloading files",
+    doneTitle: problems
+      ? `${saved.toLocaleString()} downloaded · ${plural(problems, "file")} with problems`
+      : c.skipped > 0
+        ? `${saved.toLocaleString()} downloaded · ${c.skipped.toLocaleString()} not downloaded`
+        : run.total === 1 ? "The file is downloaded" : `All ${saved.toLocaleString()} files are downloaded`,
+    trialTitle: (done) => `Test done: ${plural(done, "file")} downloaded. Open the folder and check them.`,
+    subtitle: [run.formName, d?.records, d && `${LAYOUT_WORDS[d.layout]}`, `to ${d?.folder || run.locationLabel}`].filter(Boolean).join(" · "),
+    counts: (
+      <>
+        <span className="text-lime-800">✓ {c.verified.toLocaleString()} downloaded</span>
+        {c.already > 0 && <span className="text-lime-800">{c.already.toLocaleString()} there already</span>}
+        {c.skipped > 0 && <span className="text-stone-500">{c.skipped.toLocaleString()} not downloaded</span>}
+        {c.failed > 0 && <span className="text-red-700">✕ {c.failed.toLocaleString()} failed</span>}
+      </>
+    ),
+    noRepeat: "Files already saved aren't downloaded again.",
+    continueTrial: (n) => `Download the other ${plural(n, "file")}`,
+    trialNote: "Open the folder and check the files and their names. If they look right, download the rest.",
+    removeDialog: (done) =>
+      done
+        ? { title: "Remove this job from the list?", body: "The downloaded files stay in their folder. Nothing changes in Apricot.", confirmLabel: "Remove from list" }
+        : {
+            title: "Cancel this job?",
+            body: `${saved === 0 ? "No files have been downloaded yet." : `The ${plural(saved, "file")} already downloaded stay in the folder.`} The other files won't be downloaded.`,
+            confirmLabel: "Cancel job",
+          },
+    downloads: [
+      ...(d?.local ? [{ id: "open", label: "Open the folder", icon: <FolderOpen className="size-4" />, get: async (id: string) => void (await api.openFolder(id)) }] : []),
+      { id: "list", label: "Download the list of files", icon: <ListChecks className="size-4" />, get: (id, r) => downloadList(id, r) },
+    ],
+    searchPlaceholder: "Search: file, record or message",
+    columns: (c, remaining) => [
+      { id: "file", header: "File", sortable: true, cell: (r) => <span className="[overflow-wrap:anywhere]" title={r.path}>{r.name}</span> },
+      {
+        id: "record",
+        header: "Record",
+        sortable: true,
+        cell: (r) => (
+          <span>
+            {r.recordLabel} <span className="text-stone-400 font-mono text-xs">{r.recordId}</span>
+            {r.dl?.parentId ? <span className="block text-xs text-stone-500">{r.dl.form} under {r.dl.parentLabel || r.dl.parentId}</span> : null}
+          </span>
+        ),
+      },
+      { id: "field", header: "Field", cell: (r) => <span className="text-stone-600">{r.fieldLabel}</span> },
+      { id: "size", header: "Size", width: "6rem", cell: (r) => <span className="text-xs text-stone-500 tabular-nums whitespace-nowrap">{r.size != null ? formatBytes(r.size) : ""}</span> },
+      {
+        id: "status",
+        header: "Status",
+        sortable: true,
+        width: "10rem",
+        cell: (r) => <DownloadStatus status={r.result?.status} />,
+        filter: {
+          label: "Files",
+          options: [
+            { value: "problems", label: `With problems (${problems.toLocaleString()})` },
+            { value: "done", label: `Downloaded (${(c.verified + c.already).toLocaleString()})` },
+            { value: "skipped", label: `Not downloaded (${c.skipped.toLocaleString()})` },
+            { value: "pending", label: `Not started (${remaining.toLocaleString()})` },
+          ],
+        },
+      },
+      {
+        id: "details",
+        header: "Details",
+        cell: (r) => <span className="text-xs text-stone-600 [overflow-wrap:anywhere]">{r.result?.message || (r.result ? `Saved as ${r.path}` : "")}</span>,
+      },
+      { id: "time", header: "Time", sortable: true, width: "9rem", cell: time },
+    ],
+  };
+}
+
+function DownloadStatus({ status: s }: { status?: string }) {
+  return s === "verified" ? <Badge tone="green">Downloaded</Badge>
+    : s === "already" ? <Badge tone="green">There already</Badge>
+    : s === "skipped" ? <Badge>Not downloaded</Badge>
+    : s === "failed" ? <Badge tone="red"><CircleAlert className="size-3" /> Failed</Badge>
+    : <Badge>Not started</Badge>;
+}
+
+/** The list of a download job's files, made in the page as a CSV file. The same list is saved in the folder as files.csv. */
+async function downloadList(id: string, run: JobSummary) {
+  const all = await api.runItems(id, "all", 0, run.total);
+  const label: Partial<Record<ItemStatus, string>> = { verified: "Downloaded", already: "There already", skipped: "Not downloaded", failed: "Failed" };
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
+  downloadCsv(
+    `Downloaded files - ${run.formName} - ${stamp}.csv`,
+    ["Record ID", "Record name", "Form", "Parent record ID", "Parent record name", "Field", "File name", "Saved as", "Size (bytes)", "Added to Apricot", "Result", "Details"],
+    all.items.map((i) => [
+      i.recordId,
+      i.recordLabel,
+      i.dl?.form ?? run.formName,
+      i.dl?.parentId ?? null,
+      i.dl?.parentLabel ?? null,
+      i.fieldLabel,
+      i.name,
+      i.path,
+      i.size,
+      i.dl?.added ?? "",
+      i.result ? (label[i.result.status] ?? i.result.status) : "Not downloaded yet",
+      i.result?.message ?? "",
     ]),
   );
 }
