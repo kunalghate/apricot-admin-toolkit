@@ -101,7 +101,7 @@ export function AttachFilesPage({ connection, from, onStarted }: { connection: C
     setChoice(c);
     setStep(3);
   };
-  const attachJobs = (j: JobSummary) => j.kind !== "load";
+  const attachJobs = (j: JobSummary) => !j.kind;
 
   return (
     <div className="animate-fade-up">

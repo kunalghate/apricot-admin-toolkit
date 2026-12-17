@@ -10,13 +10,13 @@ made or supported by Bonterra. It runs on the user's own computer: a small local
 install it with one command and start it by hand.
 
 The first tool attaches files to existing Apricot records in bulk (thousands at a time), matched by file name
-or by a customer's mapping CSV.
+or by a customer's mapping CSV. Its opposite downloads the files on a form's records to a folder or a file server.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`, `routes_load.go`), the database (`db.go`), startup (`main.go`). Creating records: field types (`fieldtypes.go`), value conversion (`values.go`), spreadsheets (`sheets.go`), the Check step (`check.go`), creates (`create.go`), downloads (`export.go`). The screens are embedded from `server/web/dist` |
+| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`, `routes_load.go`), the database (`db.go`), startup (`main.go`). Creating records: field types (`fieldtypes.go`), value conversion (`values.go`), spreadsheets (`sheets.go`), the Check step (`check.go`), creates (`create.go`), downloads (`export.go`). Downloading files from records: `downloads.go` (Check, names, the job), `files_write.go` (saving to a folder or a file server), `diskfree_*.go`. The screens are embedded from `server/web/dist` |
 | `src/web/` | The screens: React, TypeScript, Tailwind v4. Talks only to the local server, never to Apricot |
 | `src/shared/` | Types and helpers used by the screens. `server/types.go` mirrors `src/shared/types.ts`: keep the JSON shapes identical |
 | `scripts/` | `dev.ts` (dev mode), `build.ts` (builds and packages), `make-test-data.ts`, `go.ts` (runs Go from `server/`) |
@@ -62,14 +62,21 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
   Secret, made in the Bonterra Account Portal under Manage APIs) work on one organization: no request or
   token parameter picks an organization. `GET /users/info` gives the key's `org_id` but no organization
   name, so the user names the connection. A connection is one organization; there is no Sandbox or
-  Production. Every job asks for confirmation naming the organization. The `environment` column in
+  Production. Every job names the organization; jobs that change Apricot ask for confirmation. The `environment` column in
   `connections` and `form_design_forms` is from older versions and is written empty.
 
 - Upload: `POST /v1/apricot/records/{id}/attachment/{field_id}`, multipart. The file part **must** be named
   `field_<id>`; any other name returns 200 and attaches nothing.
 - Requests over 10,485,760 bytes get 413. The toolkit's limit is `maxUploadBytes` (10 MB less multipart overhead).
 - A single-record GET shows a file as `field_<id>_name` and `field_<id>_size` (empty field: name `""`). The
-  **list** endpoint leaves these keys out, so always read single records to check for existing files.
+  **list** endpoint left these keys out in November 2026, but on 2026-12-17 it had `_name`, `_size`, `_timestamp`
+  and `_link` (forms 16 and 117). Downloads rely on the list; attaching still reads single records.
+- Download: `GET /v1/apricot/records/{id}/attachment/{field_id}` returns the file (empty field: 404). For some
+  **Image** fields it sends only a preview about 100 pixels wide, smaller than the listed size, and no query
+  option gives the original; the toolkit doesn't save those. Attach Doc files come whole.
+- `GET /records` date ranges: `filter[creation_time|mod_time][start]` **and** `[end]` (one alone gives no
+  records); the end is a moment, so send the day after the last day. `filter[parent_id]` lists one parent's
+  Tier 2 records. Pages go up to 1,000; `meta.count` is the total.
 - Two simultaneous uploads into different fields of the **same record** both return 200, but one file is lost.
   `jobs.go` never works on one record twice at once. Do not remove that.
 - Several `filter[...]` params on `GET /records` combine with AND. Name fields filter as `field_<id>_first` /
@@ -196,10 +203,10 @@ job. Build new tools from these parts instead of copying a tool's own code. If a
 | `SidePanel`, `Modal` | `components/Overlay.tsx` | Details next to the work (side panel) or a choice to make (modal). Never add content at the bottom of a page |
 | `useConfirm` | `components/Dialog.tsx` | Confirmations |
 | `FormList` | `components/FormList.tsx` | Picking a form |
-| `LocationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files) |
-| `StartPanel` | `components/StartPanel.tsx` | A tool's last step: the confirmation naming the organization, "as a test" or "all" |
+| `LocationPicker`, `DestinationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files), or where to save them (folder, SFTP/FTP) |
+| `StartPanel` | `components/StartPanel.tsx` | A tool's last step: the confirmation naming the organization, "as a test" or "all". No `confirm` when nothing changes in Apricot |
 | `useLeaveGuard` | `lib/useLeaveGuard.ts` | Asking before steps with work in them are left |
-| Job page | `pages/jobs/JobPage.tsx` + `kinds.tsx` | One page for every kind of job. A new kind of job adds an entry to `kinds.tsx`, not a new page |
+| Job page | `pages/jobs/JobPage.tsx` + `kinds.tsx` | One page for every kind of job. A new kind of job adds an entry to `kinds.tsx`, not a new page. Its table asks for `sort=activity` (finished items newest first, then the rest in order) unless a column is sorted; reports keep item order |
 | Job states and words | `pages/jobs/status.tsx` | Badges, filters and names of jobs |
 | Reusing a job | `pages/jobs/JobSetupCard.tsx`, `EarlierJobs.tsx`, `FromJobNote.tsx`, `lib/setup.ts` | "Run again", "Copy and change", "Start from an earlier job". A job keeps its setup (`GET /api/runs/{id}/setup`); spreadsheet columns are matched by name |
 
@@ -212,6 +219,14 @@ only when the CSV has bare names or relative paths) → Check → Start. By file
 step): Form → Files (`StepNameFiles`) → File names (`StepNames`) → Check → Start. Records are found in
 `lookup.ts`; `recordFields` lists the form's duplicate-check fields first (Apricot tells records apart by them):
 without a record ID column they're guessed by column name, and they're marked in the column roles and the file-name chips. Known gap: the mapping CSV is still read in the page; records use the server's CSV copy.
+
+Download files (`pages/download/`, reached from the **Files** page, `pages/FilesPage.tsx`): Files (form and file
+fields, Tier 2 forms' fields ticked too) → Records (all, created or changed between dates, record IDs) → Folders
+(three layouts; records named by their duplicate-check fields, more fields can be added, or IDs only) → Save to
+(then the Check) → Start. The server writes the Check's items to
+a plan file, so big forms never sit in memory. Names keep only letters, digits, spaces and `- _ . ( )`, so they work
+on Windows, Mac and Linux; every file name carries its record. Details and what
+was left out: `docs/design/download-files.md`.
 
 ## Conventions
 

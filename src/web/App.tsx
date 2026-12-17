@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, History, Home, LayoutTemplate, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
+import { FilePlus2, Files, History, Home, LayoutTemplate, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { cx, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
@@ -8,6 +8,8 @@ import { CommunityFooter, useCommunityNotice } from "./components/CommunityNotic
 import { canLeave } from "./lib/nav";
 import { HomePage } from "./pages/Home";
 import { AttachFilesPage } from "./pages/attach/AttachFiles";
+import { DownloadFilesPage } from "./pages/download/DownloadFiles";
+import { FilesPage } from "./pages/FilesPage";
 import { RecordsPage } from "./pages/records/RecordsPage";
 import { CreateFormAlpha } from "./pages/alpha/CreateForm";
 import { FormsPage } from "./pages/alpha/FormsPage";
@@ -15,7 +17,7 @@ import { RunsPage } from "./pages/jobs/JobsList";
 import { JobPage, type Reuse } from "./pages/jobs/JobPage";
 import type { Connection, JobSummary } from "../shared/types";
 
-export type Page = "home" | "attach" | "records" | "connections" | "runs" | "forms";
+export type Page = "home" | "files" | "attach" | "download" | "records" | "connections" | "runs" | "forms";
 /** Starting a job from an earlier one: "again" with new input, or "copy" to change its choices. */
 export type FromJob = { id: string; how: Reuse };
 /**
@@ -28,6 +30,9 @@ let formVisits = 0;
 
 const ACTIVE_KEY = "aat.activeConnection";
 
+/** Pages with steps that ask before they're left. */
+const hasSteps = (p: Route["page"]) => p === "attach" || p === "download" || p === "records";
+
 function readRoute(): Route {
   const h = location.hash.replace(/^#\/?/, "");
   const run = h.match(/^runs\/([\w-]+)$/);
@@ -37,7 +42,8 @@ function readRoute(): Route {
   const form = h.match(/^forms\/([\w-]+)$/);
   if (form) return { page: "form", id: form[1] === "new" ? undefined : form[1], n: ++formVisits };
   if (h === "alpha-form") return { page: "form", n: ++formVisits };
-  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "forms" ? h : "home" };
+  const pages: Page[] = ["files", "attach", "download", "records", "connections", "runs", "forms"];
+  return { page: pages.includes(h as Page) ? (h as Page) : "home" };
 }
 
 const safeGet = (k: string) => {
@@ -108,14 +114,14 @@ export function App() {
   };
 
   const go = async (r: string) => {
-    if ((route.page === "attach" || route.page === "records") && location.hash.replace(/^#\/?/, "") !== r && !(await canLeave({ kind: "leave" }))) return;
+    if (hasSteps(route.page) && location.hash.replace(/^#\/?/, "") !== r && !(await canLeave({ kind: "leave" }))) return;
     location.hash = `/${r}`;
   };
 
   /** Switching connections from the sidebar. Asks first if the attach steps have work in them. */
   const switchTo = async (id: string) => {
     const to = connections?.find((c) => c.id === id);
-    if (to && id !== activeId && (route.page === "attach" || route.page === "records") && !(await canLeave({ kind: "switch", to }))) return;
+    if (to && id !== activeId && hasSteps(route.page) && !(await canLeave({ kind: "switch", to }))) return;
     choose(id);
   };
 
@@ -157,14 +163,18 @@ export function App() {
   const active = connections.find((c) => c.id === activeId) ?? connections[0]!;
   const nav: { id: Page; label: string; icon: typeof Home; alpha?: boolean }[] = [
     { id: "home", label: "Home", icon: Home },
-    { id: "attach", label: "Attach files", icon: Paperclip },
+    { id: "files", label: "Files", icon: Files },
     { id: "records", label: "Create or update records", icon: FilePlus2 },
     { id: "forms", label: "Forms", icon: LayoutTemplate, alpha: true },
     { id: "runs", label: "Jobs", icon: History },
     { id: "connections", label: "Connections", icon: PlugZap },
   ];
   const running = runs.filter((r) => r.state === "running").length;
-  const navActive = (id: Page) => route.page === id || (id === "runs" && route.page === "run") || (id === "forms" && route.page === "form");
+  const navActive = (id: Page) =>
+    route.page === id ||
+    (id === "runs" && route.page === "run") ||
+    (id === "forms" && route.page === "form") ||
+    (id === "files" && (route.page === "attach" || route.page === "download"));
 
   return (
     <div className="h-full flex">
@@ -221,6 +231,8 @@ export function App() {
       <main className="flex-1 min-w-0 overflow-y-auto">
         <div className={route.page === "form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
+          {route.page === "files" && <FilesPage go={go} />}
+          {route.page === "download" && <DownloadFilesPage key={active.id} connection={active} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "forms" && <FormsPage connection={active} open={(id) => go(`forms/${id}`)} create={() => go("forms/new")} />}

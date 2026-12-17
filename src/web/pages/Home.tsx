@@ -1,4 +1,4 @@
-import { ArrowRight, FilePlus2, LayoutTemplate, Paperclip } from "lucide-react";
+import { ArrowRight, FilePlus2, Files, LayoutTemplate } from "lucide-react";
 import { Card, PageHeader } from "../components/ui";
 import { RunCard } from "./jobs/JobsList";
 import type { Connection, JobSummary } from "../../shared/types";
@@ -15,17 +15,17 @@ export function HomePage({ go, connection, runs }: { go: (r: string) => void; co
         </div>
       )}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <button onClick={() => go("attach")} className="text-left group cursor-pointer">
+        <button onClick={() => go("files")} className="text-left group cursor-pointer">
           <Card className="p-6 h-full transition group-hover:ring-brand-300 group-hover:shadow-md">
             <div className="size-11 rounded-xl bg-brand-100 text-brand-700 grid place-items-center mb-4">
-              <Paperclip className="size-5" />
+              <Files className="size-5" />
             </div>
             <div className="font-semibold text-stone-900 flex items-center gap-2">
-              Attach files to records
+              Attach or download files
               <ArrowRight className="size-4 opacity-0 -translate-x-1 transition group-hover:opacity-100 group-hover:translate-x-0" />
             </div>
             <p className="text-sm text-stone-500 mt-1.5 leading-relaxed">
-              Attach many files to the correct records at the same time. The files can come from a folder, a file server, or a spreadsheet.
+              Attach many files to the right records at once, or download the files on a form's records to a folder or file server.
             </p>
           </Card>
         </button>

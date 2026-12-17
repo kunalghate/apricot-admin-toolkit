@@ -55,7 +55,7 @@ export function RunsPage({ open }: { open: (id: string) => void }) {
               header: "Job",
               sortValue: jobKind,
               cell: (r) => <span className="whitespace-nowrap">{jobKind(r)}</span>,
-              filter: { label: "Job", value: jobKind, options: ["Attach files", "Create records", "Update records"].map((k) => ({ value: k, label: k })) },
+              filter: { label: "Job", value: jobKind, options: ["Attach files", "Download files", "Create records", "Update records"].map((k) => ({ value: k, label: k })) },
             },
             {
               id: "connection",

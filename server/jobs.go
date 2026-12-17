@@ -151,7 +151,7 @@ func (j *job) summaryLocked() JobSummary {
 		ConnectionID: j.spec.ConnectionID, ConnectionName: j.meta.ConnectionName, OrgID: j.orgID(),
 		FormID: j.spec.FormID, FormName: j.spec.FormName, LocationLabel: j.spec.LocationLabel, ReplaceExisting: j.spec.ReplaceExisting,
 		Total: j.total, Counts: counts, InProgress: len(j.inProgress), PerMinute: perMinute, EtaSeconds: eta, Kind: j.spec.Kind,
-		Mode: j.mode(),
+		Mode: j.mode(), Download: j.spec.Download,
 	}
 }
 
@@ -232,10 +232,40 @@ func (j *job) itemsQuery(iq itemQuery) (int, []JobItemView) {
 		order = "json_extract(i.data, '$.name') " + dir + ", i.n"
 	}
 	views := []JobItemView{}
-	rows, err := db.Query("SELECT i.n, i.data, r.status, r.message, r.code, r.file, r.record_id, r.at "+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(args, limit, offset)...)
+	const cols = "SELECT i.n, i.data, r.status, r.message, r.code, r.file, r.record_id, r.at "
+	if iq.sort == "activity" {
+		// The job page's own order: finished items newest first, so new results show at the top while it
+		// runs, then the others in order. Two queries, so neither sorts the whole job: the first walks the
+		// job_results_at index backwards, the second the items in order.
+		doneFrom := "FROM job_results r JOIN job_items i ON i.job_id = r.job_id AND i.n = r.n WHERE r.job_id = ? AND " + where
+		finished := 0
+		_ = db.QueryRow("SELECT COUNT(*) "+doneFrom, args...).Scan(&finished)
+		if offset < finished {
+			if rows, err := db.Query(cols+doneFrom+" ORDER BY r.at DESC, r.n DESC LIMIT ? OFFSET ?", append(args, limit, offset)...); err == nil {
+				views = append(views, j.scanItems(rows, labels, load)...)
+			}
+		}
+		if rest := limit - len(views); rest > 0 {
+			from := offset - finished
+			if from < 0 {
+				from = 0
+			}
+			if rows, err := db.Query(cols+"FROM job_items i LEFT JOIN job_results r ON r.job_id = i.job_id AND r.n = i.n WHERE i.job_id = ? AND r.n IS NULL AND "+where+" ORDER BY i.n LIMIT ? OFFSET ?", append(args, rest, from)...); err == nil {
+				views = append(views, j.scanItems(rows, labels, load)...)
+			}
+		}
+		return total, views
+	}
+	rows, err := db.Query(cols+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(args, limit, offset)...)
 	if err != nil {
 		return total, views
 	}
+	return total, append(views, j.scanItems(rows, labels, load)...)
+}
+
+// scanItems reads item rows (the columns of itemsQuery) and closes them.
+func (j *job) scanItems(rows *sql.Rows, labels map[int]string, load bool) []JobItemView {
+	views := []JobItemView{}
 	defer rows.Close()
 	for rows.Next() {
 		var n int
@@ -259,7 +289,7 @@ func (j *job) itemsQuery(iq itemQuery) (int, []JobItemView) {
 		}
 		views = append(views, v)
 	}
-	return total, views
+	return views
 }
 
 // start starts or continues the upload. limit > 0 means do only that many more, then pause (the test).
@@ -609,6 +639,9 @@ func (j *job) loop(gen, limit int) {
 	}
 	wg.Wait()
 	releaseAwake()
+	if j.spec.Kind == "download" {
+		j.writeFileList()
+	}
 
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -658,6 +691,9 @@ func sameFile(existing *AttachedFile, name string, size *int64) bool {
 
 // process handles one file. A returned error means "not decided": the loop classifies it.
 func (j *job) process(item JobItem, row *loadRow) (ItemResult, error) {
+	if j.spec.Kind == "download" {
+		return j.processDownload(item)
+	}
 	if j.spec.Kind == "load" {
 		if j.spec.Load.Mapping.updating() {
 			return j.processUpdate(item, row)

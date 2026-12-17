@@ -108,6 +108,60 @@ export function LocationPicker({ onPicked, intro }: { onPicked: (p: PickedFiles)
   );
 }
 
+// ── Where to save files ──────────────────────────────────────────────────────
+
+export interface PickedFolder {
+  location: Extract<FileLocation, { kind: "computer" } | { kind: "server" }>;
+  label: string;
+}
+
+/** "Where should the files go?": a folder on this computer or on a file server. */
+export function DestinationPicker({ onPicked }: { onPicked: (p: PickedFolder) => void }) {
+  const [tab, setTab] = useState<"computer" | "server">(safeGet("aat.saveTab") === "server" ? "server" : "computer");
+  const choose = (t: "computer" | "server") => {
+    setTab(t);
+    safeSet("aat.saveTab", t);
+  };
+  const tabs = [
+    { id: "computer" as const, icon: Monitor, label: "This computer", desc: "A folder, network drive or synced SharePoint folder" },
+    { id: "server" as const, icon: Server, label: "File server", desc: "SFTP or FTP" },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid sm:grid-cols-2 gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => choose(t.id)}
+            className={cx(
+              "rounded-xl p-3.5 text-left ring-1 transition cursor-pointer flex gap-3 items-start",
+              tab === t.id ? "ring-2 ring-brand-700 bg-brand-50" : "ring-stone-200 bg-white hover:ring-stone-300",
+            )}
+          >
+            <t.icon className="size-5 text-brand-700 shrink-0 mt-0.5" />
+            <span>
+              <span className="block text-sm font-medium">{t.label}</span>
+              <span className="block text-xs text-stone-500 mt-0.5">{t.desc}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {tab === "computer" ? (
+        <ComputerBrowser
+          storeKey="aat.saveFolder"
+          onUseFolder={(dir) => onPicked({ location: { kind: "computer", root: dir }, label: dir })}
+          footerHint="The toolkit makes a new folder inside the one you choose. Network drives and synced SharePoint or OneDrive folders work too."
+        />
+      ) : (
+        <ServerPanel
+          footerHint="The toolkit makes a new folder inside the one you choose, and sends each file straight there."
+          onUseFolder={(srv, dir) => onPicked({ location: { kind: "server", serverId: srv.id, root: dir }, label: `${srv.name}: ${dir}` })}
+        />
+      )}
+    </div>
+  );
+}
+
 // ── This computer ────────────────────────────────────────────────────────────
 
 const placeIcon: Record<Place["kind"], typeof Home> = {
@@ -120,12 +174,23 @@ const placeIcon: Record<Place["kind"], typeof Home> = {
   network: Network,
 };
 
-function ComputerBrowser({ onUseFolder, onUseZip }: { onUseFolder: (dir: string) => void; onUseZip: (file: string) => void }) {
+function ComputerBrowser({
+  onUseFolder,
+  onUseZip,
+  storeKey = "aat.lastFolder",
+  footerHint = "Network drives and synced SharePoint or OneDrive folders work too. For SharePoint, open the library in your browser and click Sync.",
+}: {
+  onUseFolder: (dir: string) => void;
+  onUseZip?: (file: string) => void;
+  /** Where the last folder used is remembered. */
+  storeKey?: string;
+  footerHint?: string;
+}) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   useEffect(() => {
     api.places().then(setPlaces).catch(() => setPlaces([]));
   }, []);
-  const start = safeGet("aat.lastFolder") || "";
+  const start = safeGet(storeKey) || safeGet("aat.lastFolder") || "";
   return (
     <Card className="overflow-hidden">
       <div className="grid md:grid-cols-[200px_1fr] min-h-[320px]">
@@ -150,11 +215,11 @@ function ComputerBrowser({ onUseFolder, onUseZip }: { onUseFolder: (dir: string)
           initialDir={start || places?.[0]?.path || ""}
           ready={!!places}
           onUse={(dir) => {
-            safeSet("aat.lastFolder", dir);
+            safeSet(storeKey, dir);
             onUseFolder(dir);
           }}
           onUseZip={onUseZip}
-          footerHint="Network drives and synced SharePoint or OneDrive folders work too. For SharePoint, open the library in your browser and click Sync."
+          footerHint={footerHint}
         />
       </div>
     </Card>
@@ -280,7 +345,13 @@ function FolderBrowser({
 
 // ── File servers ─────────────────────────────────────────────────────────────
 
-function ServerPanel({ onUseFolder }: { onUseFolder: (s: FileServer, dir: string) => void }) {
+function ServerPanel({
+  onUseFolder,
+  footerHint = "Files are downloaded one at a time during the upload. Nothing is kept on this computer.",
+}: {
+  onUseFolder: (s: FileServer, dir: string) => void;
+  footerHint?: string;
+}) {
   const confirm = useConfirm();
   const [servers, setServers] = useState<FileServer[] | null>(null);
   const [active, setActive] = useState<FileServer | null>(null);
@@ -347,7 +418,7 @@ function ServerPanel({ onUseFolder }: { onUseFolder: (s: FileServer, dir: string
           <FolderBrowser key={active.id} serverId={active.id} initialDir={safeGet(`aat.serverDir.${active.id}`) || ""} onUse={(dir) => {
             safeSet(`aat.serverDir.${active.id}`, dir);
             onUseFolder(active, dir);
-          }} footerHint="Files are downloaded one at a time during the upload. Nothing is kept on this computer." />
+          }} footerHint={footerHint} />
         ) : (
           <div className="grid place-items-center text-sm text-stone-400 p-10">Select a file server on the left.</div>
         )}

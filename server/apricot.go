@@ -814,3 +814,88 @@ func (c *ApricotClient) uploadAttachment(recordID, fieldID int, data []byte, fil
 }
 
 func escapeQuotes(s string) string { return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) }
+
+// recordsPage is one page of a form's records (a list request, with filters such as
+// "filter[creation_time][start]"). The list gives each file field's name, size and date added
+// (verified 2026-12-17), so downloads need no request per record. total is Apricot's count.
+func (c *ApricotClient) recordsPage(formID int, filters url.Values, page, size int) ([]record, int, error) {
+	q := url.Values{}
+	for k, v := range filters {
+		q[k] = v
+	}
+	q.Set("form_id", strconv.Itoa(formID))
+	q.Set("page[size]", strconv.Itoa(size))
+	q.Set("page[number]", strconv.Itoa(page))
+	body, err := c.request("GET", "/records", requestOpts{query: q})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := []record{}
+	for _, r := range dataArray(body) {
+		out = append(out, record{ID: resourceID(r), Attributes: attrsOf(r)})
+	}
+	total := 0
+	if m, ok := body.(map[string]any); ok {
+		if meta, ok := m["meta"].(map[string]any); ok {
+			total = toInt(meta["count"])
+		}
+	}
+	return out, total, nil
+}
+
+// downloadClient has no overall time limit (a big file on a slow line takes a while), only one for the
+// answer to start.
+var downloadClient = &http.Client{Transport: &http.Transport{
+	Proxy:                 http.ProxyFromEnvironment,
+	ResponseHeaderTimeout: 2 * time.Minute,
+	IdleConnTimeout:       90 * time.Second,
+	MaxIdleConnsPerHost:   8,
+}}
+
+// downloadAttachment opens the file in a record's file field (verified 2026-12-17:
+// GET /records/{id}/attachment/{field} returns the file's own bytes). The caller closes the body.
+// An empty field, or a file removed since, is an ApricotError with Status 404.
+func (c *ApricotClient) downloadAttachment(recordID, fieldID int) (io.ReadCloser, error) {
+	u := fmt.Sprintf("%s/v1/apricot/records/%d/attachment/%d", apiBase(), recordID, fieldID)
+	refreshed := false
+	for attempt := 0; ; attempt++ {
+		tok, err := c.token(false)
+		if err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequest("GET", u, nil)
+		if err != nil {
+			return nil, &ApricotError{Status: 0, Detail: err.Error(), Msg: friendlyMessage(0, "")}
+		}
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := downloadClient.Do(req)
+		if err != nil {
+			if attempt < 2 {
+				time.Sleep(time.Second << attempt)
+				continue
+			}
+			return nil, &ApricotError{Status: 0, Detail: err.Error(), Msg: friendlyMessage(0, "")}
+		}
+		if res.StatusCode == 401 && !refreshed {
+			res.Body.Close()
+			refreshed = true
+			if _, err := c.token(true); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		transient := res.StatusCode == 429 || res.StatusCode == 502 || res.StatusCode == 503 || res.StatusCode == 504
+		if transient && attempt < 3 {
+			res.Body.Close()
+			time.Sleep(time.Second << attempt)
+			continue
+		}
+		if res.StatusCode < 200 || res.StatusCode > 299 {
+			b, _ := io.ReadAll(io.LimitReader(res.Body, 64*1024))
+			res.Body.Close()
+			detail := errorDetail(b)
+			return nil, &ApricotError{Status: res.StatusCode, Detail: detail, Msg: friendlyMessage(res.StatusCode, detail)}
+		}
+		return res.Body, nil
+	}
+}

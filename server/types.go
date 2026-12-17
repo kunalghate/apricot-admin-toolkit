@@ -153,6 +153,17 @@ type JobItem struct {
 	FieldID     int    `json:"fieldId"`
 	SheetRow    *int   `json:"sheetRow,omitempty"`
 	Loc         *int   `json:"loc,omitempty"`
+	// Download jobs: where the file is from. Path is then where it's saved, under the job's folder.
+	Dl *DownloadInfo `json:"dl,omitempty"`
+}
+
+// DownloadInfo is what a download job's file list says about each file.
+type DownloadInfo struct {
+	Form        string `json:"form"`
+	ParentID    int    `json:"parentId,omitempty"`
+	ParentLabel string `json:"parentLabel,omitempty"`
+	// Added is when the file was added to Apricot (RFC 3339), if Apricot says.
+	Added string `json:"added,omitempty"`
 }
 
 type JobField struct {
@@ -173,9 +184,12 @@ type JobSpec struct {
 	Fields          []JobField `json:"fields"`
 	ReplaceExisting bool       `json:"replaceExisting"`
 	Items           []JobItem  `json:"items"`
-	// Kind is "" for attaching files to existing records, "load" for creating records.
+	// Kind is "" for attaching files to existing records, "load" for creating records, "download" for
+	// saving files from records.
 	Kind string    `json:"kind,omitempty"`
 	Load *LoadSpec `json:"load,omitempty"`
+	// Download jobs: the choices made, for the job's page.
+	Download *DownloadSpec `json:"download,omitempty"`
 	// Attach jobs: how files were matched to records (AttachSetup in src/shared/types.ts). The server
 	// only keeps it, so another job can start from the same choices.
 	Attach json.RawMessage `json:"attach,omitempty"`
@@ -215,16 +229,16 @@ type ItemResult struct {
 }
 
 type JobSummary struct {
-	ID              string         `json:"id"`
-	CreatedAt       string         `json:"createdAt"`
-	StartedAt       *string        `json:"startedAt"`
-	FinishedAt      *string        `json:"finishedAt"`
-	State           string         `json:"state"`
-	PausedReason    *string        `json:"pausedReason"`
-	PauseMessage    string         `json:"pauseMessage,omitempty"`
-	AutoResumeAt    *string        `json:"autoResumeAt"`
-	ConnectionID    string         `json:"connectionId"`
-	ConnectionName  string         `json:"connectionName"`
+	ID             string  `json:"id"`
+	CreatedAt      string  `json:"createdAt"`
+	StartedAt      *string `json:"startedAt"`
+	FinishedAt     *string `json:"finishedAt"`
+	State          string  `json:"state"`
+	PausedReason   *string `json:"pausedReason"`
+	PauseMessage   string  `json:"pauseMessage,omitempty"`
+	AutoResumeAt   *string `json:"autoResumeAt"`
+	ConnectionID   string  `json:"connectionId"`
+	ConnectionName string  `json:"connectionName"`
 	// The organization the job works on (Apricot has one instance; a connection is one organization).
 	OrgID           string         `json:"orgId"`
 	FormID          int            `json:"formId"`
@@ -239,6 +253,8 @@ type JobSummary struct {
 	Kind            string         `json:"kind,omitempty"`
 	// Record uploads: "create" or "update".
 	Mode string `json:"mode,omitempty"`
+	// Download jobs: the choices made.
+	Download *DownloadSpec `json:"download,omitempty"`
 }
 
 // JobSetup is what a job was set up with, so another job can start from the same choices.
@@ -340,3 +356,14 @@ func toInt64(v any) (int64, bool) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// DownloadSpec is a download job's choices, kept with the job.
+type DownloadSpec struct {
+	Records string   `json:"records"` // in words: "All records", "Created 1 Jan 2026 to 31 Jan 2026"
+	Layout  string   `json:"layout"`
+	Names   bool     `json:"names"`
+	Forms   []string `json:"forms"`
+	// The job's new folder, in full, and whether it's on this computer (so the page can open it).
+	Folder string `json:"folder"`
+	Local  bool   `json:"local"`
+}
