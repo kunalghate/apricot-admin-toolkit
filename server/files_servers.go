@@ -25,6 +25,9 @@ type ServerCredentials struct {
 	Password   string `json:"password,omitempty"`
 	PrivateKey string `json:"privateKey,omitempty"`
 	Passphrase string `json:"passphrase,omitempty"`
+	// ShareFile: the user's API key.
+	ClientID     string `json:"clientId,omitempty"`
+	ClientSecret string `json:"clientSecret,omitempty"`
 }
 
 type ServerSettings struct {
@@ -46,6 +49,7 @@ func addServer(name string, s ServerSettings, creds ServerCredentials, hostKey *
 
 func removeServer(id string) error {
 	closeRemote(id)
+	forgetShareFileFolders(id)
 	deleteSecret(serverSecretName(id))
 	kept := []FileServer{}
 	for _, s := range listServers() {
@@ -73,6 +77,17 @@ var (
 
 func normalizeSettings(in map[string]any) (ServerSettings, error) {
 	protocol := stringify(in["protocol"])
+	if protocol == sharefileProtocol && sharefileEnabled() {
+		host, err := sharefileHost(stringify(in["host"]))
+		if err != nil {
+			return ServerSettings{}, err
+		}
+		username := strings.TrimSpace(stringify(in["username"]))
+		if username == "" {
+			return ServerSettings{}, fileErr("Enter the email address you sign in to ShareFile with.")
+		}
+		return ServerSettings{Protocol: protocol, Host: host, Port: 443, Username: username, Auth: "password"}, nil
+	}
 	if protocol != "ftp" && protocol != "ftps" {
 		protocol = "sftp"
 	}
@@ -507,9 +522,12 @@ func testServer(s ServerSettings, creds ServerCredentials) (*string, string, err
 	var hostKey *string
 	var r remote
 	var err error
-	if s.Protocol == "sftp" {
+	switch s.Protocol {
+	case "sftp":
 		r, err = connectSFTP(s, creds, nil, func(fp string) { hostKey = ptr(fp) })
-	} else {
+	case sharefileProtocol:
+		r, err = connectShareFile("test", s, creds)
+	default:
 		r, err = connectFTP(s, creds)
 	}
 	if err != nil {
@@ -520,7 +538,11 @@ func testServer(s ServerSettings, creds ServerCredentials) (*string, string, err
 	if err != nil {
 		return nil, "", err
 	}
-	if _, err := r.list(home); err != nil {
+	try := home
+	if s.Protocol == sharefileProtocol {
+		try = "/" + sharefileRoots[0].name // the top level is the toolkit's own; this asks ShareFile
+	}
+	if _, err := r.list(try); err != nil {
 		return nil, "", err
 	}
 	return hostKey, home, nil
@@ -561,9 +583,12 @@ func remoteFor(serverID string) (remote, error) {
 	}
 	s := ServerSettings{Protocol: server.Protocol, Host: server.Host, Port: server.Port, Username: server.Username, Auth: server.Auth}
 	var r remote
-	if s.Protocol == "sftp" {
+	switch s.Protocol {
+	case "sftp":
 		r, err = connectSFTP(s, creds, server.HostKey, nil)
-	} else {
+	case sharefileProtocol:
+		r, err = connectShareFile(serverID, s, creds)
+	default:
 		r, err = connectFTP(s, creds)
 	}
 	if err != nil {
@@ -597,7 +622,7 @@ func withRemote[T any](serverID string, fn func(r remote) (T, error)) (T, error)
 	}
 	// Problems that a new connection cannot fix.
 	var fe *FileError
-	if errors.As(err, &fe) && (fe.Code == "not_found" || fe.Code == "too_large" || fe.Code == "host_key_changed" || fe.Code == "auth" || fe.Code == "missing_secret") {
+	if errors.As(err, &fe) && (fe.Code == "not_found" || fe.Code == "too_large" || fe.Code == "host_key_changed" || fe.Code == "auth" || fe.Code == "missing_secret" || fe.Code == "denied") {
 		return zero, err
 	}
 	closeRemote(serverID)

@@ -16,7 +16,7 @@ or by a customer's mapping CSV. Its opposite downloads the files on a form's rec
 
 | Path | What |
 |---|---|
-| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`, `routes_load.go`), the database (`db.go`), startup (`main.go`). Creating records: field types (`fieldtypes.go`), value conversion (`values.go`), spreadsheets (`sheets.go`), the Check step (`check.go`), creates (`create.go`), downloads (`export.go`). Downloading files from records: `downloads.go` (Check, names, the job), `files_write.go` (saving to a folder or a file server), `diskfree_*.go`. The screens are embedded from `server/web/dist` |
+| `server/` | The local server, in Go. Apricot API client (`apricot.go`), file sources (`files_*.go`: folders, zip, SFTP/FTP, web links, dropped files), the upload engine (`jobs.go`), the local API (`routes.go`, `routes_load.go`), the database (`db.go`), startup (`main.go`). Creating records: field types (`fieldtypes.go`), value conversion (`values.go`), spreadsheets (`sheets.go`), the Check step (`check.go`), creates (`create.go`), downloads (`export.go`). Downloading files from records: `downloads.go` (Check, names, the job), `files_write.go` (saving to a folder or a file server), `files_sharefile.go` (ShareFile as a file server, hidden for now), `diskfree_*.go`. The screens are embedded from `server/web/dist` |
 | `src/web/` | The screens: React, TypeScript, Tailwind v4. Talks only to the local server, never to Apricot |
 | `src/shared/` | Types and helpers used by the screens. `server/types.go` mirrors `src/shared/types.ts`: keep the JSON shapes identical |
 | `scripts/` | `dev.ts` (dev mode), `build.ts` (builds and packages), `make-test-data.ts`, `go.ts` (runs Go from `server/`) |
@@ -203,7 +203,7 @@ job. Build new tools from these parts instead of copying a tool's own code. If a
 | `SidePanel`, `Modal` | `components/Overlay.tsx` | Details next to the work (side panel) or a choice to make (modal). Never add content at the bottom of a page |
 | `useConfirm` | `components/Dialog.tsx` | Confirmations |
 | `FormList` | `components/FormList.tsx` | Picking a form |
-| `LocationPicker`, `DestinationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files), or where to save them (folder, SFTP/FTP) |
+| `LocationPicker`, `DestinationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files), or where to save them (folder, SFTP/FTP, ShareFile) |
 | `StartPanel` | `components/StartPanel.tsx` | A tool's last step: the confirmation naming the organization, "as a test" or "all". No `confirm` when nothing changes in Apricot |
 | `useLeaveGuard` | `lib/useLeaveGuard.ts` | Asking before steps with work in them are left |
 | Job page | `pages/jobs/JobPage.tsx` + `kinds.tsx` | One page for every kind of job. A new kind of job adds an entry to `kinds.tsx`, not a new page. Its table asks for `sort=activity` (finished items newest first, then the rest in order) unless a column is sorted; reports keep item order |
@@ -227,6 +227,10 @@ fields, Tier 2 forms' fields ticked too) → Records (all, created or changed be
 a plan file, so big forms never sit in memory. Names keep only letters, digits, spaces and `- _ . ( )`, so they work
 on Windows, Mac and Linux; every file name carries its record. Details and what
 was left out: `docs/design/download-files.md`.
+
+ShareFile is a fourth kind of file server (`server/files_sharefile.go`), built from ShareFile's documentation before it
+could be tried on a real account. It's shown only when the toolkit starts with `APRICOT_TOOLKIT_SHAREFILE=1`. Keep it
+hidden until the checks in `docs/design/sharefile.md` pass on a real account. It never deletes anything in ShareFile.
 
 ## Conventions
 

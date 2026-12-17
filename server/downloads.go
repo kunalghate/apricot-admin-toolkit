@@ -1009,14 +1009,15 @@ func (j *job) processDownload(item JobItem) (ItemResult, error) {
 		_ = d.remove(part)
 		return done("failed", fmt.Sprintf("Apricot sent %s, but the record lists %s. Try it again.", formatBytes(n), formatBytes(*item.Size)))
 	}
+	// The date goes on before the rename (which keeps it): ShareFile takes it with the upload.
+	if item.Dl != nil && item.Dl.Added != "" {
+		if t, err := time.Parse(time.RFC3339, item.Dl.Added); err == nil {
+			_ = d.setTime(part, t)
+		}
+	}
 	if err := d.rename(part, final); err != nil {
 		_ = d.remove(part)
 		return ItemResult{}, cantSave(err)
-	}
-	if item.Dl != nil && item.Dl.Added != "" {
-		if t, err := time.Parse(time.RFC3339, item.Dl.Added); err == nil {
-			_ = d.setTime(final, t)
-		}
 	}
 	return done("verified", "")
 }

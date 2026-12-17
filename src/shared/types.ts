@@ -84,9 +84,10 @@ export interface FileRef {
   size: number | null;
 }
 
-export type ServerProtocol = "sftp" | "ftp" | "ftps";
+/** "sharefile": Progress ShareFile, through its web API (shown only when APRICOT_TOOLKIT_SHAREFILE=1). */
+export type ServerProtocol = "sftp" | "ftp" | "ftps" | "sharefile";
 
-/** A saved SFTP/FTP server. The password or key lives in the OS credential store. */
+/** A saved file server (SFTP, FTP or ShareFile). The password, key or API key lives in the OS credential store. */
 export interface FileServer {
   id: string;
   name: string;

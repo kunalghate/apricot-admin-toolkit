@@ -38,6 +38,7 @@ export function LocationPicker({ onPicked, intro }: { onPicked: (p: PickedFiles)
   const [tab, setTab] = useState<Tab>((safeGet("aat.locTab") as Tab) || "computer");
   const [scanning, setScanning] = useState<{ label: string; count: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const serverKinds = useShareFile() ? "SFTP, FTP or ShareFile" : "SFTP or FTP";
 
   const choose = (t: Tab) => {
     setTab(t);
@@ -70,7 +71,7 @@ export function LocationPicker({ onPicked, intro }: { onPicked: (p: PickedFiles)
 
   const tabs = [
     { id: "computer" as const, icon: Monitor, label: "This computer", desc: "Folders, network drives, SharePoint, zip files" },
-    { id: "server" as const, icon: Server, label: "File server", desc: "SFTP or FTP" },
+    { id: "server" as const, icon: Server, label: "File server", desc: serverKinds },
     { id: "drop" as const, icon: Upload, label: "Drag and drop", desc: "Quickest for a few hundred files" },
   ];
 
@@ -118,13 +119,14 @@ export interface PickedFolder {
 /** "Where should the files go?": a folder on this computer or on a file server. */
 export function DestinationPicker({ onPicked }: { onPicked: (p: PickedFolder) => void }) {
   const [tab, setTab] = useState<"computer" | "server">(safeGet("aat.saveTab") === "server" ? "server" : "computer");
+  const serverKinds = useShareFile() ? "SFTP, FTP or ShareFile" : "SFTP or FTP";
   const choose = (t: "computer" | "server") => {
     setTab(t);
     safeSet("aat.saveTab", t);
   };
   const tabs = [
     { id: "computer" as const, icon: Monitor, label: "This computer", desc: "A folder, network drive or synced SharePoint folder" },
-    { id: "server" as const, icon: Server, label: "File server", desc: "SFTP or FTP" },
+    { id: "server" as const, icon: Server, label: "File server", desc: serverKinds },
   ];
   return (
     <div className="space-y-4">
@@ -387,7 +389,7 @@ function ServerPanel({
               <Server className="size-4 text-stone-400 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-stone-800">{s.name}</span>
-                <span className="block truncate text-xs text-stone-400">{s.protocol.toUpperCase()} · {s.username}@{s.host}</span>
+                <span className="block truncate text-xs text-stone-400">{s.protocol === "sharefile" ? `ShareFile · ${s.username}` : `${s.protocol.toUpperCase()} · ${s.username}@${s.host}`}</span>
               </span>
               <button
                 className="opacity-0 group-hover:opacity-100 text-stone-400 hover:text-red-600 cursor-pointer"
@@ -428,6 +430,7 @@ function ServerPanel({
 }
 
 function AddServer({ onAdded, onCancel, canCancel }: { onAdded: (s: FileServer) => void; onCancel: () => void; canCancel: boolean }) {
+  const sharefileOn = useShareFile();
   const [protocol, setProtocol] = useState("sftp");
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
@@ -436,16 +439,23 @@ function AddServer({ onAdded, onCancel, canCancel }: { onAdded: (s: FileServer) 
   const [password, setPassword] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [passphrase, setPassphrase] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tested, setTested] = useState<{ hostKey: string | null; home: string } | null>(null);
   const keyInput = useRef<HTMLInputElement>(null);
 
+  const sharefile = protocol === "sharefile";
   const input = (): ServerInput => ({
-    name: name.trim() || host.trim(),
-    settings: { protocol, host, port: Number(port) || undefined, username, auth: protocol === "sftp" ? auth : "password" },
-    credentials: auth === "key" && protocol === "sftp" ? { privateKey, passphrase: passphrase || undefined } : { password },
+    name: name.trim() || (sharefile ? "ShareFile" : host.trim()),
+    settings: { protocol, host, port: sharefile ? undefined : Number(port) || undefined, username, auth: protocol === "sftp" ? auth : "password" },
+    credentials: sharefile
+      ? { password, clientId: clientId.trim(), clientSecret: clientSecret.trim() }
+      : auth === "key" && protocol === "sftp"
+        ? { privateKey, passphrase: passphrase || undefined }
+        : { password },
     hostKey: tested?.hostKey ?? null,
   });
 
@@ -482,29 +492,36 @@ function AddServer({ onAdded, onCancel, canCancel }: { onAdded: (s: FileServer) 
     <Card className="p-6 space-y-5">
       <div>
         <div className="font-medium text-stone-900">Add a file server</div>
-        <p className="text-sm text-stone-500 mt-0.5">Ask whoever sent the files for these details. The password is kept in your computer's secure credential store.</p>
+        <p className="text-sm text-stone-500 mt-0.5">
+          {sharefile
+            ? "Sign in with your ShareFile email address and password, and your own ShareFile API key. They're kept in your computer's secure credential store."
+            : "Ask whoever sent the files for these details. The password is kept in your computer's secure credential store."}
+        </p>
       </div>
-      <div className="grid sm:grid-cols-[140px_1fr_100px] gap-3">
+      <div className={cx("grid gap-3", sharefile ? "sm:grid-cols-[140px_1fr]" : "sm:grid-cols-[140px_1fr_100px]")}>
         <div>
           <Label>Type</Label>
           <Select value={protocol} onChange={(e) => edit(setProtocol)(e.target.value)}>
             <option value="sftp">SFTP</option>
             <option value="ftps">FTPS (secure FTP)</option>
             <option value="ftp">FTP</option>
+            {sharefileOn && <option value="sharefile">ShareFile</option>}
           </Select>
         </div>
         <div>
-          <Label>File server address</Label>
-          <Input value={host} onChange={(e) => edit(setHost)(e.target.value)} placeholder="sftp.example.org" spellCheck={false} />
+          <Label>{sharefile ? "ShareFile address" : "File server address"}</Label>
+          <Input value={host} onChange={(e) => edit(setHost)(e.target.value)} placeholder={sharefile ? "yourcompany.sharefile.com" : "sftp.example.org"} spellCheck={false} />
         </div>
-        <div>
-          <Label>Port</Label>
-          <Input value={port} onChange={(e) => edit(setPort)(e.target.value.replace(/\D/g, ""))} placeholder={protocol === "sftp" ? "22" : "21"} inputMode="numeric" />
-        </div>
+        {!sharefile && (
+          <div>
+            <Label>Port</Label>
+            <Input value={port} onChange={(e) => edit(setPort)(e.target.value.replace(/\D/g, ""))} placeholder={protocol === "sftp" ? "22" : "21"} inputMode="numeric" />
+          </div>
+        )}
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         <div>
-          <Label>User name</Label>
+          <Label>{sharefile ? "Email address" : "User name"}</Label>
           <Input value={username} onChange={(e) => edit(setUsername)(e.target.value)} autoComplete="off" spellCheck={false} />
         </div>
         {protocol === "sftp" && (
@@ -543,6 +560,18 @@ function AddServer({ onAdded, onCancel, canCancel }: { onAdded: (s: FileServer) 
           <Input type="password" value={password} onChange={(e) => edit(setPassword)(e.target.value)} autoComplete="off" />
         </div>
       )}
+      {sharefile && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <Label hint="From api.sharefile.com/apikeys">Client ID</Label>
+            <Input value={clientId} onChange={(e) => edit(setClientId)(e.target.value)} autoComplete="off" spellCheck={false} />
+          </div>
+          <div>
+            <Label>Client secret</Label>
+            <Input type="password" value={clientSecret} onChange={(e) => edit(setClientSecret)(e.target.value)} autoComplete="off" />
+          </div>
+        </div>
+      )}
       {protocol === "ftp" && <Callout tone="amber">FTP sends the password and files unencrypted. Use SFTP or FTPS if the server supports it.</Callout>}
       {error && <Callout tone="red">{error}</Callout>}
       {tested && (
@@ -560,19 +589,31 @@ function AddServer({ onAdded, onCancel, canCancel }: { onAdded: (s: FileServer) 
       {tested && (
         <div className="max-w-sm">
           <Label hint="So you can recognise it later">Name for this file server</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={host} />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={sharefile ? "ShareFile" : host} />
         </div>
       )}
       <div className="flex gap-2">
         {tested ? (
           <Button loading={busy} onClick={save} icon={<ShieldCheck className="size-4" />}>Save file server</Button>
         ) : (
-          <Button loading={busy} disabled={!host.trim() || !username.trim()} onClick={test}>Connect</Button>
+          <Button loading={busy} disabled={!host.trim() || !username.trim() || (sharefile && (!clientId.trim() || !clientSecret.trim()))} onClick={test}>Connect</Button>
         )}
         {canCancel && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
       </div>
     </Card>
   );
+}
+
+// ShareFile is offered only when the toolkit was started with APRICOT_TOOLKIT_SHAREFILE=1, until it has
+// worked on a real ShareFile account.
+let sharefileFlag: Promise<boolean> | null = null;
+function useShareFile() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    sharefileFlag ??= api.app().then((a) => !!a.sharefile).catch(() => false);
+    sharefileFlag.then(setOn);
+  }, []);
+  return on;
 }
 
 // ── Drag and drop ────────────────────────────────────────────────────────────

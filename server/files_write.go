@@ -1,6 +1,6 @@
 package main
 
-// Saving files: this computer, or an SFTP/FTP file server. Used by download jobs. Every write goes to
+// Saving files: this computer, or a file server (SFTP, FTP or ShareFile). Used by download jobs. Every write goes to
 // "<name>.part" first and is renamed when complete, so a half-written file never has the real name.
 
 import (
@@ -135,6 +135,21 @@ func (d serverDest) setTime(p string, t time.Time) error {
 	return d.with(func(w writer) error { return w.setTime(p, t) })
 }
 
+// canWrite asks the server's own check, when it has one; handled is false when it hasn't.
+func (d serverDest) canWrite(dir string) (handled bool, err error) {
+	err = d.with(func(w writer) error {
+		if wc, ok := w.(writeChecker); ok {
+			handled = true
+			return wc.canWrite(dir)
+		}
+		return nil
+	})
+	if err != nil && !handled {
+		return false, nil // the test file shows the problem with the usual message
+	}
+	return handled, err
+}
+
 // SFTP
 
 func (r *sftpRemote) mkdirAll(dir string) error { return r.client.MkdirAll(dir) }
@@ -240,8 +255,19 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// writeChecker is a place that checks a folder its own way instead of taking a test file (ShareFile).
+type writeChecker interface {
+	canWrite(dir string) error
+}
+
 // checkWritable writes a small file in dir and removes it, so a missing permission shows before the job.
 func checkWritable(d destination, dir string) error {
+	if sd, ok := d.(serverDest); ok {
+		handled, err := sd.canWrite(dir)
+		if handled {
+			return err
+		}
+	}
 	p := d.join(dir, fmt.Sprintf(".apricot-toolkit-test-%s", newID()[:8]))
 	if _, err := d.writeFile(p, strings.NewReader("test")); err != nil {
 		return fileErr(fmt.Sprintf("The toolkit can't save files in this folder (%v). Select another folder.", plainErr(err)))
