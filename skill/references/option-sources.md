@@ -65,7 +65,7 @@ The user can also type them in the editor page (the field's options box, then "U
 ## Other hidden things to ask about, all in the same message
 
 - **Scores**: a scored questionnaire's values per answer, if the source doesn't print them.
-- **Conditional questions**: which answer shows them. They become form logic in Apricot (a note).
+- **Conditional questions**: which answer shows them, if the source doesn't say. They become rules (`references/rules.md`).
 - **Links**: which Apricot form a "pick a record" field links to.
 - **Duplicate check**: which fields identify a record (propose Name and Date of Birth for people).
 - **Required**: only what the source marks. Ask only if the source shows no marks at all and the user

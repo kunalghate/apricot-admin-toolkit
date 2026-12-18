@@ -8,7 +8,8 @@ import { makeScript, scriptData } from "../../src/formkit/script";
 import { designFile } from "../../src/formkit/designfile";
 import { findType, optionStyle, ORG_SETTINGS, TYPES, typeInfo, typeSettings } from "../../src/formkit/fieldtypes";
 import { CALC_INPUTS, FORM_SETTINGS, MAX_COLUMNS } from "../../src/web/pages/alpha/layout";
-import type { Spec, SpecField, SpecForm } from "../../src/formkit/spec";
+import { valueText } from "../../src/formkit/rules";
+import type { Spec, SpecField, SpecForm, SpecRule } from "../../src/formkit/spec";
 
 type Pos = { s: number; r: number; c: number };
 // What the side panel shows. null: the panel is closed and the form has the whole width.
@@ -22,6 +23,7 @@ const ORDER = { error: 0, needs: 1, warning: 2 } as const;
 const PATH = /^forms\[(\d+)\](?:\.sections\[(\d+)\]\.rows\[(\d+)\]\[(\d+)\])?/;
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const loose = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const rowsOf = (f: SpecForm) => f.sections.map((s) => s.rows ?? []);
 const COMMON_SETTINGS: [string, string][] = [["searchable", "Searchable"], ["quickView", "Quick View"], ["hidden", "Hidden"], ["readOnly", "Read only"], ["clearOnCopy", "Clear on copy"], ["restricted", "Restricted"]];
 
@@ -257,7 +259,7 @@ export function Editor({ initial }: { initial: unknown }) {
           {form.sections.map((sec, si) => (
             <div className="section" key={si}>
               <div className="sechead">
-                <input className="secname" aria-label="Section name" value={sec.name} onChange={(e) => change((s) => { s.forms[fi]!.sections[si]!.name = e.target.value; })} />
+                <input className="secname" aria-label="Section name" value={sec.name} onChange={(e) => change((s) => { renameSection(s.forms[fi]!, sec.name, e.target.value); s.forms[fi]!.sections[si]!.name = e.target.value; })} />
                 <span className="secbtns">
                   <button className="icon" aria-label="Move the section up" title="Move up" disabled={si === 0} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si - 1], a[si]] = [a[si]!, a[si - 1]!]; })}>↑</button>
                   <button className="icon" aria-label="Move the section down" title="Move down" disabled={si === form.sections.length - 1} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si + 1], a[si]] = [a[si]!, a[si + 1]!]; })}>↓</button>
@@ -285,6 +287,22 @@ export function Editor({ initial }: { initial: unknown }) {
             </div>
           ))}
           <button className="addsection" onClick={() => change((s) => { s.forms[fi]!.sections.push({ name: `Section ${s.forms[fi]!.sections.length + 1}`, rows: [] }); })}>Add a section</button>
+          <div className="logic">
+            <h3>Form logic</h3>
+            {form.rules?.length ? (
+              <ul className="rules">
+                {form.rules.map((r, i) => (
+                  <li key={i}>
+                    <b>{r.name || `Rule ${i + 1}`}</b> {ruleWords(r)}
+                    <button className="link" onClick={() => change((s) => { const list = s.forms[fi]!.rules!; list.splice(i, 1); if (!list.length) delete s.forms[fi]!.rules; })}>Delete</button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">No rules. Ask Claude to add one, such as "show Branch when Veteran Status is Yes".</p>
+            )}
+            {!!form.rules?.length && <p className="muted small">Fields and sections a rule shows start hidden. To change a rule, ask Claude.</p>}
+          </div>
         </section>
 
         {sel && (
@@ -300,7 +318,12 @@ export function Editor({ initial }: { initial: unknown }) {
                 form={form}
                 tier2={tierOf(form) === 2}
                 problems={problemsAt(fi, sel.pos)}
-                onChange={(patch) => change((s) => { const row = s.forms[fi]!.sections[sel.pos.s]!.rows![sel.pos.r]!; row[sel.pos.c] = clean({ ...row[sel.pos.c]!, ...patch }); })}
+                onChange={(patch) => change((s) => {
+                  const row = s.forms[fi]!.sections[sel.pos.s]!.rows![sel.pos.r]!;
+                  const old = row[sel.pos.c]!;
+                  row[sel.pos.c] = clean({ ...old, ...patch });
+                  if (patch.label !== undefined && !old.ref && old.label) renameField(s.forms[fi]!, old.label, patch.label);
+                })}
                 onRemove={() => change((s) => { const rows = s.forms[fi]!.sections[sel.pos.s]!.rows!; rows[sel.pos.r]!.splice(sel.pos.c, 1); if (!rows[sel.pos.r]!.length) rows.splice(sel.pos.r, 1); setSel(null); })}
               />
             ) : sel.kind === "form" ? (
@@ -421,6 +444,7 @@ function hintFor(p: Problem, field?: SpecField): string {
   if (/^forms\[\d+\]\.name$/.test(tail)) return "Give each form its own name in the form's settings.";
   if (tail.endsWith(".recordName")) return "Pick another record name in the form's settings, or make the field required.";
   if (tail.endsWith(".inputs")) return "Pick the fields it reads in the field's settings.";
+  if (/\.rules(\[|$)/.test(tail)) return "Delete the rule under Form logic, below the form, or ask Claude to change it.";
   return "";
 }
 
@@ -437,6 +461,33 @@ function slug(s: string) {
 /** Drops keys whose value is undefined, so the spec stays tidy. */
 function clean<T extends object>(x: T): T {
   return Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as T;
+}
+
+/** A field's label changed: the record name, calculations and rules that named it follow. Fields with a ref keep it. */
+function renameField(form: SpecForm, from: string, to: string) {
+  const key = loose(from);
+  if (!key || key === loose(to)) return;
+  if (loose(form.recordName) === key) form.recordName = to;
+  for (const f of rowsOf(form).flat(2)) if (f.inputs) f.inputs = f.inputs.map((x) => (loose(x) === key ? to : x));
+  for (const r of form.rules ?? []) {
+    for (const c of r.when ?? []) if (loose(c.field) === key) c.field = to;
+    for (const a of r.then ?? []) if (a.field !== undefined && loose(a.field) === key) a.field = to;
+  }
+}
+
+/** A section's name changed: rules that named it follow. */
+function renameSection(form: SpecForm, from: string, to: string) {
+  const key = loose(from);
+  if (!key || key === loose(to)) return;
+  for (const r of form.rules ?? []) for (const a of r.then ?? []) if (a.section !== undefined && loose(a.section) === key) a.section = to;
+}
+
+/** A rule in plain words: "if Veteran Status equals "Yes", show Year Separated, show section Military Service". */
+function ruleWords(r: SpecRule): string {
+  const parts = (r.when ?? []).map((c) => `${c.field} ${c.op}${valueText(c.value, c.op)}`);
+  const logic = (r.logic || parts.map((_, i) => String(i + 1)).join(r.match === "any" ? " or " : " and ")).replace(/\d+/g, (k) => parts[Number(k) - 1] ?? k);
+  const acts = (r.then ?? []).map((a) => (a.section !== undefined ? `${a.action} section ${a.section}` : `${a.action} ${a.field}`));
+  return `If ${logic}: ${acts.join(", ")}.`;
 }
 
 function Problems({ problems, onPick }: { problems: Problem[]; onPick: (p: Problem) => void }) {

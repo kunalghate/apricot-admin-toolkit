@@ -14,6 +14,7 @@ type (
 	AlphaFieldSettings = formkit.FieldSettings
 	AlphaSection       = formkit.Section
 	AlphaFieldMatch    = formkit.FieldMatch
+	AlphaRule          = formkit.Rule
 )
 
 const alphaMaxColumns = formkit.MaxColumns
@@ -32,6 +33,8 @@ var (
 	isOne            = formkit.IsOne
 	buildFormData    = formkit.BuildFormData
 	addedSectionIDs  = formkit.AddedSectionIDs
+	conditionType    = formkit.ConditionType
+	ruleKindProblems = formkit.RuleKindProblems
 )
 
 // as400: formkit's errors are about what was asked for, so the page gets them as 400s.
@@ -50,4 +53,8 @@ func cleanSections(in []AlphaSection) ([]AlphaSection, error) {
 
 func applyFormProps(fd map[string]any, props map[string]any, tier2 bool, fields []AlphaFieldMatch) error {
 	return as400(formkit.ApplyFormProps(fd, props, tier2, fields))
+}
+
+func applyRules(fd map[string]any, rules []AlphaRule) error {
+	return as400(formkit.ApplyRules(fd, rules))
 }

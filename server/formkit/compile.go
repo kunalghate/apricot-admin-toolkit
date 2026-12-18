@@ -49,6 +49,7 @@ type Design struct {
 	Sections  []*DSection    `json:"sections"`
 	FormProps map[string]any `json:"formProps,omitempty"`
 	Tier2     bool           `json:"tier2,omitempty"`
+	Rules     []*DRule       `json:"rules,omitempty"`
 }
 
 func (d *Design) Fields() []*DField {
@@ -1014,6 +1015,29 @@ func Compile(input any, newGUID func() string) *Compiled {
 				}
 			}
 		}
+		// Form logic rules.
+		rules := []*DRule{}
+		if rv, has := get("rules"); has && rv != nil {
+			list, isList := isArr(rv)
+			if !isList {
+				add("error", fp+".rules", "Rules must be a list.", `Write "rules": [ { "when": [ … ], "then": [ … ] } ].`, name, "")
+			} else {
+				rc := ruleCompiler{
+					add: add, form: name, refs: refs, meta: meta,
+					sections: func() []*DSection { return sections },
+				}
+				rulePaths := []string{}
+				for ri, r := range list {
+					rp := fmt.Sprintf("%s.rules[%d]", fp, ri)
+					if rule := rc.rule(r, rp, ri); rule != nil {
+						rules = append(rules, rule)
+						rulePaths = append(rulePaths, rp)
+					}
+				}
+				nameRules(rules, rulePaths, sections, func(path, msg string) { add("error", path, msg, "Give each rule its own name.", name, "") })
+			}
+		}
+
 		anyDup := false
 		for _, x := range allFields() {
 			if x.Duplicate {
@@ -1105,6 +1129,9 @@ func Compile(input any, newGUID func() string) *Compiled {
 		}
 		if len(formProps) > 0 {
 			design.FormProps = formProps
+		}
+		if len(rules) > 0 {
+			design.Rules = rules
 		}
 		compiled = append(compiled, &CompiledForm{Name: name, Tier: tier, Parent: parent, Design: design, Meta: meta})
 	}

@@ -161,7 +161,7 @@ export function fromCapture(cap: Capture, formName?: string): Spec {
       const unplaced = f.top === undefined || (f.hiddenNow && f.top === 0 && (f.left ?? 0) === 0);
       const sf: SpecField & { _top?: number; _left?: number } = { label: f.label || f.name || "Untitled", type, source: `${f.control}${f.inputType && f.inputType !== "text" ? ` (${f.inputType})` : ""}${f.name ? ` "${f.name}"` : ""}`, _top: unplaced ? undefined : f.top, _left: unplaced ? undefined : f.left };
       if (f.required) sf.required = true;
-      const notes = [note, f.hiddenNow ? "Hidden in the source until another answer shows it. Add a form logic rule in Apricot for this." : ""].filter(Boolean);
+      const notes = [note, f.hiddenNow ? "Hidden in the source until another answer shows it. Add a rule that shows it." : ""].filter(Boolean);
       if (notes.length) sf.note = notes.join(" ");
       if (["select", "radio", "checkbox"].includes(f.control) && type !== "User List") {
         const opts = (f.options ?? []).filter((o, i) => !isPlaceholder(o, i, f.control));

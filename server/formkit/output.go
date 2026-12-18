@@ -102,6 +102,12 @@ func Outline(c *Compiled) string {
 				lines = append(lines, fmt.Sprintf("    %2d. %s", ri+1, strings.Join(cells, "  |  ")))
 			}
 		}
+		if rules := DescribeRules(f.Design.Rules, f.Design.Sections); len(rules) > 0 {
+			lines = append(lines, "  Rules (form logic)")
+			for _, r := range rules {
+				lines = append(lines, "    - "+r)
+			}
+		}
 		lines = append(lines, "")
 	}
 	return strings.TrimRight(strings.Join(lines, "\n"), " \n\t")
@@ -221,7 +227,54 @@ func MakeDefinition(d *Design, parentID int) (Definition, error) {
 	if err := ApplyFormProps(fd, d.FormProps, parentID > 0 || d.Tier2, matches); err != nil {
 		return Definition{}, err
 	}
+	if err := ApplyRules(fd, ToRequestRules(d)); err != nil {
+		return Definition{}, err
+	}
 	return Definition{FormData: fd, Fields: matches}, nil
+}
+
+// ToRequestRules: the design's rules with sections by name, leaving out any that point at a field or
+// section the design no longer has (layout.ts toRequestRules, liveRules).
+func ToRequestRules(d *Design) []Rule {
+	guids, names := map[string]bool{}, map[string]string{}
+	for _, s := range d.Sections {
+		if _, seen := names[s.ID]; !seen {
+			names[s.ID] = s.Name
+		}
+		for _, r := range s.Rows {
+			for _, f := range r {
+				guids[f.GUID] = true
+			}
+		}
+	}
+	out := []Rule{}
+	for _, r := range d.Rules {
+		live := true
+		for _, c := range r.Conditions {
+			live = live && guids[c.Field]
+		}
+		for _, a := range r.Actions {
+			if a.Section != "" {
+				_, ok := names[a.Section]
+				live = live && ok
+			} else {
+				live = live && guids[a.Field]
+			}
+		}
+		if !live {
+			continue
+		}
+		x := Rule{Name: r.Name, Logic: r.Logic, Conditions: append([]DRuleCondition{}, r.Conditions...)}
+		for _, a := range r.Actions {
+			if a.Section != "" {
+				x.Actions = append(x.Actions, DRuleAction{Section: names[a.Section], Action: a.Action})
+			} else {
+				x.Actions = append(x.Actions, DRuleAction{Field: a.Field, Action: a.Action})
+			}
+		}
+		out = append(out, x)
+	}
+	return out
 }
 
 // ToRequestSections: each field with its row and column (layout.ts toRequestSections).

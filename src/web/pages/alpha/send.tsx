@@ -7,6 +7,7 @@ import { api } from "../../api";
 import { Badge, Button, Callout, Card, Chip, Fact, Input } from "../../components/ui";
 import { DataTable } from "../../components/DataTable";
 import { DRAFT_PATHS, PANEL_JS } from "../../../formkit/script";
+import { COMPARISONS } from "../../../formkit/rules";
 import type { AlphaDefinition, AlphaFieldMatch, AlphaFormResult, AlphaSection, AlphaStep, Connection } from "../../../shared/types";
 
 export type SendProps = {
@@ -98,6 +99,7 @@ const post = async (path, body) => {
 
 /** The script that creates the form. D holds the definition; state_id and each field's settings are filled in here. */
 const SCRIPT_CREATE = `
+const COMPARISONS = ${JSON.stringify(COMPARISONS)};
 const fieldByGuid = (guid) => {
   for (const s of D.formData.sections) for (const f of s.fields) if (f.guid === guid) return f;
 };
@@ -115,6 +117,12 @@ if (!D.minimal) {
     const props = applyProps(readProps(panel, f.index), f);
     fieldByGuid(f.guid).special_properties = props;
     say(f.label + ": " + props.length + " properties: " + props.map((p) => p.type).join(", "));
+    f.kind = (panel.match(/condition_type\\s*=\\s*"([^"]*)"/) || [])[1] || "";
+  }
+  // Each rule's test must be one Apricot offers for the field's kind (the panel's condition_type).
+  for (const r of D.formData.rules || []) for (const c of r.rule_conditions) {
+    const f = D.fields.find((x) => x.guid === c.field_guid);
+    if (f && f.kind && COMPARISONS[f.kind] && !COMPARISONS[f.kind].includes(c.comparison)) throw new Error("The draft wasn't saved. Rule " + JSON.stringify(r.name) + ": Apricot has no " + JSON.stringify(c.comparison) + " test for " + f.label + " (a field of kind " + f.kind + ").");
   }
   fd = "form_data=" + encodeURIComponent(JSON.stringify(D.formData));
   const s = await post(save("save"), fd);

@@ -2,7 +2,7 @@
 // TestFormkitParity in server/formkit_parity_test.go writes the golden file from the same requests.
 import { expect, test } from "bun:test";
 import { readFileSync } from "fs";
-import { applyFormProps, buildFormData, cleanSections } from "../src/formkit/formdata";
+import { applyFormProps, applyRules, buildFormData, cleanSections } from "../src/formkit/formdata";
 
 const dir = new URL("../server/testdata/", import.meta.url).pathname;
 
@@ -24,6 +24,7 @@ test("form_data matches the toolkit server's, field for field", () => {
     const sections = cleanSections(r.sections, () => crypto.randomUUID());
     const { formData, matches } = buildFormData(r.name, "", r.parentId, r.parentGuid, r.sortOrder, sections, () => crypto.randomUUID());
     applyFormProps(formData, r.formProps, r.parentId > 0, matches);
+    applyRules(formData, r.rules);
     return { formData, fields: matches };
   });
   const golden = JSON.parse(readFileSync(dir + "formkit-formdata.golden.json", "utf8"));

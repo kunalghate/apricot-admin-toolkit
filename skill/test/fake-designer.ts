@@ -3,6 +3,7 @@
 // and checks what it gets more strictly than Apricot would, so mistakes show up here first.
 import { BUILTIN_CATALOG } from "../../src/web/pages/alpha/builtin-catalog";
 import { MAX_COLUMNS, TIER2_NO_DUPLICATE } from "../../src/web/pages/alpha/layout";
+import { COMPARISONS, RULE_KIND } from "../../src/formkit/rules";
 
 export interface FakeForm {
   id: number;
@@ -26,6 +27,8 @@ export interface FakeOptions {
   tier2Path?: number;
   /** Refuse saving a form with this name (to test a failure partway). */
   refuseName?: string;
+  /** Field kinds for form logic by field type, where this Apricot differs from RULE_KIND. */
+  conditionKinds?: Record<number, string>;
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -43,6 +46,7 @@ export function startFake(opts: FakeOptions = {}) {
   const calls: string[] = [];
   let nextState = 500, nextForm = 900;
   const TOKEN = "fake-csrf-token";
+  const kindOf = (type: number) => opts.conditionKinds?.[type] ?? RULE_KIND[type] ?? "empty";
 
   const page = (d: Draft) => {
     const parent = forms.find((f) => f.id === d.parentId);
@@ -83,7 +87,8 @@ ${guids}</body></html>`;
           return `<label>${esc(d.label)}</label><input type="${d.kind === "number" ? "number" : "text"}" ${attrs} value="${esc(String(d.default ?? ""))}"/>`;
       }
     });
-    return `<div class="field-properties">${parts.join("\n")}</div>`;
+    // The real panel carries the field's kind for form logic as an attribute (condition_type ="text").
+    return `<div class="field-properties" condition_type ="${kindOf(type)}">${parts.join("\n")}</div>`;
   };
 
   /** Checks a form_data the way a strict designer would. Returns the problems. */
@@ -125,6 +130,19 @@ ${guids}</body></html>`;
         if (t === 38 && !(f.special_properties ?? []).some((p: any) => p.type === "link_to" && p.value)) out.push(`${f.label}: a Link without link_to`);
       }
       for (const [r, n] of rows) if (n > MAX_COLUMNS) out.push(`row ${r} of ${s.name} has ${n} fields`);
+    }
+    const sectionGuids = new Set(fd.sections.map((s: any) => s.guid));
+    const kinds = new Map<string, string>(all.map((f: any) => [f.guid, kindOf(Number(f.field_type_id))]));
+    for (const r of fd.rules ?? []) {
+      if (!fd.form_logic_enabled) out.push(`rule ${r.name}: form logic is off`);
+      for (const c of r.rule_conditions) {
+        if (!guids.has(c.field_guid)) out.push(`rule ${r.name}: a condition points at no field`);
+        else if (!COMPARISONS[kinds.get(c.field_guid)!]?.includes(c.comparison)) out.push(`rule ${r.name}: no ${c.comparison} test for a field of kind ${kinds.get(c.field_guid)}`);
+      }
+      for (const a of r.rule_actions) {
+        if (a.type === "field" && !guids.has(a.item_guid)) out.push(`rule ${r.name}: an action points at no field`);
+        if (a.type === "section" && !sectionGuids.has(a.item_guid)) out.push(`rule ${r.name}: an action points at no section`);
+      }
     }
     const rn = fd.record_name_field_guid;
     if (rn && !guids.has(rn)) out.push("record_name_field_guid points at no field");

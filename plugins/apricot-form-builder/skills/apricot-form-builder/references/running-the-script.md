@@ -39,10 +39,11 @@ in the same run is skipped: the Tier 1 form must be published first.
 | "Apricot didn't open a Tier 2 draft under form N" | The parent form ID is wrong, or this user can't add Tier 2 forms to it. Check the ID in Apricot |
 | "The form builder stopped partway" | Some forms were made: the panel lists them. Don't run the whole script again. Build a spec with only the forms that weren't made (Tier 2 forms then use `"parent": { "id": <new form ID> }`) |
 | "Not found on the form: …" after a form | Those fields didn't come through. Open the form in the Form Designer and add them by hand, or tell Claude |
+| "Apricot has no "…" test for <field>" | This Apricot tests that field differently from what the tool expected. Nothing was saved for that form. Change the rule's operator (the report's `ruleFieldKinds` says the field's kind in Apricot), build again, and run only the forms that weren't made |
 | "Its Tier 1 form is only a draft…" | Drafts mode: publish the Tier 1 form in Apricot, then make the Tier 2 form with `"parent": { "id": … }` |
 
 ## After it's made
 
 Remind the user of the WARNINGS from `check` that need a step in Apricot: Link targets' list names,
 queries for Dynamic fields, Email Trigger recipients, Record Lock and User Creation settings, form logic
-rules for conditional questions, and who can see the form (permissions).
+the rules couldn't express (field notes), and who can see the form (permissions).

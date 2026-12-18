@@ -9,6 +9,8 @@ import { canonical } from "../src/formkit/canonical";
 import { fromCapture, type Capture } from "../src/formkit/capture";
 import { EXAMPLES } from "../skill/examples";
 import { designFile, readDesignFile } from "../src/formkit/designfile";
+import { normalizeLogic, ruleIssues } from "../src/formkit/rules";
+import { definition } from "../src/formkit/formdata";
 
 let n = 0;
 const guid = () => `g-${++n}`;
@@ -400,5 +402,112 @@ describe("Apricot's publish checklist (the Form Designer's validation.js)", () =
     expect(field(c, "Who").settings.searchable).toBe(true);
     expect(field(c, "Date").settings.searchable).toBe(false);
     expect(has(c, "warning", /"Who" is searchable/)).toBe(true);
+  });
+});
+
+describe("form logic rules", () => {
+  const RULES = JSON.parse(readFileSync(join(import.meta.dir, "../skill/test/parity/specs/rules.json"), "utf8"));
+  const ruleSpec = (rules: unknown[], extra: unknown[] = []) =>
+    compile({ forms: [{ name: "F", sections: [{ name: "S", fields: [
+      { label: "Name", type: "Name", required: true, duplicate: true },
+      { label: "Veteran", type: "Radio Button", options: ["Yes", "No"] },
+      { label: "Branch", type: "Dropdown", options: ["Army", "Navy"] },
+      { label: "Age", type: "Numeric" },
+      { label: "Seen", type: "Date" },
+      ...extra,
+    ] }, { name: "Military", fields: [{ label: "Unit", type: "Text" }] }], rules }] });
+
+  test("normalizeLogic", () => {
+    expect(normalizeLogic("1 AND (2 or 3)", 3)).toBe("1 and (2 or 3)");
+    expect(normalizeLogic("(1 and 2) or 3", 3)).toBe("(1 and 2) or 3");
+    expect(normalizeLogic("1 and 2 or 3", 3)).toBeNull(); // mixed without brackets
+    expect(normalizeLogic("1 and 2", 3)).toBeNull(); // 3 unused
+    expect(normalizeLogic("1 and 4", 2)).toBeNull();
+  });
+
+  test("a rule compiles to the designer's comparisons, with labels turned into stored values", () => {
+    const c = ruleSpec([
+      { name: "Vet", when: [{ field: "Veteran", is: "yes" }, { field: "Age", op: ">=", value: 18 }, { field: "Seen", op: "within the last", value: 30 }], logic: "1 and (2 or 3)", then: [{ show: "Branch" }, { action: "show", section: "Military" }] },
+    ]);
+    expect(c.counts.error).toBe(0);
+    const r = c.forms[0]!.design.rules![0]!;
+    expect(r.logic).toBe("1 and (2 or 3)");
+    expect(r.conditions.map((x) => [x.op, x.not ?? false, x.value])).toEqual([["=", false, "Yes"], ["<", true, "18"], ["last", false, "30"]]);
+    expect(r.actions.map((a) => a.action)).toEqual(["unhide", "unhide"]);
+  });
+
+  test("mistakes are errors with the rule's name", () => {
+    expect(has(ruleSpec([{ name: "X", when: [{ field: "Veteran", is: "Maybe" }], then: [{ show: "Branch" }] }]), "error", /Rule "X": "Veteran" has no option "Maybe"/)).toBe(true);
+    expect(has(ruleSpec([{ when: [{ field: "Veteran", is: "Yes" }], then: [{ hide: "Branch" }] }]), "error", /can't hide anything/)).toBe(true);
+    expect(has(ruleSpec([{ when: [{ field: "Age", op: "contains", value: "1" }], then: [{ show: "Branch" }] }]), "error", /can't be tested with "contains"/)).toBe(true);
+    expect(has(ruleSpec([{ when: [{ field: "Name", op: "is empty" }], then: [{ show: "Branch" }] }]), "error", /can't test a Name field/)).toBe(true);
+    expect(has(ruleSpec([{ when: [{ field: "Nope", is: "Yes" }], then: [{ show: "Branch" }] }]), "error", /no field on this form is called "Nope"/)).toBe(true);
+    const twice = { name: "Same", when: [{ field: "Veteran", is: "Yes" }], then: [{ show: "Branch" }] };
+    expect(has(ruleSpec([twice, twice]), "error", /Two rules are named "Same"/)).toBe(true);
+  });
+
+  test("form_data: rules numbered across the form, targets hidden, form logic on", () => {
+    const c = ruleSpec([
+      { when: [{ field: "Veteran", is: "Yes" }], then: [{ show: "Branch" }, { action: "show", section: "Military" }] },
+      { when: [{ field: "Age", op: "is empty" }], then: [{ highlight: "Age" }] },
+    ]);
+    expect(c.counts.error).toBe(0);
+    const fd = definition(c.forms[0]!.design, { newGuid: guid }).formData;
+    expect(fd.form_logic_enabled).toBe(1);
+    expect(fd.rules.map((r: any) => r.name)).toEqual(["Show Branch", "Highlight Age"]);
+    expect(fd.rules.flatMap((r: any) => r.rule_conditions.map((x: any) => x.index_id))).toEqual(["1", "2"]);
+    expect(fd.rules.flatMap((r: any) => r.rule_actions.map((x: any) => x.index_id))).toEqual(["1", "2", "3"]);
+    const field = (l: string) => fd.sections.flatMap((s: any) => s.fields).find((f: any) => f.label === l);
+    expect(Number(field("Branch").is_hidden)).toBe(1);
+    expect(Number(field("Age").is_hidden ?? 0)).toBe(0);
+    expect(Number(fd.sections.find((s: any) => s.name === "Military").is_hidden)).toBe(1);
+    const sec = fd.rules[0].rule_actions.find((a: any) => a.type === "section");
+    expect(sec.item_guid).toBe(fd.sections.find((s: any) => s.name === "Military").guid);
+  });
+
+  test("written back, rules compile to the same design, and shown fields carry no Hidden setting", () => {
+    n = 0;
+    const a = run(RULES);
+    const back = canonical(a);
+    n = 0;
+    const b = run(JSON.parse(JSON.stringify(back)));
+    expect(b.forms.map((f) => f.design)).toEqual(a.forms.map((f) => f.design));
+    const f = back.forms[0]!.sections.flatMap((s) => (s.rows ?? []).flat()).find((x) => x.label === "Year Separated");
+    expect(f?.settings).toBeUndefined();
+  });
+});
+
+describe("ruleIssues (the Forms page's rule builder)", () => {
+  const f = (guid: string, label: string, type: number, extra: Record<string, unknown> = {}) =>
+    ({ id: guid, guid, label, type, required: false, duplicate: false, props: {}, settings: {}, ...extra }) as any;
+  const sections = [
+    { id: "s1", name: "Main", rows: [[f("vet", "Veteran", 24, { options: ["Yes", "No"] }), f("age", "Age", 2)], [f("risk", "Risk", 62, { options: ["Low|1", "High|3"] }), f("at", "Visit Time", 30)], [f("ssn", "SSN", 1, { props: { secure_field: 1 } }), f("name", "Name", 5)]] },
+    { id: "s2", name: "Military", rows: [[f("unit", "Unit", 1)]] },
+  ] as any;
+  const one = (r: any) => ruleIssues([r], sections)[0]!;
+  const ok = { name: "R", conditions: [{ field: "vet", op: "=", value: "Yes" }], actions: [{ field: "unit", action: "unhide" }] };
+
+  test("a finished rule has none", () => {
+    expect(one(ok)).toEqual([]);
+    expect(one({ ...ok, conditions: [{ field: "risk", op: "in", value: "1|3" }, { field: "at", op: "between", value: "09:00|17:30" }, { field: "age", op: "<", not: true, value: "18" }], logic: "1 and (2 or 3)", actions: [{ section: "s2", action: "expand" }] })).toEqual([]);
+  });
+
+  test("each missing piece is named", () => {
+    expect(one({ name: " ", conditions: [], actions: [] })).toEqual(["Give the rule a name.", "Add a condition.", "Add what the rule does."]);
+    expect(one({ ...ok, conditions: [{ field: "", op: "" }] })).toEqual(["Condition 1: pick a field."]);
+    expect(one({ ...ok, conditions: [{ field: "vet", op: "=", value: "" }] })).toEqual(["Condition 1: pick an option."]);
+    expect(one({ ...ok, conditions: [{ field: "vet", op: "=", value: "Maybe" }] })).toEqual(['Condition 1: Veteran no longer has the option "Maybe".']);
+    expect(one({ ...ok, conditions: [{ field: "age", op: ">", value: "ten" }] })).toEqual(["Condition 1: enter a number."]);
+    expect(one({ ...ok, conditions: [{ field: "age", op: "contains", value: "1" }] })).toEqual(["Condition 1: Age can't be tested that way. Pick another test."]);
+    expect(one({ ...ok, conditions: [{ field: "ssn", op: "empty" }] })[0]).toMatch(/secure field/);
+    expect(one({ ...ok, conditions: [{ field: "name", op: "empty" }] })[0]).toMatch(/rules can't test Name/);
+    expect(one({ ...ok, conditions: [{ field: "gone", op: "empty" }] })).toEqual(["Condition 1: its field is no longer on the form."]);
+    expect(one({ ...ok, actions: [{ action: "unhide" }] })).toEqual(["Action 1: pick a field or section."]);
+    expect(one({ ...ok, actions: [{ section: "s9", action: "unhide" }] })).toEqual(["Action 1: its section is no longer on the form."]);
+    expect(one({ ...ok, conditions: [ok.conditions[0], ok.conditions[0]], logic: "1 and 3" })[0]).toMatch(/combination "1 and 3" doesn't work/);
+  });
+
+  test("two rules can't share a name", () => {
+    expect(ruleIssues([ok, { ...ok, name: " r " }], sections)).toEqual([[], ['Another rule is also named "r".']]);
   });
 });

@@ -63,6 +63,8 @@ These come up on almost every form:
 - Stars, a 1-to-5 rating, an agreement scale: **Likert Scale** with "Label|Value" options.
 - Instructions or consent text between fields: **Label**.
 - A table people add rows to, or "Add another …": a **Tier 2 form** under this one.
+- A question shown only for some answers ("If yes, …"): keep the field, and add a **rule** that shows
+  it. Read `references/rules.md` before you write the first rule.
 
 For everything else, use `references/equivalents.md`: it has the usual elements of other systems and the
 closest Apricot type, with what's lost. `TOOL types` lists every type briefly; `TOOL types <words>`
@@ -160,7 +162,7 @@ If the user changed things in the editor page and wants more changes from you, a
 
 The report lists each form's ID and any field that wasn't found on the published form. Explain anything
 listed, and remind them of the WARNINGS that need a step in Apricot (Link targets, queries, email trigger
-settings, form logic). If the script stopped, the report says what was made before it stopped: never run
+settings). If the script stopped, the report says what was made before it stopped: never run
 the whole script again for forms that were made; build a new spec with only the missing forms. A Tier 2
 form whose Tier 1 form now exists: use `"parent": { "id": <form ID> }`.
 
@@ -171,8 +173,8 @@ form whose Tier 1 form now exists: use `"parent": { "id": <form ID> }`.
 - Only the user's answers or the source decide options. Proposed lists stay proposed until confirmed.
 - Don't use a field type that needs setup in Apricot (Dynamic, Smart List, Email Trigger, Record Lock,
   User Creation, Scheduler, Auto Populate) unless the source clearly needs it. Say what's needed after.
-- Conditional questions (shown only for some answers): keep the fields, and note that a form logic rule in
-  Apricot shows or hides them. The tool doesn't make form logic.
+- Conditional questions (shown only for some answers): keep the fields and write rules that show them.
+  What rules can't do here (`references/rules.md`) goes in the field's `note`, to set up in Apricot.
 - A form name must be unique in the spec. Use the name the user gives, or the source's title.
 - Keep the user's data private: no real client data in specs or files.
 

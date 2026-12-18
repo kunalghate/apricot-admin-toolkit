@@ -22,6 +22,36 @@ export interface SpecForm {
   /** The field shown as each record's name (its label or ref). It must be required. */
   recordName?: string;
   sections: SpecSection[];
+  /** Form logic: what shows, requires or locks fields and sections, by the answers on the form. */
+  rules?: SpecRule[];
+}
+
+export interface SpecRule {
+  /** Unique on the form. Defaults to "Rule 1", "Rule 2"… */
+  name?: string;
+  /** The conditions, numbered 1, 2, 3… in this order for "logic". */
+  when: SpecCondition[];
+  /** "all" (default) or "any" of the conditions. */
+  match?: "all" | "any";
+  /** Or the designer's Condition Logic: "1 and (2 or 3)". */
+  logic?: string;
+  then: SpecAction[];
+}
+
+export interface SpecCondition {
+  /** The field it tests: its label or ref. */
+  field: string;
+  /** equals, not equals, any of, none of, contains, is empty, is not empty, greater than, between… (references/rules.md). */
+  op: string;
+  /** An option's label, text or a number; a list for "any of"; [low, high] for "between"; days for "within the last". */
+  value?: string | number | (string | number)[];
+}
+
+export interface SpecAction {
+  /** show, require, lock, highlight (fields); show, expand, scroll to, require, lock (sections). */
+  action: string;
+  field?: string;
+  section?: string;
 }
 
 export interface SpecSection {

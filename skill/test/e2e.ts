@@ -165,6 +165,23 @@ try {
     ok(/stopped partway/.test(s.panel) && /Family Enrollment: form \d+/.test(s.panel), "the panel says what was made before it stopped");
   }
   {
+    const spec = JSON.parse(readFileSync(join(import.meta.dir, "parity/specs/rules.json"), "utf8")) as Spec;
+    const military = spec.forms[0]!.sections.find((x) => x.name === "Military Service")!;
+    military.fields!.find((x) => x.label === "Discharge Status")!.options = ["Honorable", "General", "Other"];
+    const s = await run(browser, "Form logic rules", spec);
+    const fd = s.forms.find((f) => f.name === "Client Profile" && f.id >= 900)?.formData;
+    ok(s.errors.length === 0, `the designer accepted the rules ${s.errors.slice(0, 5).join("; ")}`);
+    ok(fd?.form_logic_enabled === 1 && fd.rules?.length === 6, `form logic is on, with 6 rules (${fd?.rules?.length})`);
+    const field = (label: string) => fd?.sections.flatMap((x: any) => x.fields).find((x: any) => x.label === label);
+    ok(Number(field("Year Separated")?.is_hidden) === 1 && Number(field("Other Income Source")?.is_hidden) === 1, "fields a rule shows start hidden");
+    ok(Number(fd?.sections.find((x: any) => x.name === "Military Service")?.is_hidden) === 1, "a section a rule shows starts hidden");
+    ok(Number(field("Monthly Income")?.is_hidden ?? 0) === 0, "a field a rule only highlights stays visible");
+    ok(s.pageErrors.length === 0, `no page errors ${s.pageErrors.join("; ")}`);
+    const wrong = await run(browser, "A rule test this Apricot doesn't offer", spec, { fake: { conditionKinds: { 2: "text" } } });
+    ok(wrong.drafts.every((d) => !d.saved) && wrong.forms.length === 5, "nothing is saved");
+    ok(/Apricot has no "<" test for Household Size/.test(wrong.panel), "the panel names the rule's field and test");
+  }
+  {
     const s = await run(browser, "Cancelled at the confirmation", EXAMPLES.tier1.forms[0] ? { forms: [{ ...EXAMPLES.both.forms[0]! }] } : {}, { dialogs: "dismiss" });
     ok(s.drafts.length === 0 && s.forms.length === 5, "nothing is opened or created");
   }

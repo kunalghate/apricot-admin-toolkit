@@ -38,6 +38,7 @@ trailing commas. `check` reads small slips anyway, but says so.
 | `recordName` | The field that names each record (its `ref` or label) | Must be a required field of a type that holds text, a name, a number or a date |
 | `settings` | Form settings, by label or name | `references/field-types.md` lists them (Form settings) |
 | `sections` | The sections, in order | At least one. Apricot adds its System Fields section itself |
+| `rules` | Form logic: what shows, requires or locks fields and sections | `references/rules.md` |
 
 ### Parents (Tier 2)
 
@@ -75,7 +76,7 @@ Use `rows` when the source puts fields side by side. A row with more than 9 fiel
 | `charLimit` | Most characters, for text | `50` |
 | `settings` | Any other setting, by name or label. `types --settings "<type>"` lists them | `{ "phone_type": "US" }` |
 | `source` | What it was in the source, when the match isn't exact | `"star rating, 5 stars"` |
-| `note` | What changes, or what to set up in Apricot | `"Show it only when Employed = Yes (form logic)"` |
+| `note` | What changes, or what to set up in Apricot | `"Shows a fixed date's records only; set up in Apricot"` |
 
 Every field can also take these settings: `searchable`, `quickView`, `hidden`, `readOnly`, `clearOnCopy`,
 `restricted`, `tooltip`.

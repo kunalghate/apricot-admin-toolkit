@@ -158,6 +158,34 @@ for (const [w, mode] of [[1400, "beside"], [760, "over"], [420, "sheet"]] as con
   const got = g.pWidth >= w - 2 && g.pTop > g.cTop + 50 ? "sheet" : g.canvas >= w - 2 ? "over" : g.cRight <= g.pLeft + 1 ? "beside" : "?";
   ok(got === mode, `${w} px: settings open ${mode} the form (${got})`);
 }
+// Form logic: the form's settings list the rules in plain words; a renamed field stays in its rules; Delete removes one.
+const withRules = JSON.parse(readFileSync(join(import.meta.dir, "parity/specs/rules.json"), "utf8"));
+withRules.forms[0].sections[1].fields[1].options = ["Honorable", "General", "Other"];
+const file3 = join(dir, "rules.html");
+writeFileSync(file3, tpl.replace("/*__SPEC__*/null", JSON.stringify(withRules)));
+const rp = await browser.newPage();
+rp.on("pageerror", (e) => errors.push(String(e)));
+await rp.goto("file://" + file3);
+const rulesText = () => rp.evaluate(() => [...document.querySelectorAll(".rules li")].map((li) => (li as HTMLElement).innerText));
+await rp.evaluate(() => (document.querySelector(".formhead") as HTMLElement).click());
+await new Promise((r) => setTimeout(r, 100));
+let listed = await rulesText();
+ok(listed.length === 6 && /Military details.*If Veteran Status equals "Yes": show Year Entered Military Service, show Year Separated, show section Military Service/.test(listed[0]!), `the form's settings list the 6 rules in plain words (${listed[0]})`);
+await rp.evaluate(() => ([...document.querySelectorAll(".card")].find((c) => (c as HTMLElement).innerText.startsWith("Veteran Status")) as HTMLElement).click());
+await new Promise((r) => setTimeout(r, 100));
+const input = await rp.$(".panel input");
+await input!.evaluate((el) => (el as HTMLInputElement).select());
+await input!.type("Veteran");
+await rp.evaluate(() => (document.querySelector(".formhead") as HTMLElement).click());
+await new Promise((r) => setTimeout(r, 100));
+listed = await rulesText();
+ok(/If Veteran equals "Yes"/.test(listed[0]!) && !/Veteran Status/.test(listed.join(" ")), `a renamed field is renamed in its rules (${listed[0]})`);
+ok(await rp.evaluate(() => !document.querySelector(".pill.red")), "the renamed spec has no errors");
+await rp.evaluate(() => ([...document.querySelectorAll(".rules li button")][0] as HTMLButtonElement).click());
+await new Promise((r) => setTimeout(r, 100));
+listed = await rulesText();
+ok(listed.length === 5 && !/Military details/.test(listed.join(" ")), `Delete removes the rule (${listed.length} left)`);
+await rp.close();
 ok(errors.length === 0, `no page errors ${errors.join("; ")}`);
 
 // The copied script works.

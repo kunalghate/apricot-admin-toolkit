@@ -1,6 +1,6 @@
 // The form on the canvas: sections of rows, each row holding up to 9 fields side by side.
 // Pure functions, so the drag and drop rules can be tested without a browser.
-import type { AlphaFieldSettings, AlphaSection } from "../../../shared/types";
+import type { AlphaFieldSettings, AlphaRule, AlphaSection } from "../../../shared/types";
 
 export const MAX_COLUMNS = 9;
 
@@ -33,6 +33,39 @@ export interface Design {
   formProps?: Record<string, string | number>;
   /** Tier 2 chosen before its parent form (parentId 0), as in a sample. */
   tier2?: boolean;
+  /** Form logic rules (the designer's Rules, under the form). Sending any turns form logic on. */
+  rules?: DRule[];
+}
+
+/**
+ * One form logic rule: when its conditions hold (combined by `logic`), its actions happen. Values are kept
+ * the way Apricot stores them (rules.ts says how), so they go into form_data as they are.
+ */
+export interface DRule {
+  name: string;
+  /** The designer's Condition Logic: "1 and (2 or 3)". Empty: all conditions. */
+  logic?: string;
+  conditions: DRuleCondition[];
+  actions: DRuleAction[];
+}
+
+export interface DRuleCondition {
+  /** The field it tests, by GUID. */
+  field: string;
+  /** The designer's comparison: "=", ">", "<", "between", "begins", "ends", "contains", "empty", "in", "multi_in", "all", "today", "last"… */
+  op: string;
+  /** The designer's Inverse box: "does not equal", "is not empty"… */
+  not?: boolean;
+  /** As Apricot stores it: an option's label (a masked field's stored value), several joined by "|", a number, "1|5" for between. */
+  value?: string;
+}
+
+export interface DRuleAction {
+  /** A field by GUID, or a section by its design id. */
+  field?: string;
+  section?: string;
+  /** The designer's action: unhide, require_field, lock_field, highlight (fields); unhide, expand, scroll, require_fields, lock_fields (sections). */
+  action: string;
 }
 
 /** A Tier 2 form, with or without its parent picked. */
@@ -60,7 +93,7 @@ export const FORM_SETTINGS: FormSettingDef[] = [
   { key: "use_linked_search", label: "Allow Search by Linked Forms", kind: "flag", default: 1, verified: true },
   { key: "can_copy", label: "Allow Copies", kind: "flag", default: 0, verified: true },
   { key: "is_reporting_data_source", label: "Enable In Apricot Results Reporting", kind: "flag", default: 0, verified: true },
-  { key: "form_logic_enabled", label: "Enable Form Logic", kind: "flag", default: 0, verified: true, note: "Turns form logic on. Add the rules in Apricot." },
+  { key: "form_logic_enabled", label: "Enable Form Logic", kind: "flag", default: 0, verified: true, note: "Turns form logic on. A form with rules has it on." },
   { key: "allow_draft_records", label: "Allow Drafts", kind: "flag", default: 0, verified: true },
   { key: "is_visible_in_mobile", label: "Visible in Mobile (Beta)", kind: "flag", default: 0, verified: true, note: "Also allows drafts and shows every section in mobile, as Apricot does." },
   {
@@ -358,16 +391,41 @@ export function toRequestSections(sections: DSection[]): AlphaSection[] {
 }
 
 /**
+ * The rules as the server gets them: sections by name (form_data gives sections new GUIDs). Rules that point
+ * at a field or section the design no longer has are left out; `liveRules` says which.
+ */
+export function toRequestRules(design: Pick<Design, "sections" | "rules">): AlphaRule[] {
+  const names = new Map(design.sections.map((s) => [s.id, s.name]));
+  return liveRules(design).live.map((r) => ({
+    name: r.name,
+    ...(r.logic ? { logic: r.logic } : {}),
+    conditions: r.conditions.map((c) => ({ field: c.field, op: c.op, ...(c.not ? { not: true } : {}), ...(c.value !== undefined && c.value !== "" ? { value: c.value } : {}) })),
+    actions: r.actions.map((a) => (a.section !== undefined ? { section: names.get(a.section)!, action: a.action } : { field: a.field!, action: a.action })),
+  }));
+}
+
+/** The design's rules split by whether every field and section they name is still on the form. */
+export function liveRules(design: Pick<Design, "sections" | "rules">): { live: DRule[]; broken: DRule[] } {
+  const guids = new Set(design.sections.flatMap((s) => s.rows.flat().map((f) => f.guid)));
+  const ids = new Set(design.sections.map((s) => s.id));
+  const ok = (r: DRule) => r.conditions.every((c) => guids.has(c.field)) && r.actions.every((a) => (a.section !== undefined ? ids.has(a.section) : guids.has(a.field ?? "")));
+  const rules = design.rules ?? [];
+  return { live: rules.filter(ok), broken: rules.filter((r) => !ok(r)) };
+}
+
+/**
  * The same sections with a new GUID for every field, and the settings that point at a field (calculation
  * inputs, Auto Populate's Link) pointing at the new GUID. A saved form can be created in Apricot again
  * and again, so each form gets fields of its own.
  */
-export function withNewGuids(sections: AlphaSection[], formProps?: Record<string, string | number>): { sections: AlphaSection[]; formProps?: Record<string, string | number> } {
+export function withNewGuids(sections: AlphaSection[], formProps?: Record<string, string | number>, rules?: AlphaRule[]): { sections: AlphaSection[]; formProps?: Record<string, string | number>; rules?: AlphaRule[] } {
   const map = new Map<string, string>();
   for (const s of sections) for (const f of s.fields) if (f.guid) map.set(f.guid, newGuid());
   const name = formProps?.record_name_field_guid;
+  const to = (g: string | undefined) => (g && map.has(g) ? map.get(g)! : g);
   return {
     formProps: formProps && { ...formProps, ...(typeof name === "string" && map.has(name) ? { record_name_field_guid: map.get(name)! } : {}) },
+    ...(rules ? { rules: rules.map((r) => ({ ...r, conditions: r.conditions.map((c) => ({ ...c, field: to(c.field)! })), actions: r.actions.map((a) => (a.field ? { ...a, field: to(a.field) } : a)) })) } : {}),
     sections: sections.map((s) => ({
     ...s,
     fields: s.fields.map((f) => ({

@@ -25,9 +25,11 @@ import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
 import {
   CALC_INPUTS, calcSlots, canDrop, copyField, isCalcInput, defaultSettings, FIELD_TYPES, findField, hasOptions, holdsValue, LOOKUP_PARTS, MAX_COLUMNS, newField, newId, noRequiredParts, optionStyle, place, REF_TYPES, removeField, startOptions,
   publishChecklist, toRequestSections, typeName, canDuplicate, type ChecklistItem, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
-  updateField, withNewGuids, isTier2, type Design, type FormSettingDef, type DField, type Drop, type DSection,
+  updateField, withNewGuids, isTier2, liveRules, toRequestRules, type Design, type DRule, type FormSettingDef, type DField, type Drop, type DSection,
 } from "./layout";
-import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormDesign, FormSummary } from "../../../shared/types";
+import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, AlphaRule, Connection, FormDesign, FormSummary } from "../../../shared/types";
+import { ruleIssues } from "../../../formkit/rules";
+import { FormLogic, rulesUsing, shownByRules } from "./FormLogic";
 
 /** Lists read live from the connection: null while loading. */
 interface OrgLists {
@@ -103,12 +105,14 @@ const CatalogContext = createContext<AlphaCatalog | null>(null);
 const LabelsContext = createContext<Map<string, string>>(new Map());
 /** The form is Tier 2: some types can't have a duplicate check. */
 const Tier2Context = createContext(false);
+/** Fields (by GUID) and sections (by id) a rule shows: they start hidden. */
+const ShownContext = createContext<Set<string>>(new Set());
 
 const firstDesign = (): Design => ({ name: "", parentId: 0, sections: [{ id: newId("s"), name: "Main", rows: [] }] });
 /** A saved design, with anything missing filled in. */
 const readDesign = (d: unknown): Design => {
   const x = (d ?? {}) as Partial<Design>;
-  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {}, tier2: x.tier2 ?? (x.parentId ?? 0) > 0 };
+  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {}, tier2: x.tier2 ?? (x.parentId ?? 0) > 0, ...(x.rules?.length ? { rules: x.rules } : {}) };
 };
 
 /** Undo and redo. Typing into one box counts as one change until you pause. */
@@ -282,6 +286,11 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
 
   const sections = design.sections;
   const setSections = (next: DSection[], typingKey?: string) => commit({ ...design, sections: next }, typingKey);
+  const rules = design.rules ?? [];
+  const setRules = (next: DRule[], typingKey?: string) => commit({ ...design, rules: next.length ? next : undefined }, typingKey);
+  const issues = useMemo(() => ruleIssues(design.rules, sections), [design.rules, sections]);
+  const shown = useMemo(() => shownByRules(design.rules), [design.rules]);
+  const toLogic = () => document.getElementById("form-logic")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const selectedField = selected?.kind === "field" ? findField(sections, selected.id) : null;
   const selectedSection = selected?.kind === "section" ? sections.find((s) => s.id === selected.id) ?? null : null;
 
@@ -623,6 +632,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       return !f ? "The Record Name Field is no longer on the form. Pick another in the form's settings." : !f.required ? `${f.label} is the Record Name Field, so it must be required.` : false;
     })(),
     ...checklist.items.map((i) => (i.key === "duplicate" && i.level === "error" ? `${i.message} Untick Duplicate check on some fields.` : `${i.message} ${checklistHint[i.key]}`)),
+    ...issues.flatMap((list, i) => (list.length ? [`Form logic, ${rules[i]!.name.trim() || `rule ${i + 1}`}: ${list.join(" ")} Finish or remove the rule under Form logic.`] : [])),
   ].filter(Boolean) as string[];
 
   // The chip in your hand. Its box and motion are set every frame by the drag loop, not by React.
@@ -653,6 +663,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
     <CatalogContext.Provider value={catalog}>
     <LabelsContext.Provider value={new Map(sections.flatMap((x) => x.rows.flat().map((g) => [g.guid, g.label] as [string, string])))}>
     <Tier2Context.Provider value={isTier2(design)}>
+    <ShownContext.Provider value={shown}>
     <div className="animate-fade-up">
       {/* Top bar */}
       <div className="flex items-center gap-3 mb-4 min-w-0">
@@ -729,7 +740,9 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
             <div className="text-sm text-stone-600 mb-1 whitespace-pre-line">{design.formProps.description}</div>
           )}
           <div className="text-xs text-stone-500 mb-5">
-            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : design.tier2 ? "Tier 2, parent form not picked yet" : "Tier 1"} · {plural(allFields.length, "field")}
+            {design.parentId ? `Tier 2 under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : design.tier2 ? "Tier 2, parent form not picked yet" : "Tier 1"} · {plural(allFields.length, "field")} ·{" "}
+            <button className="text-brand-700 hover:underline cursor-pointer" onClick={toLogic}>Form logic{rules.length ? ` (${rules.length})` : ""}</button>
+            {issues.some((x) => x.length) && <span className="text-amber-700"> · a rule isn't finished</span>}
           </div>
           {autosave.saved && autosave.saved.connectionId && autosave.saved.connectionId !== connection.id && (
             <div className="mb-5 -mt-2">
@@ -774,6 +787,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
                       </span>
                     )}
                     <span className="text-xs text-stone-400">{plural(s.rows.flat().filter((f) => f.id !== slotId || !live?.fromPalette).length, "field")}</span>
+                    {shown.has(s.id) && <span className="text-[10px] rounded bg-violet-50 text-violet-700 px-1" title="Starts hidden. A rule under Form logic shows it.">Shown by a rule</span>}
                     <div className="ml-auto flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                       <IconButton label="Move section up" disabled={si === 0} onClick={() => moveSection(s.id, -1)}><ArrowUp className="size-3.5" /></IconButton>
                       <IconButton label="Move section down" disabled={si === view.length - 1} onClick={() => moveSection(s.id, 1)}><ArrowDown className="size-3.5" /></IconButton>
@@ -832,6 +846,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
             <Button variant="secondary" size="sm" className="whitespace-nowrap shrink-0" icon={<Plus className="size-4" />} onClick={addSection}>Add a section</Button>
             <span className="text-xs text-stone-500">The System Fields section (Record ID, dates, users, programs) is added at the end.</span>
           </div>
+          <FormLogic rules={rules} sections={sections} issues={issues} onChange={setRules} onFocus={() => setSelected(null)} />
         </main>
 
         {/* Properties */}
@@ -854,6 +869,8 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
               connectionId={connection.id}
               org={org}
               queries={catalog.queries}
+              rules={rulesUsing(design.rules, selectedField.field.guid)}
+              onShowRules={toLogic}
             />
           ) : selectedSection ? (
             <div className="p-4 space-y-4">
@@ -936,7 +953,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       {sending && (
         <SendWindow
           connection={connection}
-          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(toSend), formProps: design.formProps }}
+          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(toSend), formProps: design.formProps, ...(liveRules(design).live.length ? { rules: toRequestRules(design) } : {}) }}
           problems={problems}
           changes={checklist.changes.map((c) => c.message)}
           parentName={forms.find((f) => f.id === design.parentId)?.name}
@@ -950,6 +967,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       )}
       {learning && <LearnWindow onClose={() => setLearning(false)} onLearned={(c) => setLearned(c)} />}
     </div>
+    </ShownContext.Provider>
     </Tier2Context.Provider>
     </LabelsContext.Provider>
     </CatalogContext.Provider>
@@ -973,6 +991,7 @@ const PanelTitle = ({ children }: { children: React.ReactNode }) => <div classNa
 
 function CardBody({ field: f, name }: { field: DField; name?: React.ReactNode }) {
   const tier2 = useContext(Tier2Context);
+  const shown = useContext(ShownContext);
   return (
     <>
       {f.type !== 27 && f.type !== 28 && (
@@ -981,6 +1000,7 @@ function CardBody({ field: f, name }: { field: DField; name?: React.ReactNode })
           {f.required && <span className="text-red-600">*</span>}
           {f.duplicate && canDuplicate(f.type, tier2) && <span className="text-[10px] rounded bg-sky-50 text-sky-700 px-1">Duplicate check</span>}
           {f.settings.hidden && <span className="text-[10px] rounded bg-stone-100 text-stone-500 px-1">Hidden</span>}
+          {shown.has(f.guid) && <span className="text-[10px] rounded bg-violet-50 text-violet-700 px-1 whitespace-nowrap" title="Starts hidden. A rule under Form logic shows it.">Shown by a rule</span>}
         </div>
       )}
       <Preview field={f} />
@@ -1298,6 +1318,8 @@ function FieldProperties({
   connectionId,
   org,
   queries,
+  rules,
+  onShowRules,
 }: {
   field: DField;
   defs?: AlphaPropDef[];
@@ -1312,6 +1334,9 @@ function FieldProperties({
   connectionId: string;
   org: OrgLists;
   queries?: Record<string, { value: string; label: string }[]>;
+  /** The names of the rules that test or change this field. */
+  rules: string[];
+  onShowRules: () => void;
 }) {
   const holds = holdsValue(f.type);
   const tier2 = useContext(Tier2Context);
@@ -1400,6 +1425,12 @@ function FieldProperties({
             <div className="text-xs text-stone-500 truncate">{where}</div>
           </div>
         </div>
+        {rules.length > 0 && (
+          <div className="text-xs text-stone-600">
+            In form logic: {rules.join(", ")}.{" "}
+            <button className="text-brand-700 hover:underline cursor-pointer" onClick={onShowRules}>See the rules</button>
+          </div>
+        )}
         <dl className="space-y-3 text-sm">
           <Fact label={f.type === 27 || f.type === 28 ? "Text" : "Label"} labelWidth="3.5rem">
             {f.type === 28 ? (
@@ -1856,7 +1887,7 @@ function SendWindow({
   parentName,
 }: {
   connection: Connection;
-  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number> };
+  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number>; rules?: AlphaRule[] };
   problems: string[];
   /** Settings turned on for Apricot's publish checklist, in the form as it's sent. */
   changes: string[];
@@ -1867,7 +1898,7 @@ function SendWindow({
   // New field GUIDs for each form made, so a saved form can be created again (or in another
   // organization). They stay the same while the design doesn't change, so a made script stays valid.
   const designed = JSON.stringify(asDesigned);
-  const request = useMemo(() => ({ ...asDesigned, ...withNewGuids(asDesigned.sections, asDesigned.formProps) }), [designed]);
+  const request = useMemo(() => ({ ...asDesigned, ...withNewGuids(asDesigned.sections, asDesigned.formProps, asDesigned.rules) }), [designed]);
   const [way, setWay] = useState<"tab" | "cookie">("tab");
   const [publish, setPublish] = useState(true);
   const [minimal, setMinimal] = useState(false);

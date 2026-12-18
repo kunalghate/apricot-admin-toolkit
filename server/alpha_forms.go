@@ -46,6 +46,8 @@ type AlphaFormRequest struct {
 	Minimal bool `json:"minimal"`
 	// Form-level settings (the designer's Form Properties), by their form_data name. See alphaFormProps.
 	FormProps map[string]any `json:"formProps,omitempty"`
+	// Form logic rules: fields by GUID, sections by name. Any rule turns form logic on.
+	Rules []AlphaRule `json:"rules,omitempty"`
 }
 
 type AlphaStep struct {
@@ -383,6 +385,7 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 				return finish("A call failed: " + err.Error())
 			}
 		}
+		kinds := map[string]string{} // each field's kind for form logic, from its panel
 		for _, f := range def.Fields {
 			_, panel, _, err := d.do("Add "+alphaFieldTypes[f.Type]+": "+f.Label, "POST", fmt.Sprintf("/formdesign/addfield/field_type/%d/field_id/%d/tier2/%s", f.Type, f.Index, url.PathEscape(tier2)), url.Values{"guid": {f.GUID}})
 			if err != nil {
@@ -395,6 +398,11 @@ func createFormAlpha(c *ApricotClient, req AlphaFormRequest) (AlphaFormResult, e
 				names = append(names, p["type"].(string))
 			}
 			d.note(fmt.Sprintf("%d properties: %s", len(props), strings.Join(names, ", ")), true)
+			kinds[f.GUID] = conditionType(panel)
+		}
+		// Each rule's test must be one Apricot offers for the field's kind. Checked before the draft is saved.
+		if wrong := ruleKindProblems(def.FormData, kinds); len(wrong) > 0 {
+			return finish("The draft wasn't saved. " + strings.Join(wrong, " ") + " Change or remove the rule.")
 		}
 	}
 	body, _ := json.Marshal(def.FormData)
@@ -487,6 +495,9 @@ func alphaDefinition(c *ApricotClient, req AlphaFormRequest) (AlphaDefinition, e
 	}
 	fd, matches := buildFormData(name, "", req.ParentID, parentGUID, sortOrder, sections)
 	if err := applyFormProps(fd, req.FormProps, req.ParentID > 0, matches); err != nil {
+		return AlphaDefinition{}, err
+	}
+	if err := applyRules(fd, req.Rules); err != nil {
 		return AlphaDefinition{}, err
 	}
 	return AlphaDefinition{FormData: fd, FormGUID: fd["guid"].(string), Fields: matches, ParentID: req.ParentID}, nil

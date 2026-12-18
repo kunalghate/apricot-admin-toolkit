@@ -4,7 +4,8 @@
 //   needs   something only the user can answer (unknown options, which Tier 1 form): ask, then fix.
 //   warning the spec was adjusted or something needs a step in Apricot afterwards: tell the user.
 // A script is made only when there are no errors and nothing is needed.
-import { CALC_INPUTS, canDuplicate, defaultSettings, FORM_SETTINGS, MAX_COLUMNS, noRequiredParts, publishChecklist, RECORD_NAME_TYPES, REF_TYPES, type Design, type DField, type DSection } from "../web/pages/alpha/layout";
+import { CALC_INPUTS, canDuplicate, defaultSettings, FORM_SETTINGS, MAX_COLUMNS, noRequiredParts, publishChecklist, RECORD_NAME_TYPES, REF_TYPES, type Design, type DField, type DRule, type DRuleAction, type DRuleCondition, type DSection } from "../web/pages/alpha/layout";
+import { actionWord, cmpOf, own, FIELD_ACTION, findAction, findOp, joinLogic, normalizeLogic, opsFor, optionPairs, RULE_KIND, SECTION_ACTION, time24, type OpDef } from "./rules";
 import { findType, holdsValue, loose, nearTypes, optionStyle, ORG_SETTINGS, typeInfo, typeSettings } from "./fieldtypes";
 import type { Spec, SpecField, SpecForm, SpecOption } from "./spec";
 import type { AlphaFieldSettings, AlphaPropDef } from "../shared/types";
@@ -76,6 +77,24 @@ const FIELD_KEYS: Record<string, keyof SpecField> = {
   settings: "settings", properties: "settings", props: "settings",
   source: "source", note: "note", notes: "note",
 };
+
+const RULE_KEYS: Record<string, string> = {
+  name: "name", title: "name", label: "name",
+  when: "when", if: "when", conditions: "when", condition: "when", criteria: "when",
+  then: "then", do: "then", actions: "then", action: "then", effects: "then",
+  match: "match", combine: "match", join: "match",
+  logic: "logic", conditionlogic: "logic", conditionstatement: "logic", expression: "logic",
+  note: "note", notes: "note", description: "note", source: "note",
+};
+const CONDITION_KEYS: Record<string, string> = {
+  field: "field", question: "field", ref: "field", label: "field",
+  op: "op", operator: "op", comparison: "op", test: "op",
+  value: "value", values: "value", answer: "value", answers: "value",
+  is: "is", equals: "is", isnot: "isNot", not: "isNot", anyof: "anyOf", in: "anyOf", oneof: "anyOf", noneof: "noneOf", notin: "noneOf",
+};
+const ACTION_KEYS: Record<string, string> = { action: "action", do: "action", verb: "action", type: "action", field: "field", fields: "field", section: "section", sections: "section" };
+const CHOICE_KINDS = ["select", "multi", "masked"];
+const secure = (f: DField) => f.props.secure_field === 1 || f.props.secure_field === "1";
 
 const COMMON: Record<string, keyof AlphaFieldSettings> = {
   searchable: "searchable", quickview: "quickView", hidden: "hidden", readonly: "readOnly", clearoncopy: "clearOnCopy",
@@ -500,6 +519,262 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
         }
       }
     }
+    // Form logic rules.
+    const rules: DRule[] = [];
+    if (form.rules !== undefined && form.rules !== null) {
+      if (!Array.isArray(form.rules)) add("error", `${fp}.rules`, "Rules must be a list.", 'Write "rules": [ { "when": [ … ], "then": [ … ] } ].', name);
+      else {
+        const rulePaths: string[] = [];
+        form.rules.forEach((r: unknown, ri: number) => {
+          const rule = makeRule(r, `${fp}.rules[${ri}]`, ri);
+          if (rule) {
+            rules.push(rule);
+            rulePaths.push(`${fp}.rules[${ri}]`);
+          }
+        });
+        // Rules without a name are named after what they do first: "Show Branch".
+        const key = (n: string) => n.replace(/\s+/g, " ").trim().toLowerCase();
+        const seen = new Set<string>();
+        rules.forEach((r, i) => {
+          if (!r.name) return;
+          if (seen.has(key(r.name))) add("error", `${rulePaths[i]}.name`, `Two rules are named "${r.name}".`, "Give each rule its own name.", name);
+          seen.add(key(r.name));
+        });
+        for (const r of rules) {
+          if (r.name) continue;
+          const a = r.actions[0]!;
+          const word = actionWord(a.action, a.section !== undefined);
+          const what = a.section !== undefined ? sections.find((s) => s.id === a.section)!.name : sections.flatMap((s) => s.rows.flat()).find((f) => f.guid === a.field)!.label;
+          const base = `${word[0]!.toUpperCase()}${word.slice(1)} ${what}`;
+          let n = base;
+          for (let k = 2; seen.has(key(n)); k++) n = `${base} (${k})`;
+          r.name = n;
+          seen.add(key(n));
+        }
+      }
+    }
+
+    function ruleRef(ref: string, path: string, rname: string): DField | undefined {
+      const hits = refs.get(loose(ref)) ?? [];
+      if (hits.length === 1) return hits[0];
+      if (hits.length > 1) add("error", path, `Rule "${rname}": more than one field is called "${ref}".`, 'Give one of them a "ref" and use that.', name);
+      else add("error", path, `Rule "${rname}": no field on this form is called "${ref}".`, "Use the label or ref of a field on the same form.", name);
+      return undefined;
+    }
+
+    function makeRule(raw: unknown, rp: string, ri: number): DRule | null {
+      if (!isObj(raw)) {
+        add("error", rp, 'Each rule must be an object with "when" and "then".', undefined, name);
+        return null;
+      }
+      const r: Partial<Record<string, unknown>> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        const key = own(RULE_KEYS, loose(k));
+        if (key) {
+          if (r[key] === undefined) r[key] = v;
+        } else add("warning", `${rp}.${k}`, `"${k}" isn't a rule key, so it's ignored.`, "Rule keys: name, when, match, logic, then.", name);
+      }
+      const rname = str(r.name) || `Rule ${ri + 1}`;
+      let ok = true;
+      const conds = Array.isArray(r.when) ? r.when : isObj(r.when) ? [r.when] : [];
+      if (!conds.length) {
+        add("error", `${rp}.when`, `Rule "${rname}" has no conditions.`, 'Add "when": [ { "field": "<field>", "op": "equals", "value": "<answer>" } ].', name);
+        ok = false;
+      }
+      const acts = Array.isArray(r.then) ? r.then : isObj(r.then) ? [r.then] : [];
+      if (!acts.length) {
+        add("error", `${rp}.then`, `Rule "${rname}" does nothing.`, 'Add "then": [ { "action": "show", "field": "<field>" } ].', name);
+        ok = false;
+      }
+      const conditions: DRuleCondition[] = [];
+      conds.forEach((c, ci) => {
+        const x = makeCondition(c, `${rp}.when[${ci}]`, rname);
+        if (x) conditions.push(x);
+        else ok = false;
+      });
+      const actions: DRuleAction[] = [];
+      acts.forEach((a, ai) => {
+        const x = makeActions(a, `${rp}.then[${ai}]`, rname);
+        if (x) actions.push(...x);
+        else ok = false;
+      });
+      const match = r.match === undefined ? "all" : loose(str(r.match));
+      if (!["all", "any", "and", "or"].includes(match)) {
+        add("error", `${rp}.match`, `Rule "${rname}": match must be "all" or "any".`, undefined, name);
+        ok = false;
+      }
+      let logic = joinLogic(conds.length, match === "any" || match === "or");
+      if (r.logic !== undefined && str(r.logic) !== "") {
+        const l = normalizeLogic(str(r.logic), conds.length);
+        if (l === null) {
+          add("error", `${rp}.logic`, `Rule "${rname}": the logic "${str(r.logic)}" isn't valid.`, `Number the conditions 1 to ${conds.length} in the order of "when", use each number, join them with "and" or "or", and use brackets when mixing the two: "1 and (2 or 3)".`, name);
+          ok = false;
+        } else logic = l;
+      }
+      if (!ok) return null;
+      return { name: str(r.name), logic, conditions, actions };
+    }
+
+    function makeCondition(raw: unknown, cp: string, rname: string): DRuleCondition | null {
+      if (!isObj(raw)) {
+        add("error", cp, `Rule "${rname}": each condition must be an object: { "field": …, "op": …, "value": … }.`, undefined, name);
+        return null;
+      }
+      const c: Partial<Record<string, unknown>> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        const key = own(CONDITION_KEYS, loose(k));
+        if (key) {
+          if (c[key] === undefined) c[key] = v;
+        } else add("warning", `${cp}.${k}`, `"${k}" isn't a condition key, so it's ignored.`, "Condition keys: field, op, value.", name);
+      }
+      let word = "", value: unknown;
+      if (c.op !== undefined) [word, value] = [str(c.op), c.value];
+      else if (c.is !== undefined) [word, value] = ["equals", c.is];
+      else if (c.isNot !== undefined) [word, value] = ["not equals", c.isNot];
+      else if (c.anyOf !== undefined) [word, value] = ["any of", c.anyOf];
+      else if (c.noneOf !== undefined) [word, value] = ["none of", c.noneOf];
+      const fref = str(c.field);
+      if (!fref) {
+        add("error", `${cp}.field`, `Rule "${rname}": a condition doesn't say which field it tests.`, 'Write { "field": "<label or ref>", "op": "equals", "value": "<answer>" }.', name);
+        return null;
+      }
+      const target = ruleRef(fref, `${cp}.field`, rname);
+      if (!target) return null;
+      const kind = own(RULE_KIND, String(target.type));
+      const tl = typeInfo(target.type)?.label ?? `type ${target.type}`;
+      if (!kind) {
+        add("error", `${cp}.field`, `Rule "${rname}": rules made here can't test a ${tl} field ("${target.label}").`, "Leave the rule out, and note on the field what shows it, to set up in Apricot.", name, target.label);
+        return null;
+      }
+      if (secure(target)) return add("error", `${cp}.field`, `Rule "${rname}": "${target.label}" is a secure field. Apricot doesn't allow secure fields in form logic.`, undefined, name, target.label), null;
+      if (!word) {
+        add("error", `${cp}.op`, `Rule "${rname}": the condition on "${target.label}" has no "op".`, `Use one of: ${opsFor(kind).join(", ")}.`, name, target.label);
+        return null;
+      }
+      const o = findOp(word);
+      if (!o) {
+        add("error", `${cp}.op`, `Rule "${rname}": "${word}" isn't an operator.`, `Use one of: ${opsFor(kind).join(", ")}.`, name, target.label);
+        return null;
+      }
+      if (!o.kinds.includes(kind)) {
+        add("error", `${cp}.op`, `Rule "${rname}": a ${tl} field can't be tested with "${o.name}".`, `Use one of: ${opsFor(kind).join(", ")}.${kind === "date" ? " Rules made here compare dates only with today or a number of days; set other date rules in Apricot." : ""}`, name, target.label);
+        return null;
+      }
+      const v = conditionValue(o, kind, target, value, cp, rname);
+      if (v === null) return null;
+      return { field: target.guid, op: cmpOf(o, kind), ...(o.not ? { not: true } : {}), ...(v !== "" ? { value: v } : {}) };
+    }
+
+    function conditionValue(o: OpDef, kind: string, target: DField, raw: unknown, cp: string, rname: string): string | null {
+      const known = meta[target.id]?.unknownOptions === undefined;
+      const opts = optionPairs(target);
+      const fail = (message: string, fix?: string) => (add("error", `${cp}.value`, `Rule "${rname}": ${message}`, fix, name, target.label), null);
+      const choice = (x: unknown): string | null => {
+        const s = str(x);
+        const hit = opts.find((p) => p.label === s) ?? opts.find((p) => loose(p.label) === loose(s)) ?? (kind === "masked" ? opts.find((p) => p.value === s) : undefined);
+        if (hit) return hit.value;
+        if (!known) return s;
+        return fail(`"${target.label}" has no option "${s}".`, `Its options: ${opts.map((p) => `"${p.label}"`).join(", ")}.`);
+      };
+      const number = (x: unknown): string | null => (/^-?\d+(\.\d+)?$/.test(str(x)) ? str(x) : fail(`"${o.name}" needs a number, not ${JSON.stringify(x ?? null)}.`));
+      const clock = (x: unknown): string | null => time24(str(x)) ?? fail(`${JSON.stringify(x ?? null)} isn't a time.`, 'Write it like "14:30" or "2:30 PM".');
+      switch (o.value) {
+        case "none":
+          return "";
+        case "checked":
+          if (opts.length !== 1) return fail(`"checked" is for a single tick box. "${target.label}" has ${opts.length} options.`, 'Use "any of" with the options that count.');
+          return opts[0]!.value;
+        case "days": {
+          if (!/^\d+$/.test(str(raw)) || Number(str(raw)) < 1) return fail(`"${o.name}" needs a number of days, 1 or more.`);
+          return String(Number(str(raw)));
+        }
+        case "one": {
+          let x = raw;
+          if (Array.isArray(x)) {
+            if (x.length !== 1) return fail(`"${o.name}" takes one value.`, CHOICE_KINDS.includes(kind) ? 'Use "any of" for several.' : undefined);
+            x = x[0];
+          }
+          if (x === undefined || x === null || str(x) === "") return fail(`"${o.name}" needs a value.`, o.cmp === "=" ? 'Write "value", or use "is empty".' : 'Write "value".');
+          if (kind === "time") return clock(x);
+          if (o.cmp === "=" && CHOICE_KINDS.includes(kind)) return choice(x);
+          if (kind === "number" || kind === "masked") return number(x);
+          return str(x);
+        }
+        case "list": {
+          const list = Array.isArray(raw) ? raw : raw === undefined || raw === null || str(raw) === "" ? [] : [raw];
+          if (!list.length) return fail(`"${o.name}" needs a list of options.`, 'Write "value": [ "<option>", … ].');
+          const out: string[] = [];
+          for (const x of list) {
+            const v = choice(x);
+            if (v === null) return null;
+            if (!out.includes(v)) out.push(v);
+          }
+          return out.join("|");
+        }
+        case "two": {
+          const pair = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/\s*(?:\||\band\b|,)\s*/i) : [];
+          if (pair.length !== 2) return fail(`"${o.name}" needs two values: [low, high].`);
+          const a = kind === "time" ? clock(pair[0]) : number(pair[0]);
+          if (a === null) return null;
+          const b = kind === "time" ? clock(pair[1]) : number(pair[1]);
+          if (b === null) return null;
+          return `${a}|${b}`;
+        }
+      }
+    }
+
+    function makeActions(raw: unknown, ap: string, rname: string): DRuleAction[] | null {
+      const fail = (message: string, fix?: string) => (add("error", ap, `Rule "${rname}": ${message}`, fix, name), null);
+      if (!isObj(raw)) return fail('each action must be an object: { "action": "show", "field": … }.');
+      const names = (v: unknown) => (Array.isArray(v) ? v.map(str) : [str(v)]).filter(Boolean);
+      const hide = () => fail("Apricot's rules can't hide anything, only show. A field or section that a rule shows starts hidden.", 'Turn the rule round: "show" it when it should be seen.');
+      let word: string | undefined, targets: { on: "field" | "section" | "either"; name: string }[] = [];
+      const entries = Object.entries(raw);
+      const key = (k: string) => own(ACTION_KEYS, loose(k));
+      const actionV = entries.find(([k]) => key(k) === "action")?.[1];
+      if (actionV !== undefined) {
+        if (loose(str(actionV)) === "hide") return hide();
+        word = findAction(str(actionV));
+        if (!word) return fail(`"${str(actionV)}" isn't an action.`, "Use show, require, lock or highlight on a field; show, expand, scroll to, require or lock on a section.");
+        for (const [k, v] of entries) {
+          if (key(k) === "field") targets.push(...names(v).map((n) => ({ on: "field" as const, name: n })));
+          else if (key(k) === "section") targets.push(...names(v).map((n) => ({ on: "section" as const, name: n })));
+          else if (key(k) !== "action") add("warning", `${ap}.${k}`, `"${k}" isn't an action key, so it's ignored.`, "Action keys: action, field, section.", name);
+        }
+        if (!targets.length) return fail(`the action "${word}" doesn't say which field or section.`, `Write { "action": "${word}", "field": "<label or ref>" } or { "action": "${word}", "section": "<section name>" }.`);
+      } else {
+        const short = entries.find(([k]) => loose(k) === "hide" || findAction(k));
+        if (!short) return fail('an action has no "action".', 'Write { "action": "show", "field": "<label or ref>" }.');
+        if (loose(short[0]) === "hide") return hide();
+        word = findAction(short[0])!;
+        targets = names(short[1]).map((n) => ({ on: "either" as const, name: n }));
+        if (!targets.length) return fail(`the action "${word}" doesn't say which field or section.`);
+      }
+      const out: DRuleAction[] = [];
+      for (const t of targets) {
+        let field: DField | undefined, section: DSection | undefined;
+        if (t.on === "section" || (t.on === "either" && !refs.has(loose(t.name)))) {
+          section = sections.find((s) => loose(s.name) === loose(t.name));
+          if (!section) return fail(`no ${t.on === "either" ? "field or section" : "section"} on this form is called "${t.name}".`, t.on === "either" ? "Use the label or ref of a field, or the name of a section." : "Use a section's name.");
+        } else {
+          field = ruleRef(t.name, ap, rname);
+          if (!field) return null;
+        }
+        if (field) {
+          const action = own(FIELD_ACTION, word);
+          if (!action) return fail(`"${word}" works on sections, not fields.`, `Use show, require, lock or highlight on "${field.label}".`);
+          if (secure(field)) return fail(`"${field.label}" is a secure field. Apricot doesn't allow secure fields in form logic.`);
+          if (action === "unhide") field.settings.hidden = true;
+          out.push({ field: field.guid, action });
+        } else {
+          const action = own(SECTION_ACTION, word);
+          if (!action) return fail(`"${word}" works on fields, not sections.`, `Use show, expand, scroll to, require or lock on "${section!.name}".`);
+          out.push({ section: section!.id, action });
+        }
+      }
+      return out;
+    }
+
     if (tier === 2 && (formProps.can_copy === 1 || formProps.is_bulk === 1) && sections.some((s) => s.rows.flat().some((f) => f.duplicate))) {
       add("warning", fp, "A Tier 2 form that allows copies or batch records has no duplicate check, so Apricot turns it off.", undefined, name);
       for (const s of sections) for (const r of s.rows) for (const f of r) f.duplicate = false;
@@ -533,7 +808,7 @@ export function compile(input: unknown, opts: CompileOptions = {}): Compiled {
       name,
       tier,
       ...(parent ? { parent } : {}),
-      design: { name, parentId: parent && "id" in parent ? parent.id : 0, sections, ...(Object.keys(formProps).length ? { formProps } : {}), ...(tier === 2 ? { tier2: true } : {}) },
+      design: { name, parentId: parent && "id" in parent ? parent.id : 0, sections, ...(Object.keys(formProps).length ? { formProps } : {}), ...(tier === 2 ? { tier2: true } : {}), ...(rules.length ? { rules } : {}) },
       meta,
     });
   });
