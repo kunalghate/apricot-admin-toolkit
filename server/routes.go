@@ -209,6 +209,8 @@ const keySep = "\u001f"
 func routes(mux *http.ServeMux) {
 	loadRoutes(mux)
 	designRoutes(mux)
+	penelopeRoutes(mux)
+	penelopeRecordRoutes(mux)
 	mux.HandleFunc("GET /api/app", api(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		platform := runtime.GOOS
 		if platform == "windows" {

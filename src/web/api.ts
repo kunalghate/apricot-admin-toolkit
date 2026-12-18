@@ -1,6 +1,6 @@
 // Calls to the toolkit's local server. Never calls Apricot directly.
 import type {
-  AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep, FormDesign, FormDesignSummary,
+  AlphaCatalog, AlphaDefinition, AlphaFormRequest, AlphaFormResult, AlphaStep, FormDesign, FormDesignSummary, PenelopeDocStatus, PenelopeRecord, PenelopeRecordStatus, PenelopeStored, PenelopeTranslation,
   BrowseResult, CheckProblem, DownloadPlan, DownloadRequest, CheckSummary, Connection, FieldInfo, FileLocation, FileRef, FileServer, FormSummary,
   JobItemView, JobSetup, JobSpec, JobSummary, LoadMapping, LoadRequest, MatchBy, MatchResult, Place, RecordMatch, RowPreview, SheetInfo,
 } from "../shared/types";
@@ -20,9 +20,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new Error(`The toolkit stopped. This happens when the toolkit window is closed. Open Apricot Admin Toolkit ${where}, then refresh this page.`);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || `The request failed (error ${res.status}).`);
+  // The status goes with the error, so callers decide from it, never from the words.
+  if (!res.ok) throw Object.assign(new Error((data as { error?: string }).error || `The request failed (error ${res.status}).`), { status: res.status });
   return data as T;
 }
+
+/** The HTTP status of a failed call, when the server answered. */
+export const errorStatus = (e: unknown) => (e as { status?: number })?.status ?? 0;
 
 export interface ServerInput {
   name?: string;
@@ -116,6 +120,20 @@ export const api = {
   copyDesign: (id: string) => call<FormDesign>("POST", `/api/alpha/designs/${id}/copy`),
   removeDesign: (id: string) => call<{ ok: true }>("DELETE", `/api/alpha/designs/${id}`),
   designMade: (id: string, body: { connectionId: string; formId: number; formGuid: string }) => call<FormDesign>("POST", `/api/alpha/designs/${id}/made`, body),
+  // ALPHA: Penelope to Apricot form migration
+  penelopeSession: () => call<{ site: string; signedIn: boolean }>("GET", "/api/penelope/session"),
+  penelopeSignIn: (site: string, cookie: string) => call<{ site: string; signedIn: boolean; documents: number }>("PUT", "/api/penelope/session", { site, cookie }),
+  penelopeSignOut: () => call<{ ok: true }>("DELETE", "/api/penelope/session"),
+  penelopeDocuments: () => call<PenelopeDocStatus[]>("GET", "/api/penelope/documents"),
+  penelopeRead: (id: number) => call<PenelopeStored>("POST", `/api/penelope/documents/${id}/read`),
+  penelopeStored: (site: string, id: number) => call<PenelopeStored>("GET", `/api/penelope/documents/${id}?site=${encodeURIComponent(site)}`),
+  penelopeSaveTranslation: (site: string, id: number, translation: Omit<PenelopeTranslation, "translatedAt">) =>
+    call<PenelopeStored>("PUT", `/api/penelope/documents/${id}/translation`, { site, translation }),
+  penelopeDesignSource: (designId: string) => call<{ site: string; docId: number }>("GET", `/api/penelope/designs/${designId}`),
+  penelopeRecords: (site: string, connectionId: string) => call<PenelopeRecordStatus[]>("GET", `/api/penelope/records?site=${encodeURIComponent(site)}&connectionId=${encodeURIComponent(connectionId)}`),
+  penelopeReadRecord: (name: string) => call<PenelopeRecord>("POST", `/api/penelope/records/${encodeURIComponent(name)}/read`),
+  penelopeSetRecord: (name: string, body: { site: string; connectionId: string; designId?: string; formId?: number }) =>
+    call<PenelopeRecordStatus[]>("PUT", `/api/penelope/records/${encodeURIComponent(name)}`, body),
 
   // Downloading files from records
   downloadCheck: (cid: string, body: DownloadRequest) => call<{ id: string }>("POST", `/api/c/${cid}/downloads`, body),
