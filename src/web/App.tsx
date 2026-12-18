@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FilePlus2, History, Home, LayoutTemplate, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, FilePlus2, History, Home, LayoutTemplate, Paperclip, PlugZap, TriangleAlert } from "lucide-react";
 import { api } from "./api";
 import { cx, Spinner } from "./components/ui";
 import { ConnectionsPage, ConnectForm } from "./pages/Connections";
@@ -11,18 +11,25 @@ import { AttachFilesPage } from "./pages/attach/AttachFiles";
 import { RecordsPage } from "./pages/records/RecordsPage";
 import { CreateFormAlpha } from "./pages/alpha/CreateForm";
 import { FormsPage } from "./pages/alpha/FormsPage";
+import { PenelopePage } from "./pages/penelope/PenelopePage";
+import { PenelopeCanvas } from "./pages/penelope/PenelopeCanvas";
 import { RunsPage } from "./pages/jobs/JobsList";
 import { JobPage, type Reuse } from "./pages/jobs/JobPage";
 import type { Connection, JobSummary } from "../shared/types";
 
-export type Page = "home" | "attach" | "records" | "connections" | "runs" | "forms";
+export type Page = "home" | "attach" | "records" | "connections" | "runs" | "forms" | "penelope";
 /** Starting a job from an earlier one: "again" with new input, or "copy" to change its choices. */
 export type FromJob = { id: string; how: Reuse };
 /**
  * A form in the designer: a saved one (id) or a new one. n counts visits, so opening the designer
  * again starts it fresh, while a new form getting its ID once saved doesn't.
  */
-export type Route = { page: Page; from?: FromJob } | { page: "run"; id: string } | { page: "form"; id?: string; n: number };
+export type Route =
+  | { page: Page; from?: FromJob }
+  | { page: "run"; id: string }
+  | { page: "form"; id?: string; n: number }
+  /** A form made from a Penelope document, on the canvas. */
+  | { page: "penelopeForm"; id: string; n: number };
 
 let formVisits = 0;
 
@@ -37,7 +44,9 @@ function readRoute(): Route {
   const form = h.match(/^forms\/([\w-]+)$/);
   if (form) return { page: "form", id: form[1] === "new" ? undefined : form[1], n: ++formVisits };
   if (h === "alpha-form") return { page: "form", n: ++formVisits };
-  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "forms" ? h : "home" };
+  const pform = h.match(/^penelope\/forms\/([\w-]+)$/);
+  if (pform) return { page: "penelopeForm", id: pform[1]!, n: ++formVisits };
+  return { page: h === "attach" || h === "records" || h === "connections" || h === "runs" || h === "forms" || h === "penelope" ? h : "home" };
 }
 
 const safeGet = (k: string) => {
@@ -160,11 +169,12 @@ export function App() {
     { id: "attach", label: "Attach files", icon: Paperclip },
     { id: "records", label: "Create or update records", icon: FilePlus2 },
     { id: "forms", label: "Forms", icon: LayoutTemplate, alpha: true },
+    { id: "penelope", label: "Penelope migration", icon: ArrowRightLeft, alpha: true },
     { id: "runs", label: "Jobs", icon: History },
     { id: "connections", label: "Connections", icon: PlugZap },
   ];
   const running = runs.filter((r) => r.state === "running").length;
-  const navActive = (id: Page) => route.page === id || (id === "runs" && route.page === "run") || (id === "forms" && route.page === "form");
+  const navActive = (id: Page) => route.page === id || (id === "runs" && route.page === "run") || (id === "forms" && route.page === "form") || (id === "penelope" && route.page === "penelopeForm");
 
   return (
     <div className="h-full flex">
@@ -219,7 +229,7 @@ export function App() {
       </aside>
 
       <main className="flex-1 min-w-0 overflow-y-auto">
-        <div className={route.page === "form" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
+        <div className={route.page === "form" || route.page === "penelopeForm" ? "px-6 py-6" : "max-w-5xl mx-auto px-8 py-10"}>
           {route.page === "home" && <HomePage go={go} connection={active} runs={runs} />}
           {route.page === "attach" && <AttachFilesPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
           {route.page === "records" && <RecordsPage key={`${active.id}|${route.from?.id ?? ""}|${route.from?.how ?? ""}`} connection={active} from={route.from} onStarted={(id) => go(`runs/${id}`)} />}
@@ -237,6 +247,10 @@ export function App() {
               onBack={() => go("forms")}
               onOpen={(id) => go(`forms/${id}`)}
             />
+          )}
+          {route.page === "penelope" && <PenelopePage key={active.id} connection={active} openDesign={(id) => go(`penelope/forms/${id}`)} />}
+          {route.page === "penelopeForm" && (
+            <PenelopeCanvas key={`${active.id}|${route.n}`} connection={active} designId={route.id} onBack={() => go("penelope")} onOpen={(id) => go(`forms/${id}`)} />
           )}
           {route.page === "runs" && <RunsPage open={(id) => go(`runs/${id}`)} />}
           {route.page === "run" && (

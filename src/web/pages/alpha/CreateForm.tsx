@@ -13,12 +13,12 @@ import {
   AlignLeft, ArrowDown, ArrowUp, AtSign, Calculator, Calendar, CalendarClock, ChevronDown, CircleDot, Clock, Code, Copy, DollarSign, FileText, Files, FlaskConical,
   Globe, GraduationCap, Hash, History, Image as ImageIcon, Link2, ListChecks, ListOrdered, Lock, Mail, MapPin, PenLine, Paperclip, Phone, Plus, Redo2, Rocket,
   Shield, SlidersHorizontal, Sparkles, SquareCheck, Target, Trash2, Type, Undo2, User, UserPlus, Users, Wand2,
-  ChevronLeft, Check as CheckIcon, CloudOff, CopyPlus,
+  ChevronLeft, Check as CheckIcon, CloudOff, CopyPlus, StickyNote,
 } from "lucide-react";
 import { api } from "../../api";
 import { Badge, Button, Callout, Chip, cx, Fact, Input, OrgBadge, plural, Spinner } from "../../components/ui";
 import { Combobox } from "../../components/Combobox";
-import { Modal } from "../../components/Overlay";
+import { Modal, SidePanel } from "../../components/Overlay";
 import { useConfirm } from "../../components/Dialog";
 import { FromTab, FromToolkit, learnScript } from "./send";
 import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
@@ -140,12 +140,16 @@ type SaveState = "saved" | "waiting" | "saving" | "failed";
  * The designer for a new form (no designId) or a saved one. A new form is saved the first time it
  * changes; onSaved then gets its ID, for the page's address.
  */
-export function CreateFormAlpha({ connection, designId, onSaved, onBack, onOpen }: {
+export function CreateFormAlpha({ connection, designId, onSaved, onBack, onOpen, backLabel = "Forms", notes }: {
   connection: Connection;
   designId?: string;
   onSaved: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
+  /** Where the way back goes: the Forms page, or another module that opens the canvas. */
+  backLabel?: string;
+  /** Notes that came with the design (what a translation changed or left out), shown in a side panel. */
+  notes?: { title: string; items: string[] };
 }) {
   const [loaded, setLoaded] = useState<{ design: Design; saved: FormDesign | null } | null>(designId ? null : { design: firstDesign(), saved: null });
   const [error, setError] = useState<string | null>(null);
@@ -156,12 +160,12 @@ export function CreateFormAlpha({ connection, designId, onSaved, onBack, onOpen 
     return (
       <div className="max-w-xl mx-auto py-10 space-y-4">
         <Callout tone="red">{error}</Callout>
-        <Button variant="secondary" icon={<ChevronLeft className="size-4" />} onClick={onBack}>Forms</Button>
+        <Button variant="secondary" icon={<ChevronLeft className="size-4" />} onClick={onBack}>{backLabel}</Button>
       </div>
     );
   }
   if (!loaded) return <div className="py-16 grid place-items-center"><Spinner label="Opening the form…" /></div>;
-  return <Designer connection={connection} initial={loaded.design} initialSaved={loaded.saved} onSaved={onSaved} onBack={onBack} onOpen={onOpen} />;
+  return <Designer connection={connection} initial={loaded.design} initialSaved={loaded.saved} onSaved={onSaved} onBack={onBack} onOpen={onOpen} backLabel={backLabel} notes={notes} />;
 }
 
 /** The last save of any designer, so the Forms page can wait for a save made on the way out. */
@@ -236,14 +240,17 @@ function useAutosave(design: Design, connectionId: string, initialSaved: FormDes
   return { saved, setSaved, state, retry: () => void flush(), saveNow };
 }
 
-function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }: {
+function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, backLabel, notes }: {
   connection: Connection;
   initial: Design;
   initialSaved: FormDesign | null;
   onSaved: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
+  backLabel: string;
+  notes?: { title: string; items: string[] };
 }) {
+  const [showNotes, setShowNotes] = useState(false);
   const { design, commit, undo, redo, canUndo, canRedo } = useHistory(initial);
   const autosave = useAutosave(design, connection.id, initialSaved, onSaved);
   const [copying, setCopying] = useState(false);
@@ -646,13 +653,18 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       {/* Top bar */}
       <div className="flex items-center gap-3 mb-4 min-w-0">
         <button onClick={onBack} className="flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900 cursor-pointer whitespace-nowrap">
-          <ChevronLeft className="size-4" /> Forms
+          <ChevronLeft className="size-4" /> {backLabel}
         </button>
         <span className="text-stone-300">/</span>
         <h1 className="text-xl font-semibold tracking-tight text-stone-900 truncate">{design.name.trim() || "New form"}</h1>
         <Badge tone="amber"><FlaskConical className="size-3" /> Alpha</Badge>
         <SaveStatus state={autosave.state} saved={!!autosave.saved} onRetry={autosave.retry} />
         <div className="ml-auto flex items-center gap-1 shrink-0">
+          {notes && notes.items.length > 0 && (
+            <Button variant="ghost" size="sm" icon={<StickyNote className="size-4" />} onClick={() => setShowNotes(true)} title={notes.title}>
+              Notes ({notes.items.length})
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -937,6 +949,18 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
         />
       )}
       {learning && <LearnWindow onClose={() => setLearning(false)} onLearned={(c) => setLearned(c)} />}
+      {showNotes && notes && (
+        <SidePanel title={notes.title} onClose={() => setShowNotes(false)}>
+          <ul className="space-y-3 text-sm text-stone-700 leading-relaxed">
+            {notes.items.map((n, i) => (
+              <li key={i} className="flex gap-2.5">
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-stone-400" />
+                <span>{n}</span>
+              </li>
+            ))}
+          </ul>
+        </SidePanel>
+      )}
     </div>
     </Tier2Context.Provider>
     </LabelsContext.Provider>

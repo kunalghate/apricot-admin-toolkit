@@ -115,6 +115,24 @@ var schema = []string{
 		connection_id TEXT NOT NULL, connection_name TEXT NOT NULL, environment TEXT NOT NULL,
 		form_id INTEGER NOT NULL, form_guid TEXT NOT NULL, at TEXT NOT NULL);
 	CREATE INDEX form_design_forms_design ON form_design_forms (design_id, at);`,
+	// Version 3: Penelope documents read for the form migration (penelope.go). data is the PenelopeDoc as
+	// JSON; translation is the page's PenelopeTranslation. penelope_designs says which saved designs
+	// came from a document, so the Forms page can leave them out.
+	`CREATE TABLE penelope_documents (
+		site TEXT NOT NULL, doc_id INTEGER NOT NULL, title TEXT NOT NULL, class TEXT NOT NULL DEFAULT '',
+		revision_id INTEGER NOT NULL, read_at TEXT NOT NULL, data TEXT NOT NULL, translation TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (site, doc_id));
+	CREATE TABLE penelope_designs (
+		design_id TEXT PRIMARY KEY, site TEXT NOT NULL, doc_id INTEGER NOT NULL, role TEXT NOT NULL);
+	CREATE INDEX penelope_designs_doc ON penelope_designs (site, doc_id);`,
+	// Version 4: Penelope's record types (penelope_records.go): the fields read (data, a PenelopeRecord), the
+	// Tier 1 design made from them, and per connection a form already in Apricot picked instead.
+	`CREATE TABLE penelope_records (
+		site TEXT NOT NULL, record TEXT NOT NULL, data TEXT NOT NULL, design_id TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (site, record));
+	CREATE TABLE penelope_record_forms (
+		site TEXT NOT NULL, record TEXT NOT NULL, connection_id TEXT NOT NULL, form_id INTEGER NOT NULL,
+		PRIMARY KEY (site, record, connection_id));`,
 }
 
 func migrateSchema(db *sql.DB) error {
