@@ -287,6 +287,22 @@ export function Editor({ initial }: { initial: unknown }) {
             </div>
           ))}
           <button className="addsection" onClick={() => change((s) => { s.forms[fi]!.sections.push({ name: `Section ${s.forms[fi]!.sections.length + 1}`, rows: [] }); })}>Add a section</button>
+          <div className="logic">
+            <h3>Form logic</h3>
+            {form.rules?.length ? (
+              <ul className="rules">
+                {form.rules.map((r, i) => (
+                  <li key={i}>
+                    <b>{r.name || `Rule ${i + 1}`}</b> {ruleWords(r)}
+                    <button className="link" onClick={() => change((s) => { const list = s.forms[fi]!.rules!; list.splice(i, 1); if (!list.length) delete s.forms[fi]!.rules; })}>Delete</button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">No rules. Ask Claude to add one, such as "show Branch when Veteran Status is Yes".</p>
+            )}
+            {!!form.rules?.length && <p className="muted small">Fields and sections a rule shows start hidden. To change a rule, ask Claude.</p>}
+          </div>
         </section>
 
         {sel && (
@@ -428,7 +444,7 @@ function hintFor(p: Problem, field?: SpecField): string {
   if (/^forms\[\d+\]\.name$/.test(tail)) return "Give each form its own name in the form's settings.";
   if (tail.endsWith(".recordName")) return "Pick another record name in the form's settings, or make the field required.";
   if (tail.endsWith(".inputs")) return "Pick the fields it reads in the field's settings.";
-  if (/\.rules(\[|$)/.test(tail)) return "Delete the rule under Form logic in the form's settings, or ask Claude to change it.";
+  if (/\.rules(\[|$)/.test(tail)) return "Delete the rule under Form logic, below the form, or ask Claude to change it.";
   return "";
 }
 
@@ -738,22 +754,6 @@ function FormPanel({ form, forms, index, problems, onChange, onRemove }: { form:
             </label>
           );
         })}
-      </details>
-      <details open>
-        <summary>Form logic</summary>
-        {form.rules?.length ? (
-          <ul className="rules">
-            {form.rules.map((r, i) => (
-              <li key={i}>
-                <b>{r.name || `Rule ${i + 1}`}</b> {ruleWords(r)}
-                <button className="link" onClick={() => onChange({ rules: form.rules!.length > 1 ? form.rules!.filter((_, j) => j !== i) : undefined })}>Delete</button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted small">No rules. Ask Claude to add one, such as "show Branch when Veteran Status is Yes".</p>
-        )}
-        {!!form.rules?.length && <p className="muted small">Fields and sections a rule shows start hidden.</p>}
       </details>
       {onRemove && <button className="danger" onClick={onRemove}>Delete this form</button>}
     </div>

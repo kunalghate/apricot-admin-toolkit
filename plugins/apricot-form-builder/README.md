@@ -5,6 +5,7 @@ a description, or a form read from another web system, and it:
 
 - maps every element to the closest Apricot field type and its settings, and says what changes;
 - keeps the sections and the fields side by side;
+- turns questions shown only for some answers into form logic rules;
 - asks once for what the source doesn't show, such as dropdown options it can't see;
 - makes an editor page where you can drag fields, change them and answer open questions;
 - makes a script you paste into the console of a signed-in Apricot tab. The script creates the forms,

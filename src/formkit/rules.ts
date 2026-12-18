@@ -241,7 +241,7 @@ export function time24(s: string): string | null {
     h = (h % 12) + (m[3].toLowerCase() === "p" ? 12 : 0);
   } else if (m[2] === undefined) return null;
   if (h > 23 || Number(min) > 59) return null;
-  return `${h}:${min}`;
+  return `${String(h).padStart(2, "0")}:${min}`;
 }
 
 export type SpecValue = string | number | (string | number)[];
@@ -290,5 +290,99 @@ export function describeRules(rules: DRule[] | undefined, sections: DSection[]):
         : `${actionWord(a.action, false)} ${fields.get(a.field ?? "")?.label ?? "(a field that's gone)"}`,
     );
     return `${r.name}: if ${logic} -> ${acts.join(", ")}`;
+  });
+}
+
+// ── The Forms page's rule builder ─────────────────────────────────────────
+
+/** A field Apricot keeps secret: never in form logic. */
+export const isSecure = (f: Pick<DField, "props">) => f.props?.secure_field === 1 || f.props?.secure_field === "1";
+
+/** The kind a rule can test this field as, or undefined when rules can't test it. */
+export const ruleKind = (f: Pick<DField, "type" | "props">): string | undefined => (isSecure(f) ? undefined : RULE_KIND[f.type]);
+
+/** The operators the rule builder offers for a kind: all but "checked", which "any of" with the one option does too. */
+export const builderOps = (kind: string) => OPS.filter((o) => o.kinds.includes(kind) && o.value !== "checked");
+
+const isNumber = (x: string) => /^-?\d+(\.\d+)?$/.test(x.trim());
+const isClock = (x: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.trim());
+
+/** What's missing or wrong in one condition, in words for people. null when it's ready. */
+export function conditionIssue(c: DRuleCondition, f: DField | undefined): string | null {
+  if (!c.field) return "pick a field.";
+  if (!f) return "its field is no longer on the form.";
+  if (isSecure(f)) return `${f.label} is a secure field. Apricot doesn't allow secure fields in form logic.`;
+  const kind = ruleKind(f);
+  if (!kind) return `rules can't test ${f.label} (this type of field).`;
+  if (!c.op) return "pick a test.";
+  const o = opOf(c, kind);
+  if (!o) return `${f.label} can't be tested that way. Pick another test.`;
+  const v = c.value ?? "";
+  const options = optionPairs(f).map((p) => p.value);
+  const gone = (x: string) => `${f.label} no longer has the option "${optionPairs(f).find((p) => p.value === x)?.label ?? x}".`;
+  switch (o.value) {
+    case "none":
+    case "checked":
+      return null;
+    case "days":
+      return /^\d+$/.test(v.trim()) && Number(v) >= 1 ? null : "enter a number of days, 1 or more.";
+    case "list": {
+      const picked = v.split("|").filter(Boolean);
+      if (!picked.length) return "pick at least one option.";
+      const missing = picked.find((x) => !options.includes(x));
+      return missing === undefined ? null : gone(missing);
+    }
+    case "two": {
+      const [a = "", b = ""] = v.split("|");
+      if (kind === "time") return isClock(a) && isClock(b) ? null : "enter both times.";
+      return isNumber(a) && isNumber(b) ? null : "enter both numbers.";
+    }
+    case "one": {
+      const choice = o.cmp === "=" && (kind === "select" || kind === "masked");
+      if (!v.trim()) return choice ? "pick an option." : kind === "time" ? "enter a time." : kind === "number" || kind === "masked" ? "enter a number." : "enter a value.";
+      if (choice) return options.includes(v) ? null : gone(v);
+      if (kind === "time") return isClock(v) ? null : "enter a time.";
+      if (kind === "number" || kind === "masked") return isNumber(v) ? null : "enter a number.";
+      return null;
+    }
+  }
+}
+
+/**
+ * What's missing or wrong in each rule, in words for people: one list per rule, empty when it's ready to go
+ * to Apricot. The Forms page shows these by the rule and won't send the form until they're fixed.
+ */
+export function ruleIssues(rules: DRule[] | undefined, sections: DSection[]): string[][] {
+  const fields = new Map(sections.flatMap((s) => s.rows.flat()).map((f) => [f.guid, f]));
+  const ids = new Set(sections.map((s) => s.id));
+  const names = (rules ?? []).map((r) => r.name.replace(/\s+/g, " ").trim().toLowerCase());
+  return (rules ?? []).map((r, ri) => {
+    const out: string[] = [];
+    const name = names[ri]!;
+    if (!name) out.push("Give the rule a name.");
+    else if (names.indexOf(name) !== ri) out.push(`Another rule is also named "${r.name.trim()}".`);
+    if (!r.conditions.length) out.push("Add a condition.");
+    r.conditions.forEach((c, ci) => {
+      const m = conditionIssue(c, fields.get(c.field));
+      if (m) out.push(`Condition ${ci + 1}: ${m}`);
+    });
+    const n = r.conditions.length;
+    if (n > 1 && r.logic && normalizeLogic(r.logic, n) === null)
+      out.push(`The combination "${r.logic}" doesn't work. Use each number from 1 to ${n} once, joined by "and" or "or", with brackets when you mix them: "1 and (2 or 3)".`);
+    if (!r.actions.length) out.push("Add what the rule does.");
+    r.actions.forEach((a, ai) => {
+      const at = `Action ${ai + 1}:`;
+      if (a.section !== undefined) {
+        if (!ids.has(a.section)) out.push(`${at} its section is no longer on the form.`);
+        else if (!SECTION_ACTIONS.includes(a.action)) out.push(`${at} pick what happens to the section.`);
+      } else if (!a.field) out.push(`${at} pick a field or section.`);
+      else {
+        const f = fields.get(a.field);
+        if (!f) out.push(`${at} its field is no longer on the form.`);
+        else if (isSecure(f)) out.push(`${at} ${f.label} is a secure field. Apricot doesn't allow secure fields in form logic.`);
+        else if (!FIELD_ACTIONS.includes(a.action)) out.push(`${at} pick what happens to ${f.label}.`);
+      }
+    });
+    return out;
   });
 }

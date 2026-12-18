@@ -383,7 +383,7 @@ func time24(s string) (string, bool) {
 	if h > 23 || mn > 59 {
 		return "", false
 	}
-	return fmt.Sprintf("%d:%s", h, min), true
+	return fmt.Sprintf("%02d:%s", h, min), true
 }
 
 var numberRe = regexp.MustCompile(`^-?\d+(\.\d+)?$`)

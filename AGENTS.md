@@ -152,7 +152,9 @@ calls, because there is no form API. Facts verified against the live designer:
   needs `form_logic_enabled: 1`. A condition is a `comparison` plus `inverse` (the "not"), with the stored value
   ("in" lists joined by `|`, between as `a|b`, times as 24-hour `HH:MM`). Each field's `addfield` panel says its
   `condition_type`, which decides the comparisons the designer offers (`COMPARISONS`); the scripts check this before
-  saving. There is no "hide" action, so a field or section a rule shows is sent hidden. Code: `src/formkit/rules.ts`
+  saving. There is no "hide" action, so a field or section a rule shows is sent hidden. The Forms page builds
+  rules in `FormLogic.tsx` (under the sections; `ruleIssues` in `rules.ts` says what's unfinished, and the form
+  isn't sent until every rule is ready). Code: `src/formkit/rules.ts`
   and `server/formkit/rules.go` (operators, kinds, logic), the "Form logic rules" block in `compile.ts` /
   `compile_rules.go`, and `applyRules` (`formdata.ts` / `formdata.go`). Left out for now: Set Value, Use Lookup List,
   conditions on another form's fields, dates compared with a fixed date, importing rules from Apricot. Still to
@@ -211,7 +213,7 @@ job. Build new tools from these parts instead of copying a tool's own code. If a
 | Buttons, cards, badges, `Fact` (labeled line), `Chip`, `Callout`, `PageHeader`, `Steps` | `src/web/components/ui.tsx` | Every screen |
 | `DataTable` (TanStack Table) | `components/DataTable.tsx` | Any list or table: sorting, filters, search, paging; `mode="server"` for big lists |
 | `Combobox` | `components/Combobox.tsx` | Every dropdown (searchable). Don't use a plain `<select>` in new screens |
-| `SidePanel`, `Modal` | `components/Overlay.tsx` | Details next to the work (side panel) or a choice to make (modal). Never add content at the bottom of a page |
+| `SidePanel`, `Modal` | `components/Overlay.tsx` | Details next to the work (side panel) or a choice to make (modal). Never add content at the bottom of a page. One exception: Form logic sits under a form's sections (Forms page canvas, skill editor page), because it's part of the form, as in Apricot's Form Designer |
 | `useConfirm` | `components/Dialog.tsx` | Confirmations |
 | `FormList` | `components/FormList.tsx` | Picking a form |
 | `LocationPicker`, `DestinationPicker` | `components/LocationPicker.tsx` | Picking where files are (folder, zip, SFTP/FTP, dropped files), or where to save them (folder, SFTP/FTP, ShareFile) |
