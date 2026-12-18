@@ -137,7 +137,7 @@ TOOL build spec.json --out <work folder>
 `--draft` saves drafts in Apricot without publishing. A Tier 2 form under a form made in the same run is
 made only when publishing. `build` makes:
 - `<name>-editor.html`: the editor page. The user reviews the forms, drags fields, changes settings,
-  answers open questions, and gets the script there (copy or download), as well as the design file for
+  adds and changes form logic rules, answers open questions, and gets the script there (copy or download), as well as the design file for
   the Apricot Admin Toolkit. Made even when questions are open.
 - `<name>-apricot-script.js`: the script for Apricot. Made only when nothing is open.
 - `<name>-designs.json`: the design file for the Apricot Admin Toolkit (Forms page, Open a design file).

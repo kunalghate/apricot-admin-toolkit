@@ -58,7 +58,23 @@ header .title{display:flex;flex-direction:column;line-height:1.25}header .status
 .dialog .primary.wide+button.link,.manual+button.link{display:block;margin:10px auto 0}button.link:disabled{color:#a8a29e;text-decoration:none;cursor:default}
 .steps{padding-left:18px;font-size:13px;color:#44403c}.steps li{margin:4px 0}
 details summary{cursor:pointer;font-weight:600;margin:10px 0 4px}
-.logic{margin-top:24px;background:#fff;border:1px solid #e7e5e4;border-radius:10px;padding:10px 14px}.logic h3{margin:0 0 4px;font-size:14px}.rules{list-style:none;padding:0;margin:4px 0;font-size:13px}.rules li{padding:6px 0;border-bottom:1px solid #e7e5e4;overflow-wrap:anywhere}.rules li .link{margin-left:6px}
+.logic{margin-top:24px;background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:12px 14px;scroll-margin-top:12px}.logichead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.logichead h3{margin:0;font-size:15px}.logichead button{margin-left:auto;font-size:13px;padding:3px 10px}
+.rule{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #e7e5e4;font-size:13px;cursor:pointer}.rule .what{flex:1;min-width:0;overflow-wrap:anywhere}.rule .btns{display:flex;gap:10px;white-space:nowrap}.rule:hover .what b{text-decoration:underline}
+.unfinished{color:#92400e;font-size:12px;margin-top:2px}
+.ruleedit{border:1px solid #c7d2fe;background:#f8f8ff;border-radius:10px;padding:8px 12px 12px;margin:8px 0;font-size:13px}.ruleedit>label{margin-top:4px}
+.ruleedit .lab{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#57534e;margin:12px 0 2px}
+.lrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0}.lrow input{width:auto;margin:0;min-width:0;font-size:13px;padding:4px 6px}
+.cond,.act{display:grid;gap:6px 8px;align-items:center;margin:6px 0}.cond{grid-template-columns:18px minmax(0,1.2fr) 150px minmax(0,1fr) 24px}.act{grid-template-columns:18px 200px minmax(0,1fr) 24px}
+.cond input,.cond select,.act select{width:100%;margin:0;min-width:0;font-size:13px;padding:4px 6px}
+.num{text-align:right;color:#78716c;font-size:12px}
+.x{border:0;background:none;padding:0;font-size:16px;color:#78716c}.x:hover{color:#b91c1c}
+.days,.two{display:flex;gap:6px;align-items:center;min-width:0}.days input{width:70px}.two input{flex:1}
+.chips,.cond .listtext{grid-column:2/5}.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{font-size:12px;padding:2px 9px;border-radius:99px}.chip.on{background:#1e1b4b;color:#fff;border-color:#1e1b4b}
+@media (max-width:599px){.cond{grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 24px}.cond>select:first-of-type{grid-column:2/4}.cond .x{grid-column:4;grid-row:1}.cond .test{grid-column:2}.cond .novalue{display:none}.chips,.cond .listtext{grid-column:2/4}.act{grid-template-columns:18px minmax(0,1fr) 24px}.act select:last-of-type{grid-column:2}}
+.seg{display:inline-flex;border:1px solid #d6d3d1;border-radius:8px;overflow:hidden;margin-left:auto}.seg button{border:0;border-radius:0;font-size:12px;padding:3px 10px}.seg button+button{border-left:1px solid #d6d3d1}.seg button.on{background:#1e1b4b;color:#fff}
+.lrow input.mono{font-family:ui-monospace,Menlo,Consolas,monospace;flex:0 1 220px}
+.ruleproblems{margin:8px 0;padding-left:24px}.ruleproblems li{margin:2px 0}
+.badge.violet{background:#ede9fe;color:#5b21b6}.sechead .badge{margin:0;white-space:nowrap}.formhead .warn{padding:1px 8px}
 .problems{list-style:none;padding:0;margin:4px 0}.problems li{padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px}.problems li:hover{background:#f5f5f4}
 .problems li.error b{color:#b91c1c}.problems li.needs b{color:#b45309}.problems li.warning b{color:#57534e}
 .page{max-width:760px;margin:40px auto;padding:0 20px}
