@@ -33,6 +33,10 @@ The toolkit runs on your own computer and opens in your web browser.
   Apricot API for this, so it uses the Form Designer's own calls and can stop working when Apricot changes.
   Try it in a test organization first.
 
+- **Penelope to Apricot form migration (Alpha).** Rebuild Penelope documents, custom ones included, as
+  Apricot forms. The toolkit reads the document templates with your signed-in Penelope session (it never
+  changes anything in Penelope), and each form opens on the Forms canvas to check before you create it.
+
 - **Build forms with Claude.** The [Apricot form builder](plugins/apricot-form-builder/README.md) is a
   Claude skill: give Claude a screenshot of a form in another system, or describe the form, and it makes
   the Apricot form (Tier 1 and Tier 2), with an editor page to change it and a script you paste into
