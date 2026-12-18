@@ -1,6 +1,6 @@
 {
   "name": "apricot-admin-toolkit",
-  "version": "0.12.0-beta.1",
+  "version": "0.12.0",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
