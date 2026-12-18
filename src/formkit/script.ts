@@ -10,6 +10,7 @@
 //   4. Shows a panel with the form IDs and a report to copy.
 import { creationOrder, type Compiled } from "./compile";
 import { definition, type Definition } from "./formdata";
+import { COMPARISONS } from "./rules";
 
 /**
  * Where a Tier 2 draft may open: Apricot's URLs take key/value pairs, as the save call's parent_id does.
@@ -225,6 +226,7 @@ for (let i = 0; i < D.forms.length; i++) {
   for (const s of fd.sections) for (const x of s.fields) byGuid[x.guid] = x;
   // Sections after the first take the designer's next free numbers: 1 and 2 (System Fields) come with the draft.
   for (const s of fd.sections.slice(1, -1)) await post(draft, "/formdesign/addsection", "state_id=" + draft.st + "&section_id=" + s.index_id);
+  const kindOf = {}; // condition_type by field GUID, from each field's panel
   for (const m of f.def.fields) {
     const props = Object.assign({}, m.props || {});
     const link = f.links.find((l) => l.index === m.index);
@@ -234,12 +236,22 @@ for (let i = 0; i < D.forms.length; i++) {
     const unknown = Object.keys(props).filter((k) => !read.some((p) => p.type === k) && !k.startsWith("calc_field") && k !== "linking_field_guid");
     if (unknown.length) say(m.label + ": this Apricot has no setting " + unknown.join(", ") + " on this field type. Sent anyway.");
     byGuid[m.guid].special_properties = applyProps(read, { ...m, props });
+    kindOf[m.guid] = (panelHtml.match(/condition_type\\s*=\\s*"([^"]*)"/) || [])[1] || "";
   }
+  // Each rule's test must be one Apricot offers for the field's kind. Checked before the form is saved.
+  const ruleKinds = {}, wrong = [];
+  for (const r of fd.rules || []) for (const c of r.rule_conditions) {
+    const m = f.def.fields.find((x) => x.guid === c.field_guid), k = kindOf[c.field_guid];
+    if (!m) continue;
+    ruleKinds[m.label] = k || "?";
+    if (k && COMPARISONS[k] && !COMPARISONS[k].includes(c.comparison)) wrong.push('Rule "' + r.name + '": Apricot has no "' + c.comparison + '" test for ' + m.label + ' (a field of kind ' + k + ').');
+  }
+  if (wrong.length) throw new Error(f.name + " wasn't saved. " + wrong.join(" ") + " Change or remove the rule, then make the script again.");
   const body = "form_data=" + encodeURIComponent(JSON.stringify(fd));
   const save = (kind) => "/formdesign/save/type/" + kind + "/state_id/" + draft.st + "/parent_id/" + pid + "/modify_template/false";
   const saved = await post(draft, save("save"), body);
   if (!/"status"\\s*:\\s*"success"/i.test(saved)) throw new Error(f.name + " wasn't saved: " + saved.slice(0, 200));
-  const entry = { name: f.name, tier: f.tier, stateId: draft.st, guid: fd.guid, parentId: pid || undefined, fields: f.def.fields.map((m) => ({ label: m.label, guid: m.guid })) };
+  const entry = { name: f.name, tier: f.tier, stateId: draft.st, guid: fd.guid, parentId: pid || undefined, fields: f.def.fields.map((m) => ({ label: m.label, guid: m.guid })), ...((fd.rules || []).length ? { rules: fd.rules.length, ruleFieldKinds: ruleKinds } : {}) };
   created.push(entry);
   if (D.publish) {
     const pub = await post(draft, save("publish"), body);
@@ -281,6 +293,7 @@ export function scriptTemplate(): string {
 (async () => {
 const D = /*__DATA__*/null;
 const DRAFT_PATHS = ${JSON.stringify(DRAFT_PATHS)};
+const COMPARISONS = ${JSON.stringify(COMPARISONS)};
 ${HELPERS}
 try {${BODY}
 } catch (e) {

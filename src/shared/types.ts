@@ -524,6 +524,17 @@ export interface AlphaFormRequest {
   minimal: boolean;
   /** Form-level settings (the designer's Form Properties), by form_data name. */
   formProps?: Record<string, string | number>;
+  /** Form logic rules. Fields by GUID, sections by name. Any rule turns form logic on. */
+  rules?: AlphaRule[];
+}
+
+/** A form logic rule as the server gets it (layout.ts DRule, with sections by name). formdata.ts applyRules. */
+export interface AlphaRule {
+  name: string;
+  /** "1 and (2 or 3)". Empty: all conditions. */
+  logic?: string;
+  conditions: { field: string; op: string; not?: boolean; value?: string }[];
+  actions: { field?: string; section?: string; action: string }[];
 }
 
 export interface AlphaStep {

@@ -35,8 +35,8 @@ function rng(seed: number) {
   };
 }
 
-const WEIRD: unknown[] = [null, true, false, 0, 1, -3, 2.5, "", "x", "yes", "no", "Dropdown", "Text", "Radio", "Link", "Name", "Date", "Tier 2", "10", [], {}, ["a", "b|2", "b"], { a: 1 }, "  ", "Option 1", "Select...", "Other", "1e3", "required", 3, 2, "Likert", "Calculation (+) Add", ["Yes"], "unknown", { name: "Client Profile" }];
-const KEYS = ["type", "options", "required", "label", "name", "parent", "tier", "settings", "duplicate", "calc", "inputs", "linkTo", "source", "width", "hidden", "recordName", "unknownOptions", "proposedOptions", "charLimit", "min", "max", "default", "note"];
+const WEIRD: unknown[] = ["equals", "any of", "between", ">=", "show", "Main", "1 and 2", "1 or (2 and 3)", [1, 5], "9:30", "within the last", "Open", "Yes", null, true, false, 0, 1, -3, 2.5, "", "x", "yes", "no", "Dropdown", "Text", "Radio", "Link", "Name", "Date", "Tier 2", "10", [], {}, ["a", "b|2", "b"], { a: 1 }, "  ", "Option 1", "Select...", "Other", "1e3", "required", 3, 2, "Likert", "Calculation (+) Add", ["Yes"], "unknown", { name: "Client Profile" }];
+const KEYS = ["type", "options", "required", "label", "name", "parent", "tier", "settings", "duplicate", "calc", "inputs", "linkTo", "source", "width", "hidden", "recordName", "unknownOptions", "proposedOptions", "charLimit", "min", "max", "default", "note", "rules", "when", "then", "op", "value", "field", "section", "action", "logic", "match", "show", "hide", "is"];
 
 /** A spec with 1 to 4 random changes: values deleted, replaced, copied or added. */
 function mutate(spec: unknown, r: () => number): unknown {
@@ -159,6 +159,12 @@ export function makeGolden() {
     const base = specs[Math.floor(r() * specs.length)]!;
     // No script data for these (it's most of the file's size): their reports and designs test enough.
     cases.push(specCase(`changed ${base.name} #${i}`, mutate(base.value, r), false));
+  }
+  // Rules have many ways to be written wrong: more changes to the specs that have them.
+  const ruled = specs.filter((s) => s.name.includes("rules"));
+  for (let i = 0; i < 120; i++) {
+    const base = ruled[Math.floor(r() * ruled.length)]!;
+    cases.push(specCase(`changed ${base.name} (rules) #${i}`, mutate(base.value, r), false));
   }
   return { note: "Made by skill/test/parity.ts. Don't edit by hand.", specs: cases, captures: capCases };
 }

@@ -1,9 +1,10 @@
 // The Form Designer's form_data for a design, built the same way as the toolkit's server does it
 // (alpha_forms.go: cleanSections, cleanOptions, buildFormData, applyFormProps). The skill's script needs
 // it without a server. tests/formkit-parity.test.ts and TestFormkitParity keep the two in step.
-import { FORM_SETTINGS, MAX_COLUMNS, RECORD_NAME_TYPES, TIER2_NO_DUPLICATE, toRequestSections, type Design } from "../web/pages/alpha/layout";
+import { FORM_SETTINGS, MAX_COLUMNS, RECORD_NAME_TYPES, TIER2_NO_DUPLICATE, toRequestRules, toRequestSections, type Design } from "../web/pages/alpha/layout";
 import { holdsValue, optionStyle } from "./fieldtypes";
-import type { AlphaFieldMatch, AlphaFormField, AlphaSection } from "../shared/types";
+import { COMPARISONS, FIELD_ACTIONS, normalizeLogic, SECTION_ACTIONS } from "./rules";
+import type { AlphaFieldMatch, AlphaFormField, AlphaRule, AlphaSection } from "../shared/types";
 
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const isFieldRef = (p: string) => p.startsWith("calc_field") || p === "linking_field_guid";
@@ -238,6 +239,69 @@ function systemFieldGuid(fd: Record<string, any>, name: string) {
   return sections.at(-1)?.fields.find((f: any) => f.label === label)?.guid ?? "";
 }
 
+const ANY_COMPARISON = new Set(Object.values(COMPARISONS).flat());
+
+/**
+ * applyRules: the form logic rules, as the designer's rule.js, rulecondition.js and ruleaction.js send them
+ * for a new form (index_id, not id). Conditions and actions are numbered across the whole form, as the
+ * designer's elements are. A field or section a rule shows starts hidden, and form logic is turned on.
+ */
+export function applyRules(fd: Record<string, any>, rules: AlphaRule[] | undefined) {
+  if (!rules?.length) return;
+  const sections: any[] = fd.sections ?? [];
+  const own = sections.slice(0, -1);
+  const fields = new Map<string, any>();
+  for (const s of own) for (const f of s.fields) fields.set(String(f.guid).toLowerCase(), f);
+  const byName = (n: string) => own.filter((s) => designerName(s.name) === designerName(n));
+  const names = new Set<string>();
+  let condN = 0, actN = 0;
+  fd.rules = rules.map((r, ri) => {
+    const name = (r.name ?? "").trim();
+    if (!name) throw new FormDataError("A rule has no name.");
+    if (names.has(designerName(name))) throw new FormDataError(`Two rules are named "${name}".`);
+    names.add(designerName(name));
+    if (!r.conditions?.length) throw new FormDataError(`Rule "${name}" has no conditions.`);
+    if (!r.actions?.length) throw new FormDataError(`Rule "${name}" does nothing.`);
+    const logic = normalizeLogic(r.logic || r.conditions.map((_, i) => String(i + 1)).join(" and "), r.conditions.length);
+    if (logic === null) throw new FormDataError(`Rule "${name}": the logic "${r.logic}" isn't valid.`);
+    const ruleId = String(ri + 1);
+    const field = (guid: string | undefined) => {
+      const f = fields.get(String(guid ?? "").toLowerCase());
+      if (!f) throw new FormDataError(`Rule "${name}" points at a field that isn't on the form.`);
+      if (f.special_properties?.some((p: any) => p.type === "secure_field" && isOne(p.value))) throw new FormDataError(`Rule "${name}": ${f.label} is a secure field. Apricot doesn't allow secure fields in form logic.`);
+      return f;
+    };
+    return {
+      index_id: ruleId, name, desc: "", show_on_palette: 1, condition_statement: logic, form_id: String(fd.id ?? ""), sort_order: ri + 1,
+      rule_conditions: r.conditions.map((c, ci) => {
+        const f = field(c.field);
+        if (!ANY_COMPARISON.has(c.op)) throw new FormDataError(`Rule "${name}": "${c.op}" isn't a comparison Apricot offers.`);
+        return { index_id: String(++condN), mouse_column: null, inverse: c.not ? 1 : 0, comparison: c.op, condition_value: c.value ?? "", field_guid: f.guid, type: "field", sort_order: ci + 1, rule_id: ruleId, form_id: String(fd.id ?? "") };
+      }),
+      rule_actions: r.actions.map((a, ai) => {
+        let type = "field", guid = "";
+        if (a.section !== undefined) {
+          const hits = byName(a.section);
+          if (hits.length !== 1) throw new FormDataError(`Rule "${name}" points at a section that isn't on the form.`);
+          if (!SECTION_ACTIONS.includes(a.action)) throw new FormDataError(`Rule "${name}": "${a.action}" isn't an action on a section.`);
+          [type, guid] = ["section", hits[0].guid];
+          if (a.action === "unhide") hits[0].is_hidden = 1;
+        } else {
+          const f = field(a.field);
+          if (!FIELD_ACTIONS.includes(a.action)) throw new FormDataError(`Rule "${name}": "${a.action}" isn't an action on a field.`);
+          guid = f.guid;
+          if (a.action === "unhide") f.is_hidden = 1;
+        }
+        return { index_id: String(++actN), rule_id: ruleId, type, item_guid: guid, mouse_column: null, item_action: a.action, sort_order: ai + 1, lookuplist_id: "", lookuplist_guid: "", field_value: "", set_value_field_id: null };
+      }),
+    };
+  });
+  fd.form_logic_enabled = 1;
+}
+
+/** How the Form Designer compares names (common.js getDuplicates). */
+const designerName = (s: string) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
 export function fieldByGuid(fd: Record<string, any>, guid: string): any {
   for (const s of fd.sections ?? []) for (const f of s.fields) if (f.guid === guid) return f;
 }
@@ -254,5 +318,6 @@ export function definition(design: Design, opts: { parentId?: number; parentGuid
   const sections = cleanSections(toRequestSections(design.sections), newGuid);
   const { formData, matches } = buildFormData(name, "", parentId, opts.parentGuid ?? "", opts.sortOrder ?? 0, sections, newGuid);
   applyFormProps(formData, design.formProps, parentId > 0 || !!design.tier2, matches);
+  applyRules(formData, toRequestRules(design));
   return { formData, formGuid: formData.guid, fields: matches, parentId };
 }

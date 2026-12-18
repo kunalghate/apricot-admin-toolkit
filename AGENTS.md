@@ -147,6 +147,17 @@ calls, because there is no form API. Facts verified against the live designer:
   Link on the form) and the copied field's `linked_field_guid`, `linked_field_id`, `linked_field_type_id`.
 - Every send gives each field a new GUID (`withNewGuids`), so one design can be created many times. A
   design's settings point at forms, users and programs of the connection it was designed with.
+- Form logic rules (from recordings of the designer, 2026-12-18; **not yet tried on a live form**): rules go in
+  `form_data.rules` with the normal save (`addrule`, `addcondition`, `addruleaction` only return HTML), and the form
+  needs `form_logic_enabled: 1`. A condition is a `comparison` plus `inverse` (the "not"), with the stored value
+  ("in" lists joined by `|`, between as `a|b`, times as 24-hour `HH:MM`). Each field's `addfield` panel says its
+  `condition_type`, which decides the comparisons the designer offers (`COMPARISONS`); the scripts check this before
+  saving. There is no "hide" action, so a field or section a rule shows is sent hidden. Code: `src/formkit/rules.ts`
+  and `server/formkit/rules.go` (operators, kinds, logic), the "Form logic rules" block in `compile.ts` /
+  `compile_rules.go`, and `applyRules` (`formdata.ts` / `formdata.go`). Left out for now: Set Value, Use Lookup List,
+  conditions on another form's fields, dates compared with a fixed date, importing rules from Apricot. Still to
+  check live: that rules survive publishing, that a section's `item_guid` is its form_data GUID, and the real
+  `condition_type` of each field type (the script's report lists them as `ruleFieldKinds`).
 - Publish checklist (the designer's `js/validation.js`, read 2026-12-16): the designer's Publish button refuses
   a form without a visible field that's both Required and Quick View; on Tier 1, without 1 to 10 duplicate
   check fields or a searchable field; with two fields (Labels excepted) or two sections of the same name

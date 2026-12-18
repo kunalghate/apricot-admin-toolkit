@@ -3411,7 +3411,7 @@
    "kind": "flag",
    "default": 0,
    "verified": true,
-   "note": "Turns form logic on. Add the rules in Apricot."
+   "note": "Turns form logic on. A form with rules has it on."
   },
   {
    "key": "allow_draft_records",

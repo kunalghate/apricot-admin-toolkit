@@ -25,9 +25,10 @@ import { BUILTIN_CATALOG, EXTRA_SETTINGS } from "./builtin-catalog";
 import {
   CALC_INPUTS, calcSlots, canDrop, copyField, isCalcInput, defaultSettings, FIELD_TYPES, findField, hasOptions, holdsValue, LOOKUP_PARTS, MAX_COLUMNS, newField, newId, noRequiredParts, optionStyle, place, REF_TYPES, removeField, startOptions,
   publishChecklist, toRequestSections, typeName, canDuplicate, type ChecklistItem, FORM_SETTINGS, RECORD_NAME_SYSTEM, RECORD_NAME_TYPES,
-  updateField, withNewGuids, isTier2, type Design, type FormSettingDef, type DField, type Drop, type DSection,
+  updateField, withNewGuids, isTier2, liveRules, toRequestRules, type Design, type DRule, type FormSettingDef, type DField, type Drop, type DSection,
 } from "./layout";
-import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, Connection, FormDesign, FormSummary } from "../../../shared/types";
+import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, AlphaRule, Connection, FormDesign, FormSummary } from "../../../shared/types";
+import { describeRules } from "../../../formkit/rules";
 
 /** Lists read live from the connection: null while loading. */
 interface OrgLists {
@@ -108,7 +109,7 @@ const firstDesign = (): Design => ({ name: "", parentId: 0, sections: [{ id: new
 /** A saved design, with anything missing filled in. */
 const readDesign = (d: unknown): Design => {
   const x = (d ?? {}) as Partial<Design>;
-  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {}, tier2: x.tier2 ?? (x.parentId ?? 0) > 0 };
+  return { name: x.name ?? "", parentId: x.parentId ?? 0, sections: x.sections?.length ? x.sections : firstDesign().sections, formProps: x.formProps ?? {}, tier2: x.tier2 ?? (x.parentId ?? 0) > 0, ...(x.rules?.length ? { rules: x.rules } : {}) };
 };
 
 /** Undo and redo. Typing into one box counts as one change until you pause. */
@@ -907,7 +908,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
                   </div>
                 )}
               </div>
-              <FormSettings design={design} fields={allFields} onChange={(formProps, typingKey) => commit({ ...design, formProps }, typingKey)} />
+              <FormSettings design={design} fields={allFields} onChange={(formProps, typingKey) => commit({ ...design, formProps }, typingKey)} onRules={(rules) => commit({ ...design, rules: rules.length ? rules : undefined })} />
               <MadeList saved={autosave.saved} connection={connection} />
               <div className="rounded-xl bg-stone-50 p-3 space-y-1.5 text-xs text-stone-600">
                 <div className="font-medium text-stone-700">Field settings</div>
@@ -936,7 +937,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen }
       {sending && (
         <SendWindow
           connection={connection}
-          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(toSend), formProps: design.formProps }}
+          request={{ name: design.name, parentId: design.parentId, sections: toRequestSections(toSend), formProps: design.formProps, ...(liveRules(design).live.length ? { rules: toRequestRules(design) } : {}) }}
           problems={problems}
           changes={checklist.changes.map((c) => c.message)}
           parentName={forms.find((f) => f.id === design.parentId)?.name}
@@ -1856,7 +1857,7 @@ function SendWindow({
   parentName,
 }: {
   connection: Connection;
-  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number> };
+  request: { name: string; parentId: number; sections: ReturnType<typeof toRequestSections>; formProps?: Record<string, string | number>; rules?: AlphaRule[] };
   problems: string[];
   /** Settings turned on for Apricot's publish checklist, in the form as it's sent. */
   changes: string[];
@@ -1867,7 +1868,7 @@ function SendWindow({
   // New field GUIDs for each form made, so a saved form can be created again (or in another
   // organization). They stay the same while the design doesn't change, so a made script stays valid.
   const designed = JSON.stringify(asDesigned);
-  const request = useMemo(() => ({ ...asDesigned, ...withNewGuids(asDesigned.sections, asDesigned.formProps) }), [designed]);
+  const request = useMemo(() => ({ ...asDesigned, ...withNewGuids(asDesigned.sections, asDesigned.formProps, asDesigned.rules) }), [designed]);
   const [way, setWay] = useState<"tab" | "cookie">("tab");
   const [publish, setPublish] = useState(true);
   const [minimal, setMinimal] = useState(false);
@@ -1972,7 +1973,29 @@ function MadeList({ saved, connection }: { saved: FormDesign | null; connection:
  * are kept. Settings that weren't seen in the panel (Tier 2 ones and a few others) come from the
  * designer's code and are marked as not tested.
  */
-function FormSettings({ design, fields, onChange }: { design: Design; fields: DField[]; onChange: (props: Record<string, string | number>, typingKey?: string) => void }) {
+/** The form's logic rules in plain words. They come from the form builder skill's design files; here they can only be removed. */
+function RulesGroup({ design, onRules }: { design: Design; onRules: (rules: DRule[]) => void }) {
+  const rules = design.rules ?? [];
+  if (!rules.length) return null;
+  const words = describeRules(rules, design.sections);
+  const { broken } = liveRules(design);
+  return (
+    <Group title="Form logic">
+      {rules.map((r, i) => (
+        <div key={i} className="flex items-start gap-2 text-sm">
+          <div className="flex-1 min-w-0 break-words">
+            {words[i]}
+            {broken.includes(r) && <div className="text-xs text-amber-700">Left out when the form is created: a field or section it names isn't on the form.</div>}
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => onRules(rules.filter((_, j) => j !== i))}>Remove</Button>
+        </div>
+      ))}
+      <div className="text-xs text-stone-500">The form is created with form logic on. Fields and sections a rule shows start hidden. Change rules in Apricot after the form is made.</div>
+    </Group>
+  );
+}
+
+function FormSettings({ design, fields, onChange, onRules }: { design: Design; fields: DField[]; onChange: (props: Record<string, string | number>, typingKey?: string) => void; onRules: (rules: DRule[]) => void }) {
   const props = design.formProps ?? {};
   const tier2 = isTier2(design);
   const value = (d: FormSettingDef) => props[d.key] ?? d.default;
@@ -2056,6 +2079,7 @@ function FormSettings({ design, fields, onChange }: { design: Design; fields: DF
           <div className="text-xs text-stone-500 mt-1">A field must be required to be offered here.</div>
         </div>
       </Group>
+      <RulesGroup design={design} onRules={onRules} />
       <Group title={tier2 ? "Tier 2 and more (not tested)" : "More (not tested)"} open={untested.some((d) => props[d.key] !== undefined)}>
         <div className="text-xs text-stone-500">These come from the Form Designer's code. Their labels in Apricot may differ.</div>
         {untested.map(control)}

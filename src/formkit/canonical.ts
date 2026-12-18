@@ -4,7 +4,8 @@
 import { CALC_INPUTS, defaultSettings, noRequiredParts } from "../web/pages/alpha/layout";
 import { optionStyle, typeInfo } from "./fieldtypes";
 import type { Compiled } from "./compile";
-import type { Spec, SpecField, SpecForm } from "./spec";
+import type { Spec, SpecField, SpecForm, SpecRule } from "./spec";
+import { actionWord, specCondition } from "./rules";
 
 export function canonical(c: Compiled): Spec {
   return {
@@ -24,6 +25,8 @@ export function canonical(c: Compiled): Spec {
       delete fp.description;
       delete fp.record_name_field_guid;
       if (Object.keys(fp).length) out.settings = fp;
+      // Fields a rule shows are hidden by the rule, not by a setting: deleting the rule makes them visible again.
+      const shown = new Set((f.design.rules ?? []).flatMap((r) => r.actions.filter((a) => a.action === "unhide" && a.field).map((a) => a.field!)));
       out.sections = f.design.sections.map((s) => ({
         name: s.name,
         rows: s.rows.map((r) =>
@@ -59,7 +62,7 @@ export function canonical(c: Compiled): Spec {
             for (const [k, v] of Object.entries(noReq)) if (props[k] === v && !d.required) delete props[k];
             const st = defaultSettings(d.type);
             const settings: Record<string, unknown> = { ...props };
-            for (const k of Object.keys(st) as (keyof typeof st)[]) if (d.settings[k] !== st[k]) settings[k] = d.settings[k];
+            for (const k of Object.keys(st) as (keyof typeof st)[]) if (d.settings[k] !== st[k] && !(k === "hidden" && shown.has(d.guid))) settings[k] = d.settings[k];
             if (Object.keys(settings).length) x.settings = settings;
             if (m.source) x.source = m.source;
             if (m.note) x.note = m.note;
@@ -67,6 +70,19 @@ export function canonical(c: Compiled): Spec {
           }),
         ),
       }));
+      if (f.design.rules?.length) {
+        const secName = new Map(f.design.sections.map((s) => [s.id, s.name]));
+        out.rules = f.design.rules.map((r): SpecRule => {
+          const n = r.conditions.length;
+          const all = Array.from({ length: n }, (_, i) => String(i + 1));
+          return {
+            name: r.name,
+            when: r.conditions.map((c) => ({ field: refOf(c.field), ...specCondition(c, byGuid.get(c.field)) })),
+            ...(n > 1 && r.logic === all.join(" or ") ? { match: "any" as const } : r.logic && r.logic !== all.join(" and ") ? { logic: r.logic } : {}),
+            then: r.actions.map((a) => (a.section !== undefined ? { action: actionWord(a.action, true), section: secName.get(a.section) ?? a.section } : { action: actionWord(a.action, false), field: refOf(a.field ?? "") })),
+          };
+        });
+      }
       return out;
     }),
   };

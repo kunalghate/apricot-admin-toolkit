@@ -111,7 +111,7 @@ Other formulas (if/then, averages, lookups): leave a Numeric or Decimal field an
 | Fields side by side | One row (up to 9 fields) |
 | A table you add rows to (household members, income sources, medications) | A Tier 2 form under the main form, one record per row |
 | A repeating group ("Add another contact") | A Tier 2 form |
-| Questions shown only for some answers | Keep the fields. Note: "Show only when <field> is <answer>: set up with form logic in Apricot". Set the form setting "Enable Form Logic": true |
+| Questions shown only for some answers | Keep the fields and add a rule that shows them (`references/rules.md`). If a rule can't express it, note: "Show only when <field> is <answer>: set up with form logic in Apricot" |
 | Read-only or computed value from the system (case ID, created date) | Leave it out: Apricot has Record ID, created and modified dates in System Fields |
 | Hidden fields | Leave them out unless the user wants them; then `"settings": { "hidden": true }` |
 | Required marker (`*`, "required", bold label) | `"required": true` |

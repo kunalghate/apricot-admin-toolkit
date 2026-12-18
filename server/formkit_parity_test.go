@@ -21,6 +21,7 @@ type formkitRequest struct {
 	SortOrder  int            `json:"sortOrder"`
 	FormProps  map[string]any `json:"formProps"`
 	Sections   []AlphaSection `json:"sections"`
+	Rules      []AlphaRule    `json:"rules"`
 }
 
 var anyGUID = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
@@ -60,6 +61,9 @@ func TestFormkitParity(t *testing.T) {
 		}
 		fd, matches := buildFormData(r.Name, "", r.ParentID, r.ParentGUID, r.SortOrder, sections)
 		if err := applyFormProps(fd, r.FormProps, r.ParentID > 0, matches); err != nil {
+			t.Fatal(err)
+		}
+		if err := applyRules(fd, r.Rules); err != nil {
 			t.Fatal(err)
 		}
 		out = append(out, map[string]any{"formData": fd, "fields": matches})

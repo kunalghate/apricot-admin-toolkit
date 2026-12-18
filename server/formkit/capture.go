@@ -244,7 +244,7 @@ func FromCapture(cap Capture, formName string) *Obj {
 				notes = append(notes, note)
 			}
 			if f.HiddenNow {
-				notes = append(notes, "Hidden in the source until another answer shows it. Add a form logic rule in Apricot for this.")
+				notes = append(notes, "Hidden in the source until another answer shows it. Add a rule that shows it.")
 			}
 			sf.note = strings.Join(notes, " ")
 			if (f.Control == "select" || f.Control == "radio" || f.Control == "checkbox") && typ != "User List" {

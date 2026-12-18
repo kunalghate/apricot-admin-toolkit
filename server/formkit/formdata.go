@@ -660,3 +660,142 @@ func BuildFormData(name, stateID string, parentID int, parentGUID string, sortOr
 		"rules":    []any{},
 	}, matches
 }
+
+// ApplyRules puts the form logic rules into form_data, as the designer's rule.js, rulecondition.js and
+// ruleaction.js send them for a new form (formdata.ts applyRules). Conditions and actions are numbered across
+// the whole form. A field or section a rule shows starts hidden, and form logic is turned on.
+func ApplyRules(fd map[string]any, rules []Rule) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	secs, _ := fd["sections"].([]any)
+	own := []map[string]any{}
+	for i, s := range secs {
+		if m, ok := s.(map[string]any); ok && i < len(secs)-1 {
+			own = append(own, m)
+		}
+	}
+	fields := map[string]map[string]any{}
+	for _, s := range own {
+		fl, _ := s["fields"].([]any)
+		for _, f := range fl {
+			if m, ok := f.(map[string]any); ok {
+				fields[strings.ToLower(Stringify(m["guid"]))] = m
+			}
+		}
+	}
+	anyComparison := map[string]bool{}
+	for _, list := range Comparisons {
+		for _, c := range list {
+			anyComparison[c] = true
+		}
+	}
+	formID := Stringify(fd["id"])
+	names := map[string]bool{}
+	condN, actN := 0, 0
+	out := []any{}
+	for ri, r := range rules {
+		name := strings.TrimSpace(r.Name)
+		if name == "" {
+			return fail("A rule has no name.")
+		}
+		if names[designerName(name)] {
+			return fail(fmt.Sprintf("Two rules are named \"%s\".", name))
+		}
+		names[designerName(name)] = true
+		if len(r.Conditions) == 0 {
+			return fail(fmt.Sprintf("Rule \"%s\" has no conditions.", name))
+		}
+		if len(r.Actions) == 0 {
+			return fail(fmt.Sprintf("Rule \"%s\" does nothing.", name))
+		}
+		logicIn := r.Logic
+		if logicIn == "" {
+			logicIn = joinLogic(len(r.Conditions), false)
+		}
+		logic, ok := NormalizeLogic(logicIn, len(r.Conditions))
+		if !ok {
+			return fail(fmt.Sprintf("Rule \"%s\": the logic \"%s\" isn't valid.", name, r.Logic))
+		}
+		ruleID := strconv.Itoa(ri + 1)
+		field := func(guid string) (map[string]any, error) {
+			f := fields[strings.ToLower(guid)]
+			if f == nil {
+				return nil, fail(fmt.Sprintf("Rule \"%s\" points at a field that isn't on the form.", name))
+			}
+			if props, ok := f["special_properties"].([]map[string]any); ok {
+				for _, p := range props {
+					if p["type"] == "secure_field" && IsOne(p["value"]) {
+						return nil, fail(fmt.Sprintf("Rule \"%s\": %s is a secure field. Apricot doesn't allow secure fields in form logic.", name, Stringify(f["label"])))
+					}
+				}
+			}
+			return f, nil
+		}
+		conds := []any{}
+		for ci, c := range r.Conditions {
+			f, err := field(c.Field)
+			if err != nil {
+				return err
+			}
+			if !anyComparison[c.Op] {
+				return fail(fmt.Sprintf("Rule \"%s\": \"%s\" isn't a comparison Apricot offers.", name, c.Op))
+			}
+			condN++
+			inverse := 0
+			if c.Not {
+				inverse = 1
+			}
+			conds = append(conds, map[string]any{
+				"index_id": strconv.Itoa(condN), "mouse_column": nil, "inverse": inverse, "comparison": c.Op, "condition_value": c.Value,
+				"field_guid": f["guid"], "type": "field", "sort_order": ci + 1, "rule_id": ruleID, "form_id": formID,
+			})
+		}
+		acts := []any{}
+		for ai, a := range r.Actions {
+			typ, guid := "field", ""
+			if a.Section != "" {
+				hits := []map[string]any{}
+				for _, s := range own {
+					if designerName(Stringify(s["name"])) == designerName(a.Section) {
+						hits = append(hits, s)
+					}
+				}
+				if len(hits) != 1 {
+					return fail(fmt.Sprintf("Rule \"%s\" points at a section that isn't on the form.", name))
+				}
+				if !hasStr(SectionActions, a.Action) {
+					return fail(fmt.Sprintf("Rule \"%s\": \"%s\" isn't an action on a section.", name, a.Action))
+				}
+				typ, guid = "section", Stringify(hits[0]["guid"])
+				if a.Action == "unhide" {
+					hits[0]["is_hidden"] = 1
+				}
+			} else {
+				f, err := field(a.Field)
+				if err != nil {
+					return err
+				}
+				if !hasStr(FieldActions, a.Action) {
+					return fail(fmt.Sprintf("Rule \"%s\": \"%s\" isn't an action on a field.", name, a.Action))
+				}
+				guid = Stringify(f["guid"])
+				if a.Action == "unhide" {
+					f["is_hidden"] = 1
+				}
+			}
+			actN++
+			acts = append(acts, map[string]any{
+				"index_id": strconv.Itoa(actN), "rule_id": ruleID, "type": typ, "item_guid": guid, "mouse_column": nil, "item_action": a.Action,
+				"sort_order": ai + 1, "lookuplist_id": "", "lookuplist_guid": "", "field_value": "", "set_value_field_id": nil,
+			})
+		}
+		out = append(out, map[string]any{
+			"index_id": ruleID, "name": name, "desc": "", "show_on_palette": 1, "condition_statement": logic, "form_id": formID, "sort_order": ri + 1,
+			"rule_conditions": conds, "rule_actions": acts,
+		})
+	}
+	fd["rules"] = out
+	fd["form_logic_enabled"] = 1
+	return nil
+}

@@ -1,0 +1,39 @@
+{
+  "forms": [
+    {
+      "name": "Rule mistakes",
+      "sections": [
+        {
+          "name": "Main",
+          "fields": [
+            { "label": "Client Name", "type": "Name", "required": true, "duplicate": true },
+            { "label": "Status", "type": "Dropdown", "options": ["Open", "Closed"] },
+            { "label": "Start Date", "type": "Date" },
+            { "label": "Count", "type": "Numeric" },
+            { "label": "Case Manager", "type": "User List" },
+            { "label": "SSN", "type": "Text", "settings": { "secure_field": true } },
+            { "label": "Reason", "type": "Text" },
+            { "label": "Agree", "type": "Checkbox", "options": ["A", "B"] }
+          ]
+        },
+        { "name": "Closing", "fields": [ { "label": "Closed Reason", "type": "Text" } ] }
+      ],
+      "rules": [
+        { "name": "Hide reason", "when": [ { "field": "Status", "is": "Open" } ], "then": [ { "hide": "Reason" } ] },
+        { "name": "Bad op", "when": [ { "field": "Status", "op": "sounds like", "value": "Open" } ], "then": [ { "show": "Reason" } ] },
+        { "name": "Date compare", "when": [ { "field": "Start Date", "op": "after", "value": "2026-01-01" } ], "then": [ { "show": "Reason" } ] },
+        { "name": "No option", "when": [ { "field": "Status", "op": "equals", "value": "Pending" } ], "then": [ { "show": "Reason" } ] },
+        { "name": "Bad logic", "when": [ { "field": "Count", "op": "greater than", "value": 3 }, { "field": "Count", "op": "less than", "value": "ten" } ], "logic": "1 and 2 or 3", "then": [ { "show": "Reason" } ] },
+        { "name": "User test", "when": [ { "field": "Case Manager", "op": "is not empty" } ], "then": [ { "show": "Reason" } ] },
+        { "name": "Secure", "when": [ { "field": "SSN", "op": "is empty" } ], "then": [ { "show": "Reason" } ] },
+        { "name": "Bad logic", "when": [ { "field": "Agree", "op": "checked" } ], "then": [ { "action": "expand", "field": "Reason" } ] },
+        { "name": "Missing bits", "when": [ { "field": "Nope", "op": "equals", "value": "x" }, { "op": "is empty" }, "Status = Open" ], "then": [] },
+        { "name": "Wrong targets", "when": [ { "field": "Count", "op": "between", "value": [1] }, { "field": "Start Date", "op": "within the last", "value": "a week" } ], "then": [ { "action": "highlight", "section": "Closing" }, { "action": "show" }, { "do": "explode", "field": "Reason" }, { "show": "Nowhere" } ] },
+        { "name": "Duplicate", "when": [ { "field": "Status", "is": ["Open", "Closed"], "colour": "red" } ], "then": [ { "action": "show", "field": "Closed Reason", "why": "x" } ], "match": "some", "priority": 1 },
+        { "name": "Duplicate", "when": [ { "field": "Status", "op": "any of" } ], "then": [ { "show": "Closing" } ] },
+        "Show reason when open",
+        { "when": { "field": "Status", "op": "equals", "value": "Closed" }, "then": { "show": "Closing" } }
+      ]
+    }
+  ]
+}

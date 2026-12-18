@@ -1,6 +1,7 @@
 // Plain-text views of a compiled spec, for the chat: an outline of the forms, and the problems.
 import { creationOrder, type Compiled, type Problem } from "./compile";
 import { optionStyle, typeInfo } from "./fieldtypes";
+import { describeRules } from "./rules";
 
 export function outline(c: Compiled): string {
   const lines: string[] = [];
@@ -29,6 +30,11 @@ export function outline(c: Compiled): string {
         });
         lines.push(`    ${String(ri + 1).padStart(2)}. ${cells.join("  |  ")}`);
       });
+    }
+    const rules = describeRules(f.design.rules, f.design.sections);
+    if (rules.length) {
+      lines.push("  Rules (form logic)");
+      for (const r of rules) lines.push(`    - ${r}`);
     }
     lines.push("");
   }

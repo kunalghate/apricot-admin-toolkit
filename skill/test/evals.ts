@@ -146,7 +146,9 @@ const CASES: Case[] = [
       if (find(c, /case manager/i)?.type === 22 && !openOptions(c, /case manager/i)) out.push("case manager options invented");
       expectType(out, c, /income/i, [14, 13], "income");
       expectType(out, c, /household size/i, [2], "household size");
-      if (!find(c, /number of evictions/i)) out.push("the hidden conditional field was dropped");
+      const evictions = find(c, /number of evictions/i);
+      if (!evictions) out.push("the hidden conditional field was dropped");
+      else if (!c.forms.some((f) => f.design.rules?.some((r) => r.actions.some((a) => a.action === "unhide" && a.field === evictions.guid)))) out.push("no rule shows the conditional field");
       if (all(c).some((f) => /^save$/i.test(f.label))) out.push("a Save button became a field");
       if (all(c).some((f) => /^select/i.test(f.options?.[0] ?? ""))) out.push("a placeholder option was kept");
       return out;

@@ -773,7 +773,7 @@ In a form's `"settings"`, by key or label. `description` and `recordName` are fo
 | `use_linked_search` | Allow Search by Linked Forms | flag | `1` |  |
 | `can_copy` | Allow Copies | flag | `0` |  |
 | `is_reporting_data_source` | Enable In Apricot Results Reporting | flag | `0` |  |
-| `form_logic_enabled` | Enable Form Logic | flag | `0` | Turns form logic on. Add the rules in Apricot. |
+| `form_logic_enabled` | Enable Form Logic | flag | `0` | Turns form logic on. A form with rules has it on. |
 | `allow_draft_records` | Allow Drafts | flag | `0` |  |
 | `is_visible_in_mobile` | Visible in Mobile (Beta) | flag | `0` | Also allows drafts and shows every section in mobile, as Apricot does. |
 | `program_assignment_type` | Program Assignment Type | choice: `0` User selects program assignment, `1` Assign records to form's associated programs, `2` Assign records to user's active programs | `0` |  |

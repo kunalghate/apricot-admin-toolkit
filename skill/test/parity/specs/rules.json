@@ -1,0 +1,33 @@
+{
+  "forms": [
+    {
+      "name": "Client Profile",
+      "recordName": "Client Name",
+      "sections": [
+        {
+          "name": "About the client",
+          "rows": [
+            [ { "label": "Client Name", "type": "Name", "required": true, "duplicate": true }, { "label": "Date of Birth", "type": "Date", "required": true, "duplicate": true } ],
+            [ { "label": "Veteran Status", "type": "Radio Button", "options": ["No", "Yes", "Client doesn't know", "Client prefers not to answer", "Data not collected"] } ],
+            [ { "label": "Year Entered Military Service", "type": "Numeric", "min": 1900, "max": 2100 }, { "label": "Year Separated", "type": "Numeric" } ],
+            [ { "label": "Household Size", "type": "Numeric" }, { "label": "Monthly Income", "type": "Currency" } ],
+            [ { "label": "Income Sources", "type": "Checkbox", "options": ["Earned income", "Unemployment", "SSI", "SSDI", "Other"] }, { "label": "Other Income Source", "type": "Text" } ],
+            [ { "label": "Risk", "type": "Masked Dropdown", "options": ["Low|1", "Medium|2", "High|3"] }, { "label": "Visit Time", "type": "Time" } ],
+            [ { "label": "Last Contact", "type": "Date" }, { "label": "Consent", "type": "Checkbox", "options": ["I agree"] } ],
+            [ { "label": "Email", "type": "Email" }, { "label": "Notes", "type": "Multi-Line" } ]
+          ]
+        },
+        { "name": "Military Service", "fields": [ { "label": "Branch", "type": "Dropdown", "options": ["Army", "Navy", "Air Force", "Marines", "Coast Guard", "Space Force"] }, { "label": "Discharge Status", "type": "Dropdown", "options": "unknown" } ] },
+        { "name": "Follow-up", "fields": [ { "label": "Follow-up Notes", "type": "Multi-Line" } ] }
+      ],
+      "rules": [
+        { "name": "Military details", "when": [ { "field": "Veteran Status", "op": "equals", "value": "Yes" } ], "then": [ { "action": "show", "field": "Year Entered Military Service" }, { "action": "show", "field": "Year Separated" }, { "action": "show", "section": "Military Service" } ] },
+        { "when": [ { "field": "Income Sources", "op": "any of", "value": ["Other"] } ], "then": [ { "show": "Other Income Source" }, { "require": "Other Income Source" } ] },
+        { "name": "Big household or low income", "when": [ { "field": "Household Size", "op": ">=", "value": 5 }, { "field": "Monthly Income", "op": "less than", "value": "1500" }, { "field": "Risk", "op": "any of", "value": ["High", "2"] } ], "logic": "1 OR (2 and 3)", "then": [ { "action": "highlight", "field": "Monthly Income" }, { "action": "expand", "section": "Follow-up" } ] },
+        { "name": "Office hours", "when": [ { "field": "Visit Time", "op": "between", "value": ["9am", "5:30 PM"] }, { "field": "Last Contact", "op": "within the last", "value": 30 } ], "match": "any", "then": [ { "action": "lock", "field": "Notes" } ] },
+        { "name": "Consent given", "when": [ { "field": "Consent", "op": "checked" }, { "field": "Email", "op": "is not empty" }, { "field": "Notes", "op": "contains", "value": "urgent" } ], "then": [ { "action": "scroll to", "section": "Follow-up" }, { "action": "require", "section": "Follow-up" } ] },
+        { "name": "Not a veteran", "when": [ { "field": "Veteran Status", "isNot": "yes" }, { "field": "Branch", "noneOf": ["Army", "Navy"] }, { "field": "Discharge Status", "is": "Honorable" }, { "field": "Last Contact", "op": "not this year" } ], "logic": "(1 and 2) or (3 and 4)", "then": [ { "action": "lock", "section": "Military Service" } ] }
+      ]
+    }
+  ]
+}
