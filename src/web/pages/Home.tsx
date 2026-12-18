@@ -1,4 +1,4 @@
-import { ArrowRight, FilePlus2, Files, LayoutTemplate } from "lucide-react";
+import { ArrowRight, FilePlus2, Files, HeartPulse, LayoutTemplate } from "lucide-react";
 import { Card, PageHeader } from "../components/ui";
 import { RunCard } from "./jobs/JobsList";
 import type { Connection, JobSummary } from "../../shared/types";
@@ -59,6 +59,21 @@ export function HomePage({ go, connection, runs }: { go: (r: string) => void; co
             </p>
           </Card>
         </button>
+        {/* A placeholder: not built yet, so it can't be opened. */}
+        <div aria-disabled="true">
+          <Card className="p-6 h-full bg-stone-50/60">
+            <div className="size-11 rounded-xl bg-stone-100 text-stone-400 grid place-items-center mb-4">
+              <HeartPulse className="size-5" />
+            </div>
+            <div className="font-semibold text-stone-500 flex items-center gap-2">
+              Apricot HealthCheck
+              <span className="rounded-md bg-stone-200 text-stone-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Coming soon</span>
+            </div>
+            <p className="text-sm text-stone-400 mt-1.5 leading-relaxed">
+              Check your organization's Apricot setup and get a report of what needs attention.
+            </p>
+          </Card>
+        </div>
       </div>
     </div>
   );
