@@ -206,6 +206,36 @@ the root) or upload the zip to claude.ai.
   Claude Code's own context (about 48k tokens with this machine's MCP servers) is most of a run's cost;
   the skill adds about 10k. Fewer model turns is what makes it faster and cheaper.
 
+## Penelope to Apricot form migration (Alpha)
+
+A module of its own (`src/web/pages/penelope/`, `server/penelope*.go`) that rebuilds Penelope document
+templates as Apricot forms. It makes ordinary form designs and opens them on the Forms canvas
+(`CreateFormAlpha` with `backLabel` and `notes`), so everything built for Forms (field types, settings,
+Tier 2, "Create in Apricot") works here too. Never copy the canvas or the create path into this module:
+extend them. The full design and mapping notes are kept outside this public repo (they come from internal
+documentation); `translate.ts` and its tests are the reference here.
+- Penelope has no API for templates. The server reads the document builder's pages (`/documentControl`) with a
+  pasted Cookie header kept in memory only (`penelopeNow`), never saved or logged. It requests only the actions in
+  `penelopeReadActions`: some builder links delete or save when opened (`deletePart`, `removeSubDoc`, `save…`).
+  Never add an action that changes anything. Tabs and `ajax…` calls are POSTs with body `&` and a Referer of the
+  document's page, or Penelope refuses them. At most 4 requests at a time.
+- Reading: `penelope.go` (one document per call: revision in use, tree, pages, every element's `editPart`,
+  sub-documents, lists, signatures, conditions, stages, scores) into `PenelopeDoc` (`penelope_parse.go`,
+  mirrored in `src/shared/types.ts`). The read is kept in `penelope_documents`, so it can be translated again
+  without Penelope. Bulk and single reads use the same call; the page runs 2 documents at a time.
+- Translating: `translate.ts`, pure and tested (`tests/penelope.test.ts`). One document gives its form plus a
+  linked Tier 2 form per composite question and per repeated sub-document. What doesn't carry over goes in the
+  notes; readiness is ready / check (notes to act on) / work (can't be created as it is) / skip (letters).
+  `fieldMap` (Penelope element ID → field GUID) is kept for moving answers later.
+- Designs from Penelope are recorded in `penelope_designs` and left off the Forms page (`listDesigns`).
+- Record types first (`penelope_records.go`, `RecordsCard.tsx`): Penelope has no Tier 1 forms; its documents are
+  completed for built-in records (Individual, Case, Service File, …). Their fields come from the builder's
+  data-field picker (`ajaxDataQueryInputTable`, by section: Profile, Main Address, Employment, Site, Special, User
+  Defined), names only. `translateRecord` makes a Tier 1 design (Individual → "Person"); or the admin picks a form
+  already in Apricot (per connection, `penelope_record_forms`). Documents completed for that record go under it
+  (`parentsOf`, `applyParent`). Only Individual so far.
+- Tests use made-up pages shaped like Penelope's. Never commit real Penelope pages, HARs or cookies.
+
 ## Shared screens and parts
 
 Every tool (Attach files, Create or update records, and the ones to come) is a set of steps that ends in a

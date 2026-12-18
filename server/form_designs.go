@@ -96,8 +96,11 @@ func madeFrom(ids ...string) (map[string][]FormDesignMade, error) {
 	return out, rows.Err()
 }
 
+// listDesigns lists the Forms page's designs. Designs made from Penelope documents belong to the
+// migration module and are left out.
 func listDesigns() ([]FormDesignSummary, error) {
-	rows, err := database().Query(`SELECT ` + designColumns + ` FROM form_designs d LEFT JOIN connections c ON c.id = d.connection_id ORDER BY d.updated_at DESC, d.rowid DESC`)
+	rows, err := database().Query(`SELECT ` + designColumns + ` FROM form_designs d LEFT JOIN connections c ON c.id = d.connection_id
+		WHERE d.id NOT IN (SELECT design_id FROM penelope_designs) ORDER BY d.updated_at DESC, d.rowid DESC`)
 	if err != nil {
 		return nil, err
 	}

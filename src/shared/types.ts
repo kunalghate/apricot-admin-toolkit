@@ -611,3 +611,191 @@ export interface FormDesignSummary {
 export interface FormDesign extends FormDesignSummary {
   design: unknown;
 }
+
+// ── ALPHA: Penelope to Apricot form migration (server/penelope.go, penelope_parse.go) ──
+
+/** One row of Penelope's document list. */
+export interface PenelopeDocInfo {
+  id: number;
+  title: string;
+  /** Form, Letter, Outcomes Assessment, Survey */
+  class: string;
+  category: string;
+}
+
+export interface PenelopeQuesScore {
+  domainId: number;
+  score: string;
+  operator: string;
+  weight: string;
+  reverse?: boolean;
+}
+
+export interface PenelopeQuestion {
+  /** Number, Text, Yes/No, Date, List, User, Service, Case Service, Comment, Data Field, Data List, Site */
+  type: string;
+  format: string;
+  /** Optional, Required, Required with N/A */
+  answer: string;
+  hideNA?: boolean;
+  default?: string;
+  decimals?: string;
+  lower?: string;
+  upper?: string;
+  lowerText?: string;
+  upperText?: string;
+  noFutureDates?: boolean;
+  listId?: number;
+  listName?: string;
+  useOther?: boolean;
+  commentType?: string;
+  commentLabel?: string;
+  help?: string;
+  inline?: boolean;
+  abbrev?: string;
+  shared?: boolean;
+  key?: boolean;
+  dataSource?: string;
+  dataField?: string;
+  conditions?: number[];
+  scores?: PenelopeQuesScore[];
+}
+
+export interface PenelopeElement {
+  id: number;
+  kind: "page" | "section" | "group" | "composite" | "question";
+  /** The internal name, or the question's text. */
+  name: string;
+  title?: string;
+  header?: string;
+  footer?: string;
+  float?: boolean;
+  width?: number;
+  pageBreak?: boolean;
+  numbered?: boolean;
+  numberFormat?: string;
+  displayRadio?: boolean;
+  showAllLabels?: boolean;
+  showTotals?: boolean;
+  useAbbrev?: boolean;
+  subLabel?: string;
+  noSettings?: boolean;
+  question?: PenelopeQuestion;
+  children?: PenelopeElement[];
+}
+
+export interface PenelopeSubDoc {
+  partId: number;
+  revisionId: number;
+  title: string;
+  looped: boolean;
+  required: boolean;
+  body: PenelopeElement[];
+}
+
+export interface PenelopeSignature {
+  type: string;
+  text: string;
+  nameFormat: string;
+  location: string;
+  row: number;
+  right: boolean;
+}
+
+export interface PenelopeCondition {
+  id: number;
+  name: string;
+  question: string;
+  rule: string;
+  criteria: string[];
+  actions: string[];
+}
+
+export interface PenelopeList {
+  id: number;
+  name: string;
+  shared: boolean;
+  scored: boolean;
+  columns: number;
+  values: { name: string; default?: boolean; score?: string }[];
+}
+
+export interface PenelopeDoc {
+  id: number;
+  revisionId: number;
+  title: string;
+  shortTitle: string;
+  description: string;
+  class: string;
+  revisionState: string;
+  completedFor: string;
+  clientFacing: boolean;
+  usesPages: boolean;
+  body: PenelopeElement[];
+  subDocs: PenelopeSubDoc[];
+  signatures: PenelopeSignature[];
+  signatureHeader: string;
+  signatureFooter: string;
+  conditions: PenelopeCondition[];
+  stages: { name: string; rules: string[] }[];
+  scores: { domainId: number; name: string; facts: Record<string, string> }[];
+  lists: Record<string, PenelopeList>;
+  problems: string[];
+  readAt: string;
+}
+
+export type PenelopeReadiness = "ready" | "check" | "work" | "skip";
+
+export interface PenelopeDesignRef {
+  designId: string;
+  role: "main" | "composite" | "subdoc";
+  name: string;
+  partId?: number;
+}
+
+export interface PenelopeTranslation {
+  translatedAt: string;
+  designs: PenelopeDesignRef[];
+  readiness: PenelopeReadiness;
+  notes: string[];
+  /** Penelope element ID → the field's GUID in its design, for moving answers later. */
+  fieldMap: Record<string, string>;
+  /** Who the document is completed for (Individual, Case, …): its record type, and so its parent form. */
+  completedFor: string;
+}
+
+export interface PenelopeDocStatus extends PenelopeDocInfo {
+  readAt?: string;
+  revisionId?: number;
+  translation?: PenelopeTranslation;
+  made: FormDesignMade[];
+}
+
+export interface PenelopeStored extends PenelopeDocStatus {
+  doc: PenelopeDoc | null;
+}
+
+/** One field of a Penelope record type, as the builder's data-field picker lists it. */
+export interface PenelopeRecordField {
+  key: string;
+  name: string;
+  /** Profile, Main Address, Employment, Site, Special, User Defined */
+  group: string;
+}
+
+export interface PenelopeRecord {
+  name: string;
+  fields: PenelopeRecordField[];
+  readAt: string;
+}
+
+/** A record type (Individual, …) and what the toolkit has of it for one connection. */
+export interface PenelopeRecordStatus {
+  name: string;
+  record: PenelopeRecord | null;
+  /** The Tier 1 design made from Penelope's fields. */
+  designId: string;
+  made: FormDesignMade[];
+  /** A form already in Apricot picked instead, in this connection (0: none). */
+  formId: number;
+}
