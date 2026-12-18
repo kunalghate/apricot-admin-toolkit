@@ -78,7 +78,7 @@ const FIELD_KEYS: Record<string, keyof SpecField> = {
   source: "source", note: "note", notes: "note",
 };
 
-const RULE_KEYS: Record<string, string> = {
+export const RULE_KEYS: Record<string, string> = {
   name: "name", title: "name", label: "name",
   when: "when", if: "when", conditions: "when", condition: "when", criteria: "when",
   then: "then", do: "then", actions: "then", action: "then", effects: "then",
@@ -86,13 +86,13 @@ const RULE_KEYS: Record<string, string> = {
   logic: "logic", conditionlogic: "logic", conditionstatement: "logic", expression: "logic",
   note: "note", notes: "note", description: "note", source: "note",
 };
-const CONDITION_KEYS: Record<string, string> = {
+export const CONDITION_KEYS: Record<string, string> = {
   field: "field", question: "field", ref: "field", label: "field",
   op: "op", operator: "op", comparison: "op", test: "op",
   value: "value", values: "value", answer: "value", answers: "value",
   is: "is", equals: "is", isnot: "isNot", not: "isNot", anyof: "anyOf", in: "anyOf", oneof: "anyOf", noneof: "noneOf", notin: "noneOf",
 };
-const ACTION_KEYS: Record<string, string> = { action: "action", do: "action", verb: "action", type: "action", field: "field", fields: "field", section: "section", sections: "section" };
+export const ACTION_KEYS: Record<string, string> = { action: "action", do: "action", verb: "action", type: "action", field: "field", fields: "field", section: "section", sections: "section" };
 const CHOICE_KINDS = ["select", "multi", "masked"];
 const secure = (f: DField) => f.props.secure_field === 1 || f.props.secure_field === "1";
 

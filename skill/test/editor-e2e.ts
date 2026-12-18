@@ -158,7 +158,8 @@ for (const [w, mode] of [[1400, "beside"], [760, "over"], [420, "sheet"]] as con
   const got = g.pWidth >= w - 2 && g.pTop > g.cTop + 50 ? "sheet" : g.canvas >= w - 2 ? "over" : g.cRight <= g.pLeft + 1 ? "beside" : "?";
   ok(got === mode, `${w} px: settings open ${mode} the form (${got})`);
 }
-// Form logic: the form's settings list the rules in plain words; a renamed field stays in its rules; Delete removes one.
+// Form logic, under the form: the rules in plain words, badges on what they show, a renamed field followed into
+// its rules, a rule built from nothing with the selects (unfinished until it's done), and Delete.
 const withRules = JSON.parse(readFileSync(join(import.meta.dir, "parity/specs/rules.json"), "utf8"));
 withRules.forms[0].sections[1].fields[1].options = ["Honorable", "General", "Other"];
 const file3 = join(dir, "rules.html");
@@ -166,25 +167,85 @@ writeFileSync(file3, tpl.replace("/*__SPEC__*/null", JSON.stringify(withRules)))
 const rp = await browser.newPage();
 rp.on("pageerror", (e) => errors.push(String(e)));
 await rp.goto("file://" + file3);
-const rulesText = () => rp.evaluate(() => [...document.querySelectorAll(".rules li")].map((li) => (li as HTMLElement).innerText));
-await rp.evaluate(() => (document.querySelector(".formhead") as HTMLElement).click());
-await new Promise((r) => setTimeout(r, 100));
+await rp.evaluate(() => { (window as any).__copied = ""; navigator.clipboard.writeText = async (t: string) => { (window as any).__copied = t; }; });
+const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const rulesText = () => rp.evaluate(() => [...document.querySelectorAll(".logic .rule")].map((li) => (li as HTMLElement).innerText));
+const rpText = () => rp.evaluate(() => document.body.innerText);
+const rpClick = async (label: string, scope = "body") => { await rp.evaluate((l, sc) => ([...document.querySelector(sc)!.querySelectorAll("button")].find((b) => b.innerText.trim() === l) as HTMLButtonElement).click(), label, scope); await wait(); };
+const choose = async (css: string, i: number, value: string) => { await (await rp.$$(css))[i]!.select(value); await wait(); };
 let listed = await rulesText();
-ok(listed.length === 6 && /Military details.*If Veteran Status equals "Yes": show Year Entered Military Service, show Year Separated, show section Military Service/.test(listed[0]!), `the form's settings list the 6 rules in plain words (${listed[0]})`);
+ok(listed.length === 6 && /Military details\s+When Veteran Status equals "Yes": show Year Entered Military Service, show Year Separated, show section Military Service\./.test(listed[0]!), `Form logic lists the 6 rules in plain words (${listed[0]})`);
+ok(/Form logic \(6\)/.test(await rpText()), "the form's heading links to Form logic (6)");
+const badged = await rp.evaluate(() => [...document.querySelectorAll(".card")].filter((c) => c.querySelector(".badge.violet")).map((c) => (c as HTMLElement).innerText.split("\n")[0]));
+ok(badged.join() === "Year Entered Military Service,Year Separated,Other Income Source", `cards a rule shows have a badge (${badged.join()})`);
+ok(await rp.evaluate(() => [...document.querySelectorAll(".sechead")].filter((s) => s.querySelector(".badge.violet")).map((s) => (s.querySelector("input") as HTMLInputElement).value).join() === "Military Service"), "a section a rule shows has a badge");
+await rp.evaluate(() => ([...document.querySelectorAll(".card")].find((c) => (c as HTMLElement).innerText.startsWith("Monthly Income")) as HTMLElement).click());
+await wait();
+ok(/In form logic: Big household or low income\./.test(await rp.evaluate(() => (document.querySelector(".panel") as HTMLElement).innerText)), "a field's settings name the rules that use it");
 await rp.evaluate(() => ([...document.querySelectorAll(".card")].find((c) => (c as HTMLElement).innerText.startsWith("Veteran Status")) as HTMLElement).click());
-await new Promise((r) => setTimeout(r, 100));
+await wait();
 const input = await rp.$(".panel input");
 await input!.evaluate((el) => (el as HTMLInputElement).select());
 await input!.type("Veteran");
-await rp.evaluate(() => (document.querySelector(".formhead") as HTMLElement).click());
-await new Promise((r) => setTimeout(r, 100));
+await rp.keyboard.press("Escape");
+await wait();
 listed = await rulesText();
-ok(/If Veteran equals "Yes"/.test(listed[0]!) && !/Veteran Status/.test(listed.join(" ")), `a renamed field is renamed in its rules (${listed[0]})`);
+ok(/When Veteran equals "Yes"/.test(listed[0]!) && !/Veteran Status/.test(listed.join(" ")), `a renamed field is renamed in its rules (${listed[0]})`);
 ok(await rp.evaluate(() => !document.querySelector(".pill.red")), "the renamed spec has no errors");
-await rp.evaluate(() => ([...document.querySelectorAll(".rules li button")][0] as HTMLButtonElement).click());
-await new Promise((r) => setTimeout(r, 100));
+
+// A new rule is unfinished, and holds up the script, until its rows are filled in.
+await rpClick("Add a rule", ".logic");
+ok(await rp.$(".ruleedit") !== null, "Add a rule opens the new rule");
+ok(await rp.evaluate(() => !!document.querySelector(".pill.red") && !document.querySelector(".pill.green")), "an unfinished rule holds up the script");
+ok(/doesn't say which field it tests/i.test(await rp.evaluate(() => (document.querySelector(".ruleedit") as HTMLElement).innerText)), "the rule says what's missing");
+const nameBox = await rp.$(".ruleedit input");
+await nameBox!.evaluate((el) => (el as HTMLInputElement).select());
+await nameBox!.type("Navy or big household");
+await choose(".ruleedit .cond select", 0, "Branch");
+await choose(".ruleedit .cond select.test", 0, "equals");
+await choose(".ruleedit .cond select", 2, "Navy");
+await rpClick("Add a condition", ".ruleedit");
+await choose(".ruleedit .cond select", 3, "Household Size");
+await choose(".ruleedit .cond select.test", 1, "at least");
+await (await rp.$$(".ruleedit .cond input"))[0]!.type("6");
+await rpClick("Any of these", ".ruleedit");
+await choose(".ruleedit .act select", 0, "require");
+await choose(".ruleedit .act select", 1, "f:Discharge Status");
+await rpClick("Add an action", ".ruleedit");
+await choose(".ruleedit .act select", 3, "s:Follow-up");
+await choose(".ruleedit .act select", 2, "expand");
+ok(await rp.evaluate(() => !document.querySelector(".ruleproblems")), "the finished rule has nothing missing");
+await rpClick("Done", ".ruleedit");
 listed = await rulesText();
-ok(listed.length === 5 && !/Military details/.test(listed.join(" ")), `Delete removes the rule (${listed.length} left)`);
+ok(listed.length === 7 && /Navy or big household\s+When Branch equals "Navy" or Household Size at least 6: require Discharge Status, expand section Follow-up\./.test(listed[6]!), `the built rule reads right (${listed[6]})`);
+ok(await rp.evaluate(() => !!document.querySelector(".pill.green")), "with the rule finished the page is Ready again");
+await rp.evaluate(() => ([...document.querySelectorAll("button")].find((b) => b.innerText === "⋯") as HTMLButtonElement).click());
+await rpClick("Copy the spec for Claude", ".menulist");
+const copiedSpec = JSON.parse(await rp.evaluate(() => (window as any).__copied));
+const built = copiedSpec.forms[0].rules.at(-1);
+ok(JSON.stringify(built) === JSON.stringify({ name: "Navy or big household", when: [{ field: "Branch", op: "equals", value: "Navy" }, { field: "Household Size", op: "at least", value: 6 }], then: [{ action: "require", field: "Discharge Status" }, { action: "expand", section: "Follow-up" }], match: "any" }), `the spec has the rule in Claude's words (${JSON.stringify(built)})`);
+
+// Editing an existing rule: a changed test keeps a value that still fits.
+await rp.evaluate(() => ([...document.querySelectorAll(".logic .rule")][0] as HTMLElement).click());
+await wait();
+await choose(".ruleedit .cond select.test", 0, "not equals");
+ok(await rp.evaluate(() => (document.querySelectorAll(".ruleedit .cond select")[2] as HTMLSelectElement).value) === "Yes", "a changed test keeps the value");
+await rpClick("Done", ".ruleedit");
+ok(/When Veteran not equals "Yes"/.test((await rulesText())[0]!), "an edited rule reads right");
+
+// A rule problem in the questions walk opens the rule.
+await rpClick("Add a rule", ".logic");
+await rpClick("Done", ".ruleedit");
+ok(/Not finished:/.test((await rulesText())[7]!), "an unfinished rule says so in the list");
+await rp.evaluate(() => (document.querySelector(".pill.red") as HTMLElement).click());
+await wait();
+ok(await rp.$(".ruleedit") !== null && /Finish or delete the rule under Form logic/.test(await rpText()), "the walk opens the unfinished rule");
+await rpClick("Delete the rule", ".ruleedit");
+await rpClick("Done", ".walk").catch(() => {});
+await rp.evaluate(() => ([...document.querySelectorAll(".logic .rule")][0]!.querySelectorAll("button")[1] as HTMLButtonElement).click());
+await wait();
+listed = await rulesText();
+ok(listed.length === 6 && !/Military details/.test(listed.join(" ")), `Delete removes the rule (${listed.length} left)`);
 await rp.close();
 ok(errors.length === 0, `no page errors ${errors.join("; ")}`);
 

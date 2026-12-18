@@ -154,8 +154,9 @@ calls, because there is no form API. Facts verified against the live designer:
   `condition_type`, which decides the comparisons the designer offers (`COMPARISONS`); the scripts check this before
   saving. There is no "hide" action, so a field or section a rule shows is sent hidden. The Forms page builds
   rules in `FormLogic.tsx` (under the sections; `ruleIssues` in `rules.ts` says what's unfinished, and the form
-  isn't sent until every rule is ready). Code: `src/formkit/rules.ts`
-  and `server/formkit/rules.go` (operators, kinds, logic), the "Form logic rules" block in `compile.ts` /
+  isn't sent until every rule is ready). The skill's editor page has the same builder in
+  `skill/editor/Logic.tsx`, in the spec's words (fields by label or ref, options by label); compile's problems
+  say what's unfinished. Code: `src/formkit/rules.ts` and `server/formkit/rules.go` (operators, kinds, logic), the "Form logic rules" block in `compile.ts` /
   `compile_rules.go`, and `applyRules` (`formdata.ts` / `formdata.go`). Left out for now: Set Value, Use Lookup List,
   conditions on another form's fields, dates compared with a fixed date, importing rules from Apricot. Still to
   check live: that rules survive publishing, that a section's `item_guid` is its form_data GUID, and the real
@@ -192,9 +193,11 @@ the root) or upload the zip to claude.ai.
   and seeded random changes), and `go test ./formkit` checks Go against it. A TS test fails when the file is
   out of date. Key order in the spec `from-capture` writes matters (the model reads it); `Obj` in
   `jsonx.go` keeps it.
+- **Same features on both pages:** whatever the toolkit's Forms page can do to a form, the skill's editor page
+  (`skill/editor/`) can do too, and the other way round. A change to one goes into the other in the same branch.
 - Tests: `bun test tests/formkit.test.ts`; `bun skill/test/e2e.ts` (the Go program's script against a fake
   Form Designer in Chrome: tiers, name lookups, refusals, reruns; `SCRIPT_FROM=ts` for the TypeScript one); `bun skill/test/editor-e2e.ts` (the editor
-  page: the questions walk, drag and drop, copying and downloading the script and the design file, copying by
+  page: the questions walk, drag and drop, building form logic rules, copying and downloading the script and the design file, copying by
   hand when the clipboard is blocked, and the layout at 1400, 760 and 420 px). The skill gives the user only the
   editor page; the script and the design file come from it. Model evals: `CLAUDE_BIN=<claude> bun skill/test/evals.ts
   --models sonnet,haiku` runs real models on realistic requests and grades their

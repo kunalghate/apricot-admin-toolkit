@@ -8,8 +8,8 @@ import { makeScript, scriptData } from "../../src/formkit/script";
 import { designFile } from "../../src/formkit/designfile";
 import { findType, optionStyle, ORG_SETTINGS, TYPES, typeInfo, typeSettings } from "../../src/formkit/fieldtypes";
 import { CALC_INPUTS, FORM_SETTINGS, MAX_COLUMNS } from "../../src/web/pages/alpha/layout";
-import { valueText } from "../../src/formkit/rules";
-import type { Spec, SpecField, SpecForm, SpecRule } from "../../src/formkit/spec";
+import { isShown, LogicArea, rulesUsing, sectionShown, shownByRules } from "./Logic";
+import type { Spec, SpecField, SpecForm } from "../../src/formkit/spec";
 
 type Pos = { s: number; r: number; c: number };
 // What the side panel shows. null: the panel is closed and the form has the whole width.
@@ -21,6 +21,8 @@ const CARD_MIN_COMPACT = 110;
 const COMPACT_BELOW = 640;
 const ORDER = { error: 0, needs: 1, warning: 2 } as const;
 const PATH = /^forms\[(\d+)\](?:\.sections\[(\d+)\]\.rows\[(\d+)\]\[(\d+)\])?/;
+/** A rule's problems: forms[0].rules[2]… */
+const RULE_PATH = /^forms\[(\d+)\]\.rules\[(\d+)\]/;
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const loose = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -46,6 +48,8 @@ export function Editor({ initial }: { initial: unknown }) {
   // Text the page couldn't copy (some frames block the clipboard): shown selected, to copy by hand.
   const [manual, setManual] = useState<{ what: "script" | "spec"; text: string } | null>(null);
   const [walk, setWalk] = useState<number | null>(null);
+  /** The rule open under Form logic. */
+  const [ruleOpen, setRuleOpen] = useState<{ form: number; rule: number } | null>(null);
   const [canvasWidth, setCanvasWidth] = useState(() => window.innerWidth);
   const canvasRef = useRef<HTMLElement | null>(null);
 
@@ -56,6 +60,13 @@ export function Editor({ initial }: { initial: unknown }) {
   const current = walkAt === null ? null : open[walkAt]!;
 
   const pick = (p: Problem) => {
+    const rm = RULE_PATH.exec(p.path);
+    if (rm) {
+      setFormIx(Number(rm[1]));
+      setSel(null);
+      setRuleOpen({ form: Number(rm[1]), rule: Number(rm[2]) });
+      return;
+    }
     const m = PATH.exec(p.path);
     if (!m) return;
     setFormIx(Number(m[1]));
@@ -93,6 +104,7 @@ export function Editor({ initial }: { initial: unknown }) {
     setHistory((h) => h.slice(0, -1));
     setSpec(prev);
     setSel(null);
+    setRuleOpen(null);
   };
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -157,10 +169,14 @@ export function Editor({ initial }: { initial: unknown }) {
     compiled.problems.filter((p) => {
       const m = PATH.exec(p.path);
       if (!m || Number(m[1]) !== form) return false;
-      if (!pos) return m[2] === undefined;
+      if (!pos) return m[2] === undefined && !RULE_PATH.test(p.path);
       return Number(m[2]) === pos.s && Number(m[3]) === pos.r && Number(m[4]) === pos.c;
     });
   const field = sel?.kind === "field" && sel.form === fi ? form.sections[sel.pos.s]?.rows?.[sel.pos.r]?.[sel.pos.c] : undefined;
+  const shown = shownByRules(form);
+  const rules = form.rules ?? [];
+  const unfinished = compiled.problems.some((p) => p.level !== "warning" && RULE_PATH.exec(p.path)?.[1] === String(fi));
+  const toLogic = () => document.getElementById("form-logic")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const move = (from: Pos, to: { s: number; r: number; c?: number }) =>
     change((s) => {
@@ -190,7 +206,7 @@ export function Editor({ initial }: { initial: unknown }) {
   const blocked = compiled.counts.error ? `Fix ${compiled.counts.error === 1 ? "the problem" : `the ${compiled.counts.error} problems`} first.` : `Answer the ${compiled.counts.needs} question${compiled.counts.needs === 1 ? "" : "s"} first.`;
   const startWalk = () => { setScriptOpen(false); setWalk(0); };
   const addTier2 = () => change((s) => { s.forms.push({ name: `New Tier 2 form ${s.forms.length + 1}`, tier: 2, parent: s.forms.find((x) => tierOf(x) === 1)?.name, sections: [{ name: "Main", rows: [[{ label: "Date", type: "Date", required: true }]] }] }); setFormIx(s.forms.length - 1); setSel({ kind: "form", form: s.forms.length - 1 }); });
-  const showForm = (i: number) => { setFormIx(i); if (sel && sel.kind !== "list") setSel({ kind: "form", form: i }); };
+  const showForm = (i: number) => { setFormIx(i); setRuleOpen(null); if (sel && sel.kind !== "list") setSel({ kind: "form", form: i }); };
 
   return (
     <div className="app">
@@ -250,16 +266,19 @@ export function Editor({ initial }: { initial: unknown }) {
         <section
           className={compact ? "canvas compact" : "canvas"}
           ref={canvasRef}
-          onClick={(e) => { if (!(e.target as HTMLElement).closest(".card,button,input,select,textarea,label,.formhead")) setSel(null); }}
+          onClick={(e) => { if (!(e.target as HTMLElement).closest(".card,button,input,select,textarea,label,.formhead,.logic")) setSel(null); }}
         >
           <div className="formhead" onClick={() => setSel({ kind: "form", form: fi })}>
             <h2>{form.name || "Untitled form"}</h2>
             <button className="link">Form settings</button>
+            <button className="link" onClick={(e) => { e.stopPropagation(); toLogic(); }}>Form logic ({rules.length})</button>
+            {unfinished && <span className="warn small">A rule isn't finished</span>}
           </div>
           {form.sections.map((sec, si) => (
             <div className="section" key={si}>
               <div className="sechead">
                 <input className="secname" aria-label="Section name" value={sec.name} onChange={(e) => change((s) => { renameSection(s.forms[fi]!, sec.name, e.target.value); s.forms[fi]!.sections[si]!.name = e.target.value; })} />
+                {sectionShown(shown, sec.name) && <span className="badge violet" title="It starts hidden. A rule under Form logic shows it.">Shown by a rule</span>}
                 <span className="secbtns">
                   <button className="icon" aria-label="Move the section up" title="Move up" disabled={si === 0} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si - 1], a[si]] = [a[si]!, a[si - 1]!]; })}>↑</button>
                   <button className="icon" aria-label="Move the section down" title="Move down" disabled={si === form.sections.length - 1} onClick={() => change((s) => { const a = s.forms[fi]!.sections; [a[si + 1], a[si]] = [a[si]!, a[si + 1]!]; })}>↓</button>
@@ -276,7 +295,7 @@ export function Editor({ initial }: { initial: unknown }) {
                       const ps = problemsAt(fi, pos);
                       const on = sel?.kind === "field" && sel.form === fi && sel.pos.s === si && sel.pos.r === ri && sel.pos.c === ci;
                       return (
-                        <Card key={ci} f={f} pos={pos} on={on} problems={ps} onClick={() => setSel({ kind: "field", form: fi, pos })} onDrop={(from, side) => move(from, { s: si, r: ri, c: ci + (side === "right" ? 1 : 0) })} />
+                        <Card key={ci} f={f} pos={pos} on={on} problems={ps} shown={isShown(shown, f)} onClick={() => setSel({ kind: "field", form: fi, pos })} onDrop={(from, side) => move(from, { s: si, r: ri, c: ci + (side === "right" ? 1 : 0) })} />
                       );
                     })}
                   </div>
@@ -287,22 +306,14 @@ export function Editor({ initial }: { initial: unknown }) {
             </div>
           ))}
           <button className="addsection" onClick={() => change((s) => { s.forms[fi]!.sections.push({ name: `Section ${s.forms[fi]!.sections.length + 1}`, rows: [] }); })}>Add a section</button>
-          <div className="logic">
-            <h3>Form logic</h3>
-            {form.rules?.length ? (
-              <ul className="rules">
-                {form.rules.map((r, i) => (
-                  <li key={i}>
-                    <b>{r.name || `Rule ${i + 1}`}</b> {ruleWords(r)}
-                    <button className="link" onClick={() => change((s) => { const list = s.forms[fi]!.rules!; list.splice(i, 1); if (!list.length) delete s.forms[fi]!.rules; })}>Delete</button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted small">No rules. Ask Claude to add one, such as "show Branch when Veteran Status is Yes".</p>
-            )}
-            {!!form.rules?.length && <p className="muted small">Fields and sections a rule shows start hidden. To change a rule, ask Claude.</p>}
-          </div>
+          <LogicArea
+            form={form}
+            index={fi}
+            problems={compiled.problems}
+            open={ruleOpen?.form === fi ? ruleOpen.rule : null}
+            setOpen={(rule) => { setRuleOpen(rule === null ? null : { form: fi, rule }); if (rule !== null) setSel(null); }}
+            onChange={(fn) => change((s) => fn(s.forms[fi]!))}
+          />
         </section>
 
         {sel && (
@@ -318,6 +329,8 @@ export function Editor({ initial }: { initial: unknown }) {
                 form={form}
                 tier2={tierOf(form) === 2}
                 problems={problemsAt(fi, sel.pos)}
+                rules={rulesUsing(form, field)}
+                onShowRules={toLogic}
                 onChange={(patch) => change((s) => {
                   const row = s.forms[fi]!.sections[sel.pos.s]!.rows![sel.pos.r]!;
                   const old = row[sel.pos.c]!;
@@ -444,7 +457,7 @@ function hintFor(p: Problem, field?: SpecField): string {
   if (/^forms\[\d+\]\.name$/.test(tail)) return "Give each form its own name in the form's settings.";
   if (tail.endsWith(".recordName")) return "Pick another record name in the form's settings, or make the field required.";
   if (tail.endsWith(".inputs")) return "Pick the fields it reads in the field's settings.";
-  if (/\.rules(\[|$)/.test(tail)) return "Delete the rule under Form logic, below the form, or ask Claude to change it.";
+  if (/\.rules(\[|$)/.test(tail)) return "Finish or delete the rule under Form logic, below the form.";
   return "";
 }
 
@@ -482,14 +495,6 @@ function renameSection(form: SpecForm, from: string, to: string) {
   for (const r of form.rules ?? []) for (const a of r.then ?? []) if (a.section !== undefined && loose(a.section) === key) a.section = to;
 }
 
-/** A rule in plain words: "if Veteran Status equals "Yes", show Year Separated, show section Military Service". */
-function ruleWords(r: SpecRule): string {
-  const parts = (r.when ?? []).map((c) => `${c.field} ${c.op}${valueText(c.value, c.op)}`);
-  const logic = (r.logic || parts.map((_, i) => String(i + 1)).join(r.match === "any" ? " or " : " and ")).replace(/\d+/g, (k) => parts[Number(k) - 1] ?? k);
-  const acts = (r.then ?? []).map((a) => (a.section !== undefined ? `${a.action} section ${a.section}` : `${a.action} ${a.field}`));
-  return `If ${logic}: ${acts.join(", ")}.`;
-}
-
 function Problems({ problems, onPick }: { problems: Problem[]; onPick: (p: Problem) => void }) {
   const order = { error: 0, needs: 1, warning: 2 };
   return (
@@ -504,7 +509,7 @@ function Problems({ problems, onPick }: { problems: Problem[]; onPick: (p: Probl
   );
 }
 
-function Card({ f, pos, on, problems, onClick, onDrop }: { f: SpecField; pos: Pos; on: boolean; problems: Problem[]; onClick: () => void; onDrop: (from: Pos, side: "left" | "right") => void }) {
+function Card({ f, pos, on, problems, shown, onClick, onDrop }: { f: SpecField; pos: Pos; on: boolean; problems: Problem[]; shown: boolean; onClick: () => void; onDrop: (from: Pos, side: "left" | "right") => void }) {
   const [side, setSide] = useState<"left" | "right" | null>(null);
   const t = findType(f.type);
   const level = problems.some((p) => p.level === "error") ? "error" : problems.some((p) => p.level === "needs") ? "needs" : "";
@@ -535,6 +540,7 @@ function Card({ f, pos, on, problems, onClick, onDrop }: { f: SpecField; pos: Po
       {opts && <div className="opts">{opts.slice(0, 4).map((o) => (typeof o === "object" ? o.label : String(o).split("|")[0])).join(", ")}{opts.length > 4 ? ` +${opts.length - 4}` : ""}</div>}
       {f.options === "unknown" || (typeof f.options === "object" && f.options && "unknown" in f.options) ? <div className="badge amber">Needs options</div> : null}
       {typeof f.options === "object" && f.options && "proposed" in f.options ? <div className="badge amber">Confirm options</div> : null}
+      {shown && <div className="badge violet" title="It starts hidden. A rule under Form logic shows it.">Shown by a rule</div>}
       {level === "error" && <div className="badge red">Fix</div>}
     </div>
   );
@@ -579,7 +585,7 @@ const groups = () => {
   return [...m];
 };
 
-function FieldPanel({ f, form, tier2, problems, onChange, onRemove }: { f: SpecField; form: SpecForm; tier2: boolean; problems: Problem[]; onChange: (p: Partial<SpecField>) => void; onRemove: () => void }) {
+function FieldPanel({ f, form, tier2, problems, rules, onShowRules, onChange, onRemove }: { f: SpecField; form: SpecForm; tier2: boolean; problems: Problem[]; rules: string[]; onShowRules: () => void; onChange: (p: Partial<SpecField>) => void; onRemove: () => void }) {
   const t = findType(f.type);
   const style = t ? optionStyle(t.id) : null;
   const defs = t ? typeSettings(t.id).filter((d) => !ORG_SETTINGS.has(d.property) && d.kind !== "hidden" && d.kind !== "field" && d.property !== "restricted_description") : [];
@@ -620,6 +626,7 @@ function FieldPanel({ f, form, tier2, problems, onChange, onRemove }: { f: SpecF
       {(f.source || f.note) && (
         <p className="note">{f.source && <>From: {f.source}. </>}{f.note}</p>
       )}
+      {rules.length > 0 && <p className="note">In form logic: {rules.join(", ")}. <button className="link" onClick={onShowRules}>See the rules</button></p>}
       <label>Label<input value={f.label} onChange={(e) => onChange({ label: e.target.value })} /></label>
       <label>
         Type
