@@ -7,8 +7,8 @@ a description, or a form read from another web system, and it:
 - keeps the sections and the fields side by side;
 - turns questions shown only for some answers into form logic rules;
 - asks once for what the source doesn't show, such as dropdown options it can't see;
-- makes an editor page where you can drag fields, change them, add and change form logic rules, and
-  answer open questions;
+- makes an editor page where you can drag fields, change them, add and change form logic rules,
+  answer open questions, and preview each form as people will fill it in, with its rules working;
 - makes a script you paste into the console of a signed-in Apricot tab. The script creates the forms,
   Tier 1 and Tier 2, and reports each form's ID.
 

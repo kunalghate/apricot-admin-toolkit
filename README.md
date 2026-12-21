@@ -28,7 +28,8 @@ The toolkit runs on your own computer and opens in your web browser.
   - Updates keep the old values, so the changes can be undone.
 - **Reuse a job's setup.** Run a job again with a new file, or copy its choices and change them.
 - **Forms (Alpha).** Design a form on a canvas, with fields side by side, sections, all of
-  Apricot's field settings and form logic rules, and create it in your organization. Your forms are saved in the toolkit as you
+  Apricot's field settings and form logic rules, and create it in your organization. Preview shows the form as people
+  will fill it in, with its rules working. Your forms are saved in the toolkit as you
   work, so you can come back to one, copy it as the start of a new form, or create it again. There's no
   Apricot API for this, so it uses the Form Designer's own calls and can stop working when Apricot changes.
   Try it in a test organization first.

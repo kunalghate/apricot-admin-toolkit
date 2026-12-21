@@ -6,6 +6,7 @@ import { compile, type Problem } from "../../src/formkit/compile";
 import { canonical } from "../../src/formkit/canonical";
 import { makeScript, scriptData } from "../../src/formkit/script";
 import { designFile } from "../../src/formkit/designfile";
+import { FormPreview } from "../../src/formkit/FormPreview";
 import { findType, optionStyle, ORG_SETTINGS, TYPES, typeInfo, typeSettings } from "../../src/formkit/fieldtypes";
 import { CALC_INPUTS, FORM_SETTINGS, MAX_COLUMNS } from "../../src/web/pages/alpha/layout";
 import { isShown, LogicArea, rulesUsing, sectionShown, shownByRules } from "./Logic";
@@ -54,6 +55,15 @@ export function Editor({ initial }: { initial: unknown }) {
   const canvasRef = useRef<HTMLElement | null>(null);
 
   const compiled = useMemo(() => (spec ? compile(spec) : null), [spec]);
+  /** Design: the canvas. Preview: the form as people will fill it in, with form logic working. */
+  const [mode, setMode] = useState<"design" | "preview">("design");
+  // The shown form on its own, with GUIDs that stay the same while the spec does.
+  const previewDesign = useMemo(() => {
+    const f = mode === "preview" ? spec?.forms[formIx] ?? spec?.forms[0] : undefined;
+    if (!f) return null;
+    let n = 0;
+    return compile({ forms: [f] }, { newGuid: () => `preview-${n++}` }).forms[0]?.design ?? null;
+  }, [mode, spec, formIx]);
   // The questions walk goes through what blocks the script: things to fix first, then questions.
   const open = useMemo(() => (compiled?.problems ?? []).filter((p) => p.level !== "warning").sort((a, b) => ORDER[a.level] - ORDER[b.level]), [compiled]);
   const walkAt = walk === null || !open.length ? null : Math.min(walk, open.length - 1);
@@ -222,6 +232,13 @@ export function Editor({ initial }: { initial: unknown }) {
           {ready && <span className="pill green">Ready</span>}
         </div>
         <div className="actions">
+          <span className="seg modes" role="group" aria-label="Design or preview">
+            {(["design", "preview"] as const).map((m) => (
+              <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} title={m === "preview" ? "See the form as people will fill it in" : undefined} onClick={() => { setMode(m); setSel(null); setWalk(null); }}>
+                {m === "design" ? "Design" : "Preview"}
+              </button>
+            ))}
+          </span>
           <button disabled={!history.length} onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
           <button className={ready ? "primary" : "primary waiting"} onClick={() => setScriptOpen(true)} title={ready ? "" : blocked}>Get the script</button>
           <Menu items={[
@@ -262,6 +279,21 @@ export function Editor({ initial }: { initial: unknown }) {
         </div>
       )}
 
+      {mode === "preview" ? (
+        <div className="body">
+          <section className="canvas preview">
+            {previewDesign ? (
+              <FormPreview
+                key={fi}
+                design={previewDesign}
+                caption={tierOf(form) === 2 ? `Tier 2 form under ${typeof form.parent === "object" ? form.parent.name ?? `form ${form.parent.id}` : form.parent ?? "its Tier 1 form"}` : "Tier 1 form"}
+              />
+            ) : (
+              <p className="muted">This form can't be previewed until its problems are fixed.</p>
+            )}
+          </section>
+        </div>
+      ) : (
       <div className="body">
         <section
           className={compact ? "canvas compact" : "canvas"}
@@ -354,6 +386,7 @@ export function Editor({ initial }: { initial: unknown }) {
           </aside>
         )}
       </div>
+      )}
 
       {scriptOpen && (
         <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setScriptOpen(false); }}>
