@@ -246,6 +246,21 @@ await rp.evaluate(() => ([...document.querySelectorAll(".logic .rule")][0]!.quer
 await wait();
 listed = await rulesText();
 ok(listed.length === 6 && !/Military details/.test(listed.join(" ")), `Delete removes the rule (${listed.length} left)`);
+
+// Preview: the form as people fill it in, with its rules working.
+const labels = () => rp.evaluate(() => [...document.querySelectorAll(".afp-lab")].map((l) => (l as HTMLElement).innerText.trim()));
+await rpClick("Preview");
+ok(!!(await rp.$(".afp")) && !(await rp.$(".card")) && !(await rp.$(".panel")), "Preview shows the form in place of the canvas");
+ok((await labels()).includes("Client Name*") && !(await labels()).some((l) => l.startsWith("Other Income Source")), "a field a rule shows starts hidden in the preview");
+await rp.evaluate(() => ([...document.querySelectorAll(".afp-opt")].find((l) => (l as HTMLElement).innerText.trim() === "Other")!.querySelector("input") as HTMLInputElement).click());
+await wait();
+ok((await labels()).includes("Other Income Source*"), `ticking Other shows Other Income Source, required (${(await labels()).join(", ")})`);
+await rpClick("Test record creation");
+ok(/fields need attention/.test(await rp.evaluate(() => document.querySelector(".afp-result")?.textContent ?? "")) && (await rp.$$(".afp-msg")).length >= 2, "Test record creation lists the empty required fields");
+await rpClick("Clear form preview");
+ok(!(await labels()).some((l) => l.startsWith("Other Income Source")) && !(await rp.$(".afp-result")), "Clear form preview empties the preview");
+await rpClick("Design");
+ok(!!(await rp.$(".card")) && !(await rp.$(".afp")), "Design brings the canvas back");
 await rp.close();
 ok(errors.length === 0, `no page errors ${errors.join("; ")}`);
 

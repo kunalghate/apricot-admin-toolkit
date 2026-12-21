@@ -148,7 +148,8 @@ file (the script, the design file, spec.json): the page has the script and the d
 of them only if the user asks for it, or says the page can't copy or download.
 
 Then tell them, in a few short lines:
-1. Open the editor page and check the forms. Anything can be changed there.
+1. Open the editor page and check the forms. Anything can be changed there. **Preview** shows a form as
+   people will fill it in, with its rules working.
 2. Select **Get the script**. The page shows how to run it in Apricot. A test organization first is wise.
 3. Copy the report the script shows, and paste it back here.
 

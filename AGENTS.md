@@ -177,7 +177,7 @@ the root) or upload the zip to claude.ai.
 
 | Path | What |
 |---|---|
-| `src/formkit/` | Shared by the skill and the toolkit. `spec.ts` (the forgiving format models write), `compile.ts` (checks a spec: errors, questions ("needs"), warnings; makes `Design`s), `formdata.ts` (TS port of `alpha_forms.go`'s form_data), `script.ts` (the console script), `capture.ts` (reads a form in another web system), `canonical.ts` (designs back to a spec), `designfile.ts` (the Forms page's "Open a design file"), `outline.ts`, `fieldtypes.ts` |
+| `src/formkit/` | Shared by the skill and the toolkit. `spec.ts` (the forgiving format models write), `compile.ts` (checks a spec: errors, questions ("needs"), warnings; makes `Design`s), `formdata.ts` (TS port of `alpha_forms.go`'s form_data), `script.ts` (the console script), `capture.ts` (reads a form in another web system), `canonical.ts` (designs back to a spec), `designfile.ts` (the Forms page's "Open a design file"), `outline.ts`, `fieldtypes.ts`, `FormPreview.tsx` + `preview.ts` (Preview, below) |
 | `skill/` | Sources: `SKILL.md`, `references/*.md` (hand-written), `editor/` (the editor page), `examples.ts`, `test/` |
 | `server/formkit/`, `server/cmd/apricot-forms/` | The skill's tool, in Go: one program per platform, no runtime needed. `formkit` is a port of `src/formkit` (checks, outline, design file, script data, capture) and also holds the server's form_data code (`formdata.go`). Its `data/` (type catalog, examples, capture and script templates) is generated from the TypeScript sources by `build-skill.ts` and embedded |
 | `plugins/apricot-form-builder/` | **Built, committed**, apart from its `README.md`. `bun scripts/build-skill.ts` makes it, with the programs in `scripts/bin/` (reproducible builds: the same Go version gives the same bytes); never edit it by hand. A test fails when it's out of date. The claude.ai zip (`dist/out/apricot-form-builder.zip`) holds only the Linux programs |
@@ -193,6 +193,12 @@ the root) or upload the zip to claude.ai.
   and seeded random changes), and `go test ./formkit` checks Go against it. A TS test fails when the file is
   out of date. Key order in the spec `from-capture` writes matters (the model reads it); `Obj` in
   `jsonx.go` keeps it.
+- **Preview** (a Design / Preview switch on the Forms page and the editor page): `src/formkit/FormPreview.tsx` draws a
+  Design as a data entry page with working controls; `preview.ts` works out defaults, calculations, form logic
+  (show, require, lock, highlight, scroll) and "Test record creation" (required fields, min and max, as Apricot checks a new record). One component for both
+  pages, with its own CSS under `.afp`, so it looks the same in each. Close to Apricot, not exact; how Apricot
+  treats empty fields in rule tests isn't confirmed. Fields that need the organization's data (users, lookup lists,
+  queries, links) are placeholders. Tests: `tests/preview.test.ts`, and the Preview block in `editor-e2e.ts`.
 - **Same features on both pages:** whatever the toolkit's Forms page can do to a form, the skill's editor page
   (`skill/editor/`) can do too, and the other way round. A change to one goes into the other in the same branch.
 - Tests: `bun test tests/formkit.test.ts`; `bun skill/test/e2e.ts` (the Go program's script against a fake

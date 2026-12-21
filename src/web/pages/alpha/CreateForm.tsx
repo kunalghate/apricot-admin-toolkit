@@ -29,6 +29,7 @@ import {
 } from "./layout";
 import type { AlphaCatalog, AlphaFieldSettings, AlphaPropDef, AlphaRule, Connection, FormDesign, FormSummary } from "../../../shared/types";
 import { ruleIssues } from "../../../formkit/rules";
+import { FormPreview } from "../../../formkit/FormPreview";
 import { FormLogic, rulesUsing, shownByRules } from "./FormLogic";
 
 /** Lists read live from the connection: null while loading. */
@@ -271,6 +272,8 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
   const ghostRef = useRef<HTMLDivElement>(null);
   const motion = useRef<Motion | null>(null);
   const [sending, setSending] = useState(false);
+  /** Design: the canvas. Preview: the form as people will fill it in, with form logic working. */
+  const [mode, setMode] = useState<"design" | "preview">("design");
   // The field or section being renamed in place on the canvas.
   const [renaming, setRenaming] = useState<string | null>(null);
   /** Label and Label (HTML) have their text in the panel: double-clicking one goes there instead. */
@@ -572,7 +575,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
   // Keyboard: Delete removes the selected field, Esc deselects, ⌘Z / ⌘⇧Z undo and redo, ⌘D duplicates.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dragRef.current) return;
+      if (dragRef.current || mode === "preview") return;
       const typing = e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, [contenteditable=true]") || e.target.closest("[role=dialog]"));
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z" && !typing) {
@@ -682,6 +685,19 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
         <Badge tone="amber"><FlaskConical className="size-3" /> Alpha</Badge>
         <SaveStatus state={autosave.state} saved={!!autosave.saved} onRetry={autosave.retry} />
         <div className="ml-auto flex items-center gap-1 shrink-0">
+          <div role="group" aria-label="Design or preview" className="mr-2 flex rounded-lg bg-stone-100 p-0.5 ring-1 ring-stone-200">
+            {(["design", "preview"] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                onClick={() => { setMode(m); setSelected(null); }}
+                title={m === "preview" ? "See the form as people will fill it in" : undefined}
+                className={cx("rounded-md px-3 py-1 text-sm cursor-pointer transition", mode === m ? "bg-white text-stone-900 shadow-sm ring-1 ring-stone-200" : "text-stone-500 hover:text-stone-900")}
+              >
+                {m === "design" ? "Design" : "Preview"}
+              </button>
+            ))}
+          </div>
           {notes && notes.items.length > 0 && (
             <Button variant="ghost" size="sm" icon={<StickyNote className="size-4" />} onClick={() => setShowNotes(true)} title={notes.title}>
               Notes ({notes.items.length})
@@ -712,6 +728,12 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
         </div>
       </div>
 
+      {mode === "preview" ? (
+        <FormPreview
+          design={{ ...design, rules: rules.filter((_, i) => !issues[i]?.length) }}
+          caption={design.parentId ? `Tier 2 form under ${forms.find((f) => f.id === design.parentId)?.name ?? `form ${design.parentId}`}` : design.tier2 ? "Tier 2 form" : "Tier 1 form"}
+        />
+      ) : (
       <div className="grid grid-cols-[13rem_minmax(0,1fr)_20rem] gap-4 items-start">
         {/* Palette */}
         <aside className="sticky top-4 rounded-2xl bg-white ring-1 ring-stone-200 p-3 max-h-[calc(100vh-7rem)] overflow-y-auto">
@@ -958,6 +980,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
           )}
         </aside>
       </div>
+      )}
 
       {/* On <body>: the page's fade-in transform would otherwise move a fixed element. */}
       {ghost && createPortal(ghost, document.body)}
