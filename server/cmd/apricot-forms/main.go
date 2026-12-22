@@ -8,7 +8,6 @@
 //	example [tier1|tier2|both]              an example spec
 //	capture-script                          the script that reads a form in another web-based system
 //	from-capture <capture.json> [--name n]  a first spec from that script's output
-//	options-from-csv <file.csv> <column>    the distinct values of a column (an export of the old system)
 package main
 
 import (
@@ -17,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -180,12 +178,6 @@ func main() {
 		}
 		fmt.Printf("Wrote a first spec to %s from %d captured fields.%s\nReview it against the source: names, types, sections and options are guesses from the page. Its check:\n\n%s\n", outPath, len(cap.Fields), notes, formkit.Report(formkit.Compile(spec, nil), ""))
 
-	case "options-from-csv":
-		if len(args) < 2 {
-			fail("Usage: options-from-csv <file.csv> <column name>")
-		}
-		optionsFromCSV(arg(0), arg(1))
-
 	default:
 		fmt.Println(`Apricot form builder tool. Commands:
   check <spec.json>                      show problems and an outline (exit 1 while there are errors)
@@ -194,8 +186,7 @@ func main() {
   types --settings <type>                one type's settings
   example [tier1|tier2|both]             an example spec
   capture-script                         the script that reads a form in another web-based system
-  from-capture <capture.json>            a first spec from that script's output
-  options-from-csv <file.csv> <column>   distinct values of a column in a data export`)
+  from-capture <capture.json>            a first spec from that script's output`)
 		if cmd != "" && cmd != "help" && cmd != "--help" {
 			os.Exit(1)
 		}
@@ -210,7 +201,6 @@ func readFile(path string) []byte {
 	return b
 }
 
-func stripBOM(b []byte) []byte { return []byte(strings.TrimPrefix(string(b), "\uFEFF")) }
 
 func readSpec(path string) (any, string) {
 	v, note, err := formkit.ReadLenient(readFile(path))
@@ -404,106 +394,3 @@ func types() {
 	}
 }
 
-func optionsFromCSV(path, column string) {
-	text := string(stripBOM(readFile(path)))
-	rows := parseCSV(text)
-	if len(rows) == 0 {
-		fail("The file is empty.")
-	}
-	head := rows[0]
-	col := -1
-	for i, h := range head {
-		if strings.EqualFold(strings.TrimSpace(h), strings.TrimSpace(column)) {
-			col = i
-			break
-		}
-	}
-	if col < 0 {
-		fail(fmt.Sprintf("No column %q. Columns: %s", column, strings.Join(head, ", ")))
-	}
-	counts := map[string]int{}
-	order := []string{}
-	for _, r := range rows[1:] {
-		v := ""
-		if col < len(r) {
-			v = strings.TrimSpace(r[col])
-		}
-		if v == "" {
-			continue
-		}
-		if _, ok := counts[v]; !ok {
-			order = append(order, v)
-		}
-		counts[v]++
-	}
-	sort.SliceStable(order, func(i, j int) bool { return counts[order[i]] > counts[order[j]] })
-	fmt.Printf("%d distinct values in %q (%d rows), most used first:\n", len(order), head[col], len(rows)-1)
-	for i, v := range order {
-		if i == 200 {
-			break
-		}
-		fmt.Printf("  %d\t%s\n", counts[v], v)
-	}
-	if len(order) > 200 {
-		fmt.Printf("  … and %d more. A list this long may suit a Text field better.\n", len(order)-200)
-	}
-}
-
-// parseCSV reads comma, tab, semicolon or pipe separated text, with quotes.
-func parseCSV(text string) [][]string {
-	first := strings.SplitN(text, "\n", 2)[0]
-	delim, best := ',', -1
-	for _, d := range []rune{',', '\t', ';', '|'} {
-		if n := strings.Count(first, string(d)); n > best {
-			delim, best = d, n
-		}
-	}
-	rows := [][]string{}
-	row := []string{}
-	var cell strings.Builder
-	q := false
-	rs := []rune(text)
-	for i := 0; i < len(rs); i++ {
-		ch := rs[i]
-		switch {
-		case q:
-			if ch == '"' && i+1 < len(rs) && rs[i+1] == '"' {
-				cell.WriteRune('"')
-				i++
-			} else if ch == '"' {
-				q = false
-			} else {
-				cell.WriteRune(ch)
-			}
-		case ch == '"':
-			q = true
-		case ch == delim:
-			row = append(row, cell.String())
-			cell.Reset()
-		case ch == '\n' || ch == '\r':
-			if ch == '\r' && i+1 < len(rs) && rs[i+1] == '\n' {
-				i++
-			}
-			row = append(row, cell.String())
-			cell.Reset()
-			rows = append(rows, row)
-			row = []string{}
-		default:
-			cell.WriteRune(ch)
-		}
-	}
-	if cell.Len() > 0 || len(row) > 0 {
-		row = append(row, cell.String())
-		rows = append(rows, row)
-	}
-	out := [][]string{}
-	for _, r := range rows {
-		for _, c := range r {
-			if strings.TrimSpace(c) != "" {
-				out = append(out, r)
-				break
-			}
-		}
-	}
-	return out
-}
