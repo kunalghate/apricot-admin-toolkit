@@ -26,6 +26,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,10 +37,21 @@ import (
 )
 
 const (
+	// Records per page. Forms with more than dlBigForm records are listed dlBigPage at a time (the most
+	// Apricot gives): half the requests. Smaller forms keep smaller pages, so more of them can be asked
+	// for at once.
 	dlPageSize = 500
-	// Up to this many records (IDs from a CSV file, or parents of Tier 2 records) are asked for one at a
-	// time; more than that, and listing the whole form is quicker.
-	dlOneByOne  = 200
+	dlBigPage  = 1000
+	dlBigForm  = 10_000
+	// Up to this many records (IDs from a CSV file, parents of Tier 2 records, or the Tier 1 records whose
+	// Tier 2 records are wanted) are always asked for one at a time. More than that, and they're asked for
+	// one at a time only while that's quicker than listing the whole form: see oneByOne.
+	dlOneByOne = 200
+	// A page of dlPageSize records takes about as long as this many requests for one record (a guess:
+	// pages carry every field of 500 records).
+	dlPageCost = 25
+	// Requests sent at once while finding records. Apricot's "too many requests" answers are waited out.
+	dlParallel  = 4
 	dlMaxIDs    = 100_000
 	dlSample    = 20
 	dlFolderMax = 60
@@ -77,9 +89,11 @@ type DownloadTier2 struct {
 type DownloadPlan struct {
 	Done  bool   `json:"done"`
 	Error string `json:"error,omitempty"`
-	// Progress: records listed, of about Expected.
-	Listed   int `json:"listed"`
-	Expected int `json:"expected"`
+	// Progress: what the Check is doing now ("Finding the files: Visits records"), and Listed of about
+	// Expected for that step. Expected is 0 while it isn't known.
+	Step     string `json:"step"`
+	Listed   int    `json:"listed"`
+	Expected int    `json:"expected"`
 
 	Records  int      `json:"records"`
 	Files    int      `json:"files"`
@@ -92,6 +106,59 @@ type DownloadPlan struct {
 	Folder   string   `json:"folder"`                // the new folder, in full
 	Free     *int64   `json:"free,omitempty"`        // free space there, when known
 	Multi    int      `json:"multiFields,omitempty"` // multi-file fields chosen, which can't be downloaded
+	// The kinds of files found, most files first. The page lets people pick some of them.
+	Types []DownloadType `json:"types"`
+}
+
+// DownloadType is one kind of file in a Check ("PDF", "JPEG images"), told by the file name's extension.
+type DownloadType struct {
+	Key    string   `json:"key"`   // "pdf", "jpeg"; another extension as itself; "" for none
+	Label  string   `json:"label"` // "JPEG images"
+	Exts   []string `json:"exts"`  // the extensions seen, lower case with the dot: [".jpg", ".jpeg"]
+	Image  bool     `json:"image,omitempty"`
+	Files  int      `json:"files"`
+	Bytes  int64    `json:"bytes"`
+	Sample []string `json:"sample"` // up to 3 paths, as in DownloadPlan.Sample
+}
+
+// fileKinds names the usual kinds of files. Extensions not here are a kind of their own.
+var fileKinds = func() map[string]DownloadType {
+	m := map[string]DownloadType{}
+	add := func(key, label string, image bool, exts ...string) {
+		for _, e := range exts {
+			m[e] = DownloadType{Key: key, Label: label, Image: image}
+		}
+	}
+	add("pdf", "PDF", false, ".pdf")
+	add("jpeg", "JPEG images", true, ".jpg", ".jpeg", ".jpe")
+	add("png", "PNG images", true, ".png")
+	add("gif", "GIF images", true, ".gif")
+	add("heic", "HEIC photos (iPhone)", true, ".heic", ".heif")
+	add("tiff", "TIFF images", true, ".tif", ".tiff")
+	add("bmp", "Bitmap images", true, ".bmp")
+	add("webp", "WebP images", true, ".webp")
+	add("word", "Word", false, ".doc", ".docx")
+	add("excel", "Excel", false, ".xls", ".xlsx")
+	add("csv", "CSV", false, ".csv")
+	add("powerpoint", "PowerPoint", false, ".ppt", ".pptx")
+	add("text", "Text", false, ".txt", ".rtf")
+	add("email", "Email", false, ".msg", ".eml")
+	add("zip", "Zip", false, ".zip")
+	add("audio", "Audio", false, ".mp3", ".m4a", ".wav")
+	add("video", "Video", false, ".mp4", ".mov")
+	return m
+}()
+
+// fileKind is a file's kind, by its name's extension (capitals ignored), and that extension.
+func fileKind(name string) (DownloadType, string) {
+	ext := strings.ToLower(fileExt(strings.TrimSpace(name)))
+	if k, ok := fileKinds[ext]; ok {
+		return k, ext
+	}
+	if ext == "" {
+		return DownloadType{Key: "", Label: "No extension"}, ""
+	}
+	return DownloadType{Key: ext[1:], Label: ext + " files"}, ext
 }
 
 type dlCheck struct {
@@ -190,10 +257,33 @@ func downloadCheck(id string) (*dlCheck, error) {
 	return ch, nil
 }
 
-func (ch *dlCheck) progress(listed, expected int) {
+func (ch *dlCheck) progress(step string, listed, expected int) {
 	ch.mu.Lock()
-	ch.plan.Listed, ch.plan.Expected = listed, expected
+	ch.plan.Step, ch.plan.Listed, ch.plan.Expected = step, listed, expected
 	ch.mu.Unlock()
+}
+
+// dlCounter counts one step of the Check. add is an onPage function: got more, of total (0: unknown).
+type dlCounter struct {
+	ch          *dlCheck
+	step        string
+	done, total int
+}
+
+func (ch *dlCheck) counter(step string, total int) *dlCounter {
+	ch.progress(step, 0, total)
+	return &dlCounter{ch: ch, step: step, total: total}
+}
+
+func (k *dlCounter) add(got, total int) {
+	k.done += got
+	if total > 0 && k.total == 0 {
+		k.total = total
+	}
+	if k.done > k.total {
+		k.total = k.done
+	}
+	k.ch.progress(k.step, k.done, k.total)
 }
 
 // One file to save.
@@ -222,6 +312,7 @@ func (ch *dlCheck) run(id string) error {
 	if conn == nil {
 		return fileErr("This connection no longer exists.")
 	}
+	ch.progress("Reading the form", 0, 0)
 	forms, err := c.forms()
 	if err != nil {
 		return err
@@ -342,6 +433,8 @@ func (ch *dlCheck) run(id string) error {
 	enc := json.NewEncoder(bw)
 
 	plan := DownloadPlan{Folder: folder, Multi: multi, Sample: []string{}}
+	kinds := map[string]*DownloadType{}
+	var kindOrder []string
 	// Paths taken so far, case ignored, as 64-bit hashes: a million files take about 40 MB, not 200.
 	used := map[uint64]bool{}
 	pathKey := func(rel string) uint64 {
@@ -391,19 +484,23 @@ func (ch *dlCheck) run(id string) error {
 		if len(plan.Sample) < dlSample {
 			plan.Sample = append(plan.Sample, rel)
 		}
+		k, ext := fileKind(e.file)
+		t := kinds[k.Key]
+		if t == nil {
+			t = &k
+			t.Exts, t.Sample = []string{}, []string{}
+			kinds[k.Key] = t
+			kindOrder = append(kindOrder, k.Key)
+		}
+		if !slices.Contains(t.Exts, ext) && ext != "" {
+			t.Exts = append(t.Exts, ext)
+		}
+		t.Files++
+		t.Bytes += e.size
+		if len(t.Sample) < 3 {
+			t.Sample = append(t.Sample, rel)
+		}
 		return enc.Encode(it)
-	}
-
-	listed, expected := 0, 0
-	onPage := func(got, total int) {
-		listed += got
-		if total > 0 && expected == 0 {
-			expected = total
-		}
-		if listed > expected {
-			expected = listed
-		}
-		ch.progress(listed, expected)
 	}
 
 	// 1. The chosen form's records.
@@ -419,8 +516,19 @@ func (ch *dlCheck) run(id string) error {
 		filters.Set("filter["+key+"][start]", req.Records.From)
 		filters.Set("filter["+key+"][end]", to.AddDate(0, 0, 1).Format("2006-01-02"))
 	}
-	parents := map[int]string{} // Tier 1 records chosen, for their Tier 2 records
-	var tier2Top []dlEntry      // a Tier 2 form chosen on its own: its parents' names come after
+	topIsTier2 := top.ParentFormID != 0
+	// The chosen Tier 1 records, for their Tier 2 records: kept only when Tier 2 forms are chosen, and
+	// with their names only when names are on.
+	parents := map[int]string{}
+	wantParents := !topIsTier2 && len(subs) > 0
+	// A Tier 2 form on its own, with names: its files wait on disk, not in memory, until the parents'
+	// names are found.
+	var waiting *dlWaitFile
+	defer func() {
+		if waiting != nil {
+			waiting.remove()
+		}
+	}()
 	parentIDs := map[int]bool{}
 	recordFiles := func(r record, p pick, tier2 bool) []dlEntry {
 		name := recordName(r, p.label)
@@ -437,26 +545,40 @@ func (ch *dlCheck) run(id string) error {
 		}
 		return list
 	}
-	topIsTier2 := top.ParentFormID != 0
 	onTop := func(r record) error {
 		plan.Records++
-		if !topIsTier2 {
-			parents[r.ID] = recordName(r, main.label)
+		if wantParents {
+			name := ""
+			if req.Names {
+				name = recordName(r, main.label)
+			}
+			parents[r.ID] = name
 		}
 		for _, e := range recordFiles(r, main, topIsTier2) {
-			if topIsTier2 {
-				tier2Top = append(tier2Top, e)
+			if topIsTier2 && req.Names {
+				if waiting == nil {
+					var err error
+					if waiting, err = newWaitFile(ch.file + ".wait"); err != nil {
+						return err
+					}
+				}
 				parentIDs[e.parentID] = true
+				if err := waiting.add(e); err != nil {
+					return err
+				}
 				continue
 			}
+			// With names off, a Tier 2 record's folder needs only its parent's ID, which it has.
+			e.parentFound = topIsTier2
 			if err := emit(e); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
+	step1 := ch.counter(fmt.Sprintf("Finding the files: %s records", top.Name), 0)
 	if req.Records.Kind == "ids" {
-		found, err := c.recordsByID(top.ID, req.Records.IDs, onPage, onTop)
+		found, err := c.recordsByID(top.ID, req.Records.IDs, step1.add, onTop)
 		if err != nil {
 			return err
 		}
@@ -465,33 +587,40 @@ func (ch *dlCheck) run(id string) error {
 				plan.NotFound = append(plan.NotFound, id)
 			}
 		}
-	} else if err := c.eachRecord(top.ID, filters, onPage, onTop); err != nil {
+	} else if err := c.eachRecord(top.ID, filters, step1.add, onTop); err != nil {
 		return err
 	}
 
-	// 2. A Tier 2 form on its own: its files go under their parent records, by name.
-	if topIsTier2 && len(tier2Top) > 0 {
+	// 2. A Tier 2 form on its own, with names: its files go under their parent records, by name. (With
+	// names off they were written above: the folders need only the parents' IDs.)
+	if waiting != nil {
 		names := map[int]string{}
 		ids := make([]int, 0, len(parentIDs))
 		for id := range parentIDs {
 			ids = append(ids, id)
 		}
+		sort.Ints(ids)
 		parentFields, err := c.fields(top.ParentFormID)
 		if err != nil {
 			return err
 		}
 		parentLabel := labelFields(parentFields, nil)
-		if _, err := c.recordsByID(top.ParentFormID, ids, onPage, func(r record) error {
+		parentName := formByID[top.ParentFormID].Name
+		if parentName == "" {
+			parentName = "the parent form"
+		}
+		step2 := ch.counter("Finding the parent records in "+parentName, 0)
+		if _, err := c.recordsByID(top.ParentFormID, ids, step2.add, func(r record) error {
 			names[r.ID] = recordName(r, parentLabel)
 			return nil
 		}); err != nil {
 			return err
 		}
-		for _, e := range tier2Top {
+		if err := waiting.each(func(e dlEntry) error {
 			e.parentName, e.parentFound = names[e.parentID]
-			if err := emit(e); err != nil {
-				return err
-			}
+			return emit(e)
+		}); err != nil {
+			return err
 		}
 	}
 
@@ -515,19 +644,38 @@ func (ch *dlCheck) run(id string) error {
 			}
 			return nil
 		}
-		if req.Records.Kind != "all" && len(parents) <= dlOneByOne {
+		byParent := false
+		if req.Records.Kind != "all" {
+			if byParent, err = c.oneByOne(p.form.ID, len(parents)); err != nil {
+				return err
+			}
+		}
+		if byParent {
 			ids := make([]int, 0, len(parents))
 			for id := range parents {
 				ids = append(ids, id)
 			}
 			sort.Ints(ids)
-			for _, pid := range ids {
-				if err := c.eachRecord(p.form.ID, url.Values{"filter[parent_id]": {strconv.Itoa(pid)}}, onPage, onSub); err != nil {
-					return err
+			step := ch.counter(fmt.Sprintf("Finding the files: %s, record by record", p.form.Name), len(ids))
+			err := fetchOrdered(len(ids), func(i int) ([]record, error) {
+				return c.allRecords(p.form.ID, url.Values{"filter[parent_id]": {strconv.Itoa(ids[i])}})
+			}, func(_ int, recs []record) error {
+				step.add(1, len(ids))
+				for _, r := range recs {
+					if err := onSub(r); err != nil {
+						return err
+					}
 				}
+				return nil
+			})
+			if err != nil {
+				return err
 			}
-		} else if err := c.eachRecord(p.form.ID, nil, onPage, onSub); err != nil {
-			return err
+		} else {
+			step := ch.counter(fmt.Sprintf("Finding the files: %s records", p.form.Name), 0)
+			if err := c.eachRecord(p.form.ID, nil, step.add, onSub); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -537,6 +685,11 @@ func (ch *dlCheck) run(id string) error {
 	if req.Destination.Kind == "computer" {
 		plan.Free = diskFree(req.Destination.Root)
 	}
+	plan.Types = []DownloadType{}
+	for _, key := range kindOrder {
+		plan.Types = append(plan.Types, *kinds[key])
+	}
+	sort.SliceStable(plan.Types, func(i, j int) bool { return plan.Types[i].Files > plan.Types[j].Files })
 
 	formsUsed := []string{top.Name}
 	for _, p := range subs {
@@ -548,7 +701,7 @@ func (ch *dlCheck) run(id string) error {
 	}
 	ch.mu.Lock()
 	defer ch.mu.Unlock()
-	plan.Listed, plan.Expected = ch.plan.Listed, ch.plan.Expected
+	plan.Step, plan.Listed, plan.Expected = ch.plan.Step, ch.plan.Listed, ch.plan.Expected
 	ch.plan = plan
 	ch.spec = JobSpec{
 		ConnectionID: ch.cid, FormID: top.ID, FormName: top.Name, Kind: "download", Fields: jobFields,
@@ -560,10 +713,54 @@ func (ch *dlCheck) run(id string) error {
 	return nil
 }
 
-// eachRecord lists a form's records, a page at a time.
+// eachRecord lists a form's records: their count first (to pick the page size), the first page, then
+// the rest dlParallel at a time, handed to fn in order.
 func (c *ApricotClient) eachRecord(formID int, filters url.Values, onPage func(got, total int), fn func(record) error) error {
-	for page := 1; ; page++ {
-		recs, total, err := c.recordsPage(formID, filters, page, dlPageSize)
+	_, count, err := c.recordsPage(formID, filters, 1, 1)
+	if err != nil {
+		return err
+	}
+	size := dlPageSize
+	if count > dlBigForm {
+		size = dlBigPage
+	}
+	recs, total, err := c.recordsPage(formID, filters, 1, size)
+	if err != nil {
+		return err
+	}
+	onPage(len(recs), total)
+	for _, r := range recs {
+		if err := fn(r); err != nil {
+			return err
+		}
+	}
+	if len(recs) < size {
+		return nil
+	}
+	next := 2
+	if pages := (total + size - 1) / size; pages > 2 {
+		last := size
+		err := fetchOrdered(pages-1, func(i int) ([]record, error) {
+			recs, _, err := c.recordsPage(formID, filters, i+2, size)
+			return recs, err
+		}, func(_ int, recs []record) error {
+			onPage(len(recs), total)
+			last = len(recs)
+			for _, r := range recs {
+				if err := fn(r); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil || last < size {
+			return err
+		}
+		next = pages + 1
+	}
+	// Without a count, or with records added while listing: one page at a time until a short one.
+	for page := next; ; page++ {
+		recs, _, err := c.recordsPage(formID, filters, page, size)
 		if err != nil {
 			return err
 		}
@@ -573,14 +770,43 @@ func (c *ApricotClient) eachRecord(formID int, filters url.Values, onPage func(g
 				return err
 			}
 		}
-		if len(recs) < dlPageSize {
+		if len(recs) < size {
 			return nil
 		}
 	}
 }
 
-// recordsByID finds records on a form by ID: one at a time when there are few, otherwise by listing
-// the whole form. It returns which IDs were found.
+// allRecords lists every record that matches, for small lists (one parent's Tier 2 records).
+func (c *ApricotClient) allRecords(formID int, filters url.Values) ([]record, error) {
+	var out []record
+	for page := 1; ; page++ {
+		recs, _, err := c.recordsPage(formID, filters, page, dlPageSize)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, recs...)
+		if len(recs) < dlPageSize {
+			return out, nil
+		}
+	}
+}
+
+// oneByOne says whether asking for n of a form's records one request each is quicker than listing the
+// whole form. Up to dlOneByOne always; more only when the form is much bigger (one request for its count).
+func (c *ApricotClient) oneByOne(formID, n int) (bool, error) {
+	if n <= dlOneByOne {
+		return true, nil
+	}
+	_, total, err := c.recordsPage(formID, nil, 1, 1)
+	if err != nil {
+		return false, err
+	}
+	pages := (total + dlPageSize - 1) / dlPageSize
+	return n <= pages*dlPageCost, nil
+}
+
+// recordsByID finds records on a form by ID: one at a time (dlParallel at once) when that's quicker,
+// otherwise by listing the whole form. It returns which IDs were found.
 func (c *ApricotClient) recordsByID(formID int, ids []int, onPage func(got, total int), fn func(record) error) (map[int]bool, error) {
 	want := map[int]bool{}
 	for _, id := range ids {
@@ -594,22 +820,68 @@ func (c *ApricotClient) recordsByID(formID int, ids []int, onPage func(got, tota
 		found[r.ID] = true
 		return fn(r)
 	}
-	if len(want) > dlOneByOne {
+	one, err := c.oneByOne(formID, len(want))
+	if err != nil {
+		return found, err
+	}
+	if !one {
 		return found, c.eachRecord(formID, nil, onPage, keep)
 	}
-	for _, id := range uniqueInts(ids) {
-		recs, _, err := c.recordsPage(formID, url.Values{"filter[id]": {strconv.Itoa(id)}}, 1, 1)
-		if err != nil {
-			return found, err
-		}
-		onPage(len(recs), len(want))
+	list := uniqueInts(ids)
+	err = fetchOrdered(len(list), func(i int) ([]record, error) {
+		recs, _, err := c.recordsPage(formID, url.Values{"filter[id]": {strconv.Itoa(list[i])}}, 1, 1)
+		return recs, err
+	}, func(_ int, recs []record) error {
+		onPage(1, len(want))
 		for _, r := range recs {
 			if err := keep(r); err != nil {
-				return found, err
+				return err
 			}
 		}
+		return nil
+	})
+	return found, err
+}
+
+// fetchOrdered runs get(0) … get(n-1), dlParallel at a time, and hands each result to use in order, so
+// what's found is the same as one at a time. At most dlParallel results wait at once. It stops at the
+// first error.
+func fetchOrdered[T any](n int, get func(i int) (T, error), use func(i int, v T) error) error {
+	type result struct {
+		v   T
+		err error
 	}
-	return found, nil
+	results := make([]chan result, n)
+	for i := range results {
+		results[i] = make(chan result, 1)
+	}
+	slots := make(chan struct{}, dlParallel)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for i := 0; i < n; i++ {
+			select {
+			case slots <- struct{}{}:
+			case <-stop:
+				return
+			}
+			go func(i int) {
+				v, err := get(i)
+				results[i] <- result{v, err}
+			}(i)
+		}
+	}()
+	for i := 0; i < n; i++ {
+		r := <-results[i]
+		<-slots
+		if r.err != nil {
+			return r.err
+		}
+		if err := use(i, r.v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func uniqueInts(in []int) []int {
@@ -881,9 +1153,72 @@ func dlPath(layout string, names bool, e dlEntry) ([]string, bool) {
 	return parts, renamed
 }
 
+// dlWaitFile holds a Check's files on disk while something else is found first (a Tier 2 form's
+// parents), so a million of them don't sit in memory.
+type dlWaitFile struct {
+	path string
+	f    *os.File
+	w    *bufio.Writer
+	enc  *json.Encoder
+}
+
+type dlWaiting struct {
+	Tier2    bool      `json:"t,omitempty"`
+	Form     string    `json:"fo"`
+	RecID    int       `json:"r"`
+	RecName  string    `json:"rn"`
+	ParentID int       `json:"p"`
+	FieldID  int       `json:"fi"`
+	Field    string    `json:"fl"`
+	File     string    `json:"f"`
+	Size     int64     `json:"s"`
+	Added    time.Time `json:"a"`
+}
+
+func newWaitFile(path string) (*dlWaitFile, error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	w := bufio.NewWriter(f)
+	return &dlWaitFile{path: path, f: f, w: w, enc: json.NewEncoder(w)}, nil
+}
+
+func (wf *dlWaitFile) add(e dlEntry) error {
+	return wf.enc.Encode(dlWaiting{Tier2: e.tier2, Form: e.form, RecID: e.recID, RecName: e.recName, ParentID: e.parentID, FieldID: e.fieldID, Field: e.field, File: e.file, Size: e.size, Added: e.added})
+}
+
+// each reads the files back, in the order they were added.
+func (wf *dlWaitFile) each(fn func(dlEntry) error) error {
+	if err := wf.w.Flush(); err != nil {
+		return err
+	}
+	if _, err := wf.f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bufio.NewReader(wf.f))
+	for {
+		var x dlWaiting
+		if err := dec.Decode(&x); err == io.EOF {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := fn(dlEntry{tier2: x.Tier2, form: x.Form, recID: x.RecID, recName: x.RecName, parentID: x.ParentID, fieldID: x.FieldID, field: x.Field, file: x.File, size: x.Size, added: x.Added}); err != nil {
+			return err
+		}
+	}
+}
+
+func (wf *dlWaitFile) remove() {
+	wf.f.Close()
+	os.Remove(wf.path)
+}
+
 // ── Starting the job ──
 
-func (ch *dlCheck) startJob(limit int) (JobSummary, error) {
+// startJob starts the download. types: the kinds of files to download (DownloadType.Key); nil for all.
+func (ch *dlCheck) startJob(limit int, types []string) (JobSummary, error) {
 	ch.mu.Lock()
 	if !ch.plan.Done || ch.plan.Error != "" {
 		ch.mu.Unlock()
@@ -897,8 +1232,34 @@ func (ch *dlCheck) startJob(limit int) (JobSummary, error) {
 		ch.mu.Unlock()
 		return JobSummary{}, httpErr(400, "There are no files to download.")
 	}
-	ch.started = true
 	spec, total, file := ch.spec, ch.plan.Files, ch.file
+	var keep map[string]bool // nil: every kind
+	if types != nil {
+		keep = map[string]bool{}
+		for _, k := range types {
+			keep[k] = true
+		}
+		total = 0
+		var labels []string
+		for _, t := range ch.plan.Types {
+			if keep[t.Key] {
+				total += t.Files
+				labels = append(labels, t.Label)
+			}
+		}
+		if total == 0 {
+			ch.mu.Unlock()
+			return JobSummary{}, httpErr(400, "Select at least one kind of file.")
+		}
+		if total == ch.plan.Files {
+			keep = nil // every kind found was chosen
+		} else if spec.Download != nil {
+			d := *spec.Download
+			d.Types = labels
+			spec.Download = &d
+		}
+	}
+	ch.started = true
 	ch.mu.Unlock()
 	conn := getConnection(ch.cid)
 	if conn == nil {
@@ -916,11 +1277,19 @@ func (ch *dlCheck) startJob(limit int) (JobSummary, error) {
 	j, err := insertJobItems(meta, spec, total, func(add func(JobItem) error) error {
 		sc := bufio.NewScanner(f)
 		sc.Buffer(make([]byte, 64*1024), 4<<20)
+		n := 0
 		for sc.Scan() {
 			var it JobItem
 			if err := json.Unmarshal(sc.Bytes(), &it); err != nil {
 				return err
 			}
+			if keep != nil {
+				if k, _ := fileKind(it.Name); !keep[k.Key] {
+					continue
+				}
+			}
+			it.N = n
+			n++
 			if err := add(it); err != nil {
 				return err
 			}

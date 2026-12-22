@@ -29,12 +29,12 @@ export function StepBar({
   missing?: string | null;
   onNext: () => void;
   busy?: boolean;
-  /** Work in progress after the button was used, like finding records. */
+  /** Work in progress after the button was used, like finding records. A total of 0: the label alone. */
   progress?: { label: string; done: number; total: number; startedAt?: number } | null;
   icon?: ReactNode;
 }) {
   const eta =
-    progress?.startedAt && progress.done > 0 ? Math.round((((Date.now() - progress.startedAt) / progress.done) * (progress.total - progress.done)) / 1000) : null;
+    progress?.startedAt && progress.done > 0 && progress.total > 0 ? Math.round((((Date.now() - progress.startedAt) / progress.done) * (progress.total - progress.done)) / 1000) : null;
   return (
     <div className="mt-6 flex items-center gap-4 border-t border-stone-200 pt-5">
       {onBack && (
@@ -46,10 +46,13 @@ export function StepBar({
         {progress ? (
           <div className="space-y-1.5 max-w-md ml-auto">
             <div className="text-sm text-stone-600 flex justify-between gap-3">
-              <span>{progress.label} {progress.done.toLocaleString()} of {progress.total.toLocaleString()}</span>
+              <span>
+                {progress.label}
+                {progress.total > 0 && ` ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`}
+              </span>
               {eta != null && eta > 5 && <span className="text-stone-400">About {formatDuration(eta)} left</span>}
             </div>
-            <Progress value={progress.total ? (progress.done / progress.total) * 100 : 100} />
+            {progress.total > 0 && <Progress value={(progress.done / progress.total) * 100} />}
           </div>
         ) : (
           missing && <span className="text-sm text-stone-500">{missing}</span>
