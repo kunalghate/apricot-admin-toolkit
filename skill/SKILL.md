@@ -34,7 +34,14 @@ Find out, from the message and the attachments:
   case notes, household members). If someone asks for a Tier 2 form, ask which Tier 1 form it goes under,
   by name or form ID, unless they said.
 - **The source.** A screenshot, a PDF or photo of a paper form, a description, the JSON from the capture
-  script (section 4), a form definition export, or a data export.
+  script (section 4), or a form definition export or data dictionary. For options: a pasted list, or a
+  file with one column of the option values.
+- **Never read client records.** A data export or report of records (one row per client) is not a
+  source, even to find a dropdown's options: it holds names, addresses and dates of birth. If the user
+  offers one, or attaches one, don't open it. Say why, and ask for the option list instead: from the old
+  system's dropdown or picklist settings, a data dictionary, or typed in (`references/option-sources.md`).
+- **Screenshots of a blank form.** If a screenshot or PDF shows a real client's data, leave the data out
+  (section 2) and ask that next time they use a blank form or a test record.
 
 ## 2. Read the source
 
@@ -92,8 +99,9 @@ They paste the JSON it copies back to you. Save it to a file and run `TOOL from-
 "<form name>" --out spec.json`: that makes a first spec with every option and rule from the page, and
 prints its check. Review it against the screenshot (labels, sections, types), then continue at step 5.
 
-If the user has a **data export** (CSV) of the old system, `TOOL options-from-csv <file.csv> "<column>"`
-lists the values people used.
+If the user offers a **data export** of the old system's records to get the options, ask for the option
+lists instead (section 1): they're in the old system's dropdown or picklist settings, or a data
+dictionary. A pasted list or a one-column file of the values is fine.
 
 ## 5. Write the spec and check it (loop)
 
@@ -177,7 +185,8 @@ form whose Tier 1 form now exists: use `"parent": { "id": <form ID> }`.
 - Conditional questions (shown only for some answers): keep the fields and write rules that show them.
   What rules can't do here (`references/rules.md`) goes in the field's `note`, to set up in Apricot.
 - A form name must be unique in the spec. Use the name the user gives, or the source's title.
-- Keep the user's data private: no real client data in specs or files.
+- Keep the user's data private: no real client data in specs or files. Never read record-level data
+  (data exports, reports of client records), even for one column: ask for the option list instead.
 
 ## If the tool can't run
 

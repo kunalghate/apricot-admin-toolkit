@@ -187,6 +187,11 @@ the root) or upload the zip to claude.ai.
   (`UPDATE_FORMKIT=1 go test -run TestFormkitParity` rewrites it). Change both sides together.
 - The script must never make anything when a name lookup fails, and must say what was made when it stops
   partway. Unknown or proposed options block the script (in the tool and the editor page).
+- **Option lists only, never client records** (from an organization's review, 2026-12-22): the skill takes
+  option lists (pasted, a one-column file, a definition export or data dictionary, capture output, screenshots),
+  never a data export or report of records, even for one column. The tool had an `options-from-csv` command
+  for exports; it was removed. Don't add a way to read record-level files back. Screenshots should be of a blank
+  form or a test record.
 - **Form names already taken:** before it asks to confirm, the script reads the organization's forms (a Link
   field's `link_to` list on a draft that's never saved) and stops if a new form's name is already there (case and
   spaces ignored), naming the form ID. It never adds a number by itself: a clash usually means an earlier run.

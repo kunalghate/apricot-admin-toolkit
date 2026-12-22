@@ -6,6 +6,11 @@ organization's data (staff, programs, sites), and the rules that show or hide qu
 
 Never make options up. Mark them, and get them from one of these, best first.
 
+Only option lists, never client records. A data export or report of records (one row per client) holds
+names, addresses and dates of birth, and a column that looks like a dropdown may be free text (staff
+names, notes). If the user offers or attaches one, don't open it: say why, and ask for the option list
+from one of the sources below.
+
 ## 1. The form's own definition, read in the browser (web systems)
 
 If the old system runs in a browser, the capture script reads every dropdown's options (even closed),
@@ -17,10 +22,10 @@ conditional ones). See `capture.md`. Lists that load as you type aren't in the p
 Many systems export a form's definition, a codebook or a data dictionary (CSV, Excel, PDF). If the user
 has one, read the options from it.
 
-## 3. A data export from the old system
+## 3. The list itself
 
-The values people actually chose. `options-from-csv <file.csv> "<column>"` lists the distinct values with
-counts. Show the list to the user: old data has typos and retired values.
+The old system's settings for a dropdown or picklist usually show its values. The user can paste them,
+or send a file with one column of the values, one per line, in order.
 
 ## 4. More screenshots
 

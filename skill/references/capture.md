@@ -35,5 +35,5 @@ shows a small panel.
 - "Form read: 0 fields": the form may be inside a frame from another site. Ask the user to open the frame's page
   by itself (right-click in the form, "Open frame in new tab", if the browser offers it), or to send
   screenshots with dropdowns open.
-- Some systems draw their own dropdowns without a list in the page. Their options are missing; ask for an
-  export or screenshots (`option-sources.md`).
+- Some systems draw their own dropdowns without a list in the page. Their options are missing; ask for the
+  option lists or screenshots with the dropdowns open (`option-sources.md`). Never a data export of records.
