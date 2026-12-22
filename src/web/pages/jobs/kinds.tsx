@@ -162,7 +162,7 @@ function downloadView(run: JobSummary): KindView {
         ? `${saved.toLocaleString()} downloaded · ${c.skipped.toLocaleString()} not downloaded`
         : run.total === 1 ? "The file is downloaded" : `All ${saved.toLocaleString()} files are downloaded`,
     trialTitle: (done) => `Test done: ${plural(done, "file")} downloaded. Open the folder and check them.`,
-    subtitle: [run.formName, d?.records, d && `${LAYOUT_WORDS[d.layout]}`, `to ${d?.folder || run.locationLabel}`].filter(Boolean).join(" · "),
+    subtitle: [run.formName, d?.records, d?.types?.length ? `only ${d.types.join(", ")}` : "", d && `${LAYOUT_WORDS[d.layout]}`, `to ${d?.folder || run.locationLabel}`].filter(Boolean).join(" · "),
     counts: (
       <>
         <span className="text-lime-800">✓ {c.verified.toLocaleString()} downloaded</span>

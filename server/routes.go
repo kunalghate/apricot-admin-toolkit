@@ -667,9 +667,10 @@ func routes(mux *http.ServeMux) {
 		}
 		var body struct {
 			Limit json.Number `json:"limit"`
+			Types []string    `json:"types"` // the kinds of files to download; left out: all
 		}
 		_ = decodeBody(r, &body)
-		s, err := ch.startJob(toInt(body.Limit))
+		s, err := ch.startJob(toInt(body.Limit), body.Types)
 		if err != nil {
 			return nil, err
 		}

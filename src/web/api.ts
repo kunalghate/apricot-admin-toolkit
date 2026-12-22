@@ -138,7 +138,8 @@ export const api = {
   // Downloading files from records
   downloadCheck: (cid: string, body: DownloadRequest) => call<{ id: string }>("POST", `/api/c/${cid}/downloads`, body),
   downloadPlan: (id: string) => call<DownloadPlan>("GET", `/api/downloads/${id}`),
-  downloadStart: (id: string, limit?: number) => call<JobSummary>("POST", `/api/downloads/${id}/start`, { limit }),
+  /** types: the kinds of files to download (DownloadType.key); left out: all. */
+  downloadStart: (id: string, limit?: number, types?: string[]) => call<JobSummary>("POST", `/api/downloads/${id}/start`, { limit, types }),
   openFolder: (runId: string) => call<{ ok: true }>("POST", `/api/runs/${runId}/open-folder`, {}),
 
   // Runs

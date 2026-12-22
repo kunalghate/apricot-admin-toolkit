@@ -190,6 +190,8 @@ export interface DownloadSpec {
   folder: string;
   /** The folder is on this computer, so it can be opened. */
   local: boolean;
+  /** The kinds of files chosen ("PDF", "JPEG images"), when only some of those found were. */
+  types?: string[];
 }
 
 export type DownloadLayout = "record" | "field" | "flat";
@@ -213,7 +215,10 @@ export interface DownloadRequest {
 export interface DownloadPlan {
   done: boolean;
   error?: string;
+  /** What the Check is doing now, such as "Finding the files: Visits records". listed of expected counts it. */
+  step?: string;
   listed: number;
+  /** 0 while not known. */
   expected: number;
   records: number;
   files: number;
@@ -226,6 +231,21 @@ export interface DownloadPlan {
   folder: string;
   free?: number;
   multiFields?: number;
+  /** The kinds of files found, most files first. */
+  types?: DownloadType[];
+}
+
+/** One kind of file in a Check ("PDF", "JPEG images"), told by the file name's extension. */
+export interface DownloadType {
+  /** "pdf", "jpeg"; another extension as itself; "" for files without one. */
+  key: string;
+  label: string;
+  /** The extensions seen, lower case with the dot. */
+  exts: string[];
+  image?: boolean;
+  files: number;
+  bytes: number;
+  sample: string[];
 }
 
 /** How an attach job matched files to records. Spreadsheet columns are kept by name. */

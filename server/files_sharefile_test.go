@@ -309,7 +309,7 @@ func TestShareFileDownloadJob(t *testing.T) {
 	if ch.plan.Folder != "/Personal Folders/Exports/Apricot files - Client Intake - "+time.Now().Format("2006-01-02") {
 		t.Fatalf("folder %q", ch.plan.Folder)
 	}
-	s, err := ch.startJob(0)
+	s, err := ch.startJob(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

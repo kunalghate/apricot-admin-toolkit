@@ -288,7 +288,16 @@ Download files (`pages/download/`, reached from the **Files** page, `pages/Files
 fields, Tier 2 forms' fields ticked too) → Records (all, created or changed between dates, record IDs) → Folders
 (three layouts; records named by their duplicate-check fields, more fields can be added, or IDs only) → Save to
 (then the Check) → Start. The server writes the Check's items to
-a plan file, so big forms never sit in memory. Names keep only letters, digits, spaces and `- _ . ( )`, so they work
+a plan file, so big forms never sit in memory. The Check says which step it's on (`DownloadPlan.step`, each step with its
+own count). It reads pages and single records `dlParallel` at a time, handed over in order (`fetchOrdered`), so the plan
+is the same as one at a time. Related records (IDs, parents, Tier 2 records under chosen records) are asked for one at a
+time only while that's quicker than listing the whole form (`oneByOne`: the form's count, and `dlPageCost`, a guess not
+yet timed on real Apricot). With names off, a Tier 2 form's parents aren't looked up. Pages are 500 records, or 1,000 (the most
+Apricot gives) for forms over `dlBigForm` records, decided by a count request first. Nothing grows with the number of
+records except the path hashes: Tier 1 records are kept only when Tier 2 forms are chosen, and a Tier 2 form's files
+wait on disk (`dlWaitFile`) while its parents are found. The Check counts files by kind (`DownloadPlan.types`,
+`fileKind`: the extension, capitals ignored, common spellings joined); the Start step lists them, all ticked, and the
+job gets only the kinds chosen (`startJob(limit, types)`). Names keep only letters, digits, spaces and `- _ . ( )`, so they work
 on Windows, Mac and Linux; every file name carries its record. Details and what
 was left out: `docs/design/download-files.md`.
 

@@ -11,8 +11,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +32,7 @@ type fakeFiles struct {
 	preview   map[string]bool // Image fields: the API sends a smaller preview
 	downloads int
 	lists     int
+	queries   []url.Values // every record list asked for
 }
 
 const (
@@ -89,6 +92,7 @@ func (f *fakeFiles) handler(w http.ResponseWriter, r *http.Request) {
 		reply(200, map[string]any{"data": []any{field(7100, 17, "Visit Date"), field(dlNotes, 29, "Visit Notes")}})
 	case p == "/v1/apricot/records" && r.Method == "GET":
 		f.lists++
+		f.queries = append(f.queries, q)
 		form, _ := strconv.Atoi(q.Get("form_id"))
 		size, _ := strconv.Atoi(q.Get("page[size]"))
 		page, _ := strconv.Atoi(q.Get("page[number]"))
@@ -239,7 +243,7 @@ func TestDownloadEverythingByRecord(t *testing.T) {
 	if fake.downloads != 0 {
 		t.Fatal("the check downloaded files")
 	}
-	s, err := ch.startJob(0)
+	s, err := ch.startJob(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +303,7 @@ func TestDownloadResumeAndRemovedFile(t *testing.T) {
 	fake.gone["25670/7001"] = true // removed in Apricot after the check
 	fake.mu.Unlock()
 
-	s, err := ch.startJob(2) // the test: 2 files
+	s, err := ch.startJob(2, nil) // the test: 2 files
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +312,7 @@ func TestDownloadResumeAndRemovedFile(t *testing.T) {
 	if sum.State != "paused" || sum.Counts["verified"]+sum.Counts["skipped"] != 2 {
 		t.Fatalf("after the test: %s %v", sum.State, sum.Counts)
 	}
-	if _, err := ch.startJob(0); err == nil {
+	if _, err := ch.startJob(0, nil); err == nil {
 		t.Fatal("a check started twice")
 	}
 	j.start(0)
@@ -362,7 +366,11 @@ func TestDownloadFiltersAndLayouts(t *testing.T) {
 	// A Tier 2 form on its own: still under the parent's folder.
 	req = dlRequest(dir)
 	req.FormID, req.Fields, req.Tier2 = dlTier2, []int{dlNotes}, nil
-	plan = checkDownload(t, req).plan
+	tch := checkDownload(t, req)
+	plan = tch.plan
+	if _, err := os.Stat(tch.file + ".wait"); !os.IsNotExist(err) {
+		t.Fatalf("the waiting file is still there: %v", err)
+	}
 	if strings.Join(sortedCopy(plan.Sample), "|") != "Jane Smith (25669)/Visits/2026-05-01 (16307)/Visit Notes/25669 Jane Smith - 16307 2026-05-01 - 2026-03-04 notes.pdf|No parent record (99999)/Visits/2026-05-02 (16308)/Visit Notes/99999 - 16308 2026-05-02 - 2026-03-04 orphan.pdf" {
 		t.Fatalf("tier 2 alone: %v", plan.Sample)
 	}
@@ -393,7 +401,7 @@ func TestDownloadImagePreview(t *testing.T) {
 	req := dlRequest(dir)
 	req.Fields, req.Tier2 = []int{dlPhoto}, nil
 	ch := checkDownload(t, req)
-	s, err := ch.startJob(0)
+	s, err := ch.startJob(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +581,7 @@ func TestDownloadSFTPWriter(t *testing.T) {
 func TestJobItemsActivityOrder(t *testing.T) {
 	_, dir := setupDownloadTest(t)
 	ch := checkDownload(t, dlRequest(dir))
-	s, err := ch.startJob(2)
+	s, err := ch.startJob(2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -601,5 +609,181 @@ func TestJobItemsActivityOrder(t *testing.T) {
 	_, pending := j.itemsQuery(itemQuery{filter: "pending", sort: "activity", limit: 100})
 	if len(pending) != 3 {
 		t.Fatalf("pending: %d", len(pending))
+	}
+}
+
+// fetchOrdered hands results over in order, whatever order they finish in, and stops at an error.
+func TestFetchOrdered(t *testing.T) {
+	var got []int
+	err := fetchOrdered(30, func(i int) (int, error) {
+		time.Sleep(time.Duration((30-i)%7) * time.Millisecond)
+		return i * 10, nil
+	}, func(i, v int) error {
+		if v != i*10 {
+			t.Fatalf("result %d is %d", i, v)
+		}
+		got = append(got, i)
+		return nil
+	})
+	if err != nil || len(got) != 30 || !sort.IntsAreSorted(got) {
+		t.Fatalf("order: %v %v", got, err)
+	}
+	used := 0
+	err = fetchOrdered(30, func(i int) (int, error) {
+		if i == 5 {
+			return 0, fmt.Errorf("page 5 failed")
+		}
+		return i, nil
+	}, func(i, v int) error { used++; return nil })
+	if err == nil || used != 5 {
+		t.Fatalf("error: %v after %d", err, used)
+	}
+}
+
+func listsOf(fake *fakeFiles, form int, filter string) int {
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	n := 0
+	for _, q := range fake.queries {
+		if q.Get("form_id") == strconv.Itoa(form) && (filter == "" && q.Get("filter[id]") == "" && q.Get("filter[parent_id]") == "" && q.Get("page[size]") != "1" || filter != "" && q.Get(filter) != "") {
+			n++
+		}
+	}
+	return n
+}
+
+// A form is listed several pages at a time, and its files keep the records' order. Small forms use
+// pages of 500; forms over dlBigForm records, pages of 1,000.
+func TestDownloadManyPagesInOrder(t *testing.T) {
+	fake, dir := setupDownloadTest(t)
+	for i := 0; i < 3300; i++ {
+		fake.addRecord(30000+i, dlTier1, 0, fmt.Sprintf("Person %d", i), "2026-03-02 09:00:00", map[int]string{dlConsent: "c.pdf"})
+	}
+	req := dlRequest(dir)
+	req.Tier2 = nil
+	ch := checkDownload(t, req)
+	if ch.plan.Records != 3303 || ch.plan.Files != 3303 {
+		t.Fatalf("plan: %+v", ch.plan)
+	}
+	b, _ := os.ReadFile(ch.file)
+	last := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var it JobItem
+		_ = json.Unmarshal([]byte(line), &it)
+		if it.RecordID >= 30000 && it.RecordID < last {
+			t.Fatalf("record %d after %d", it.RecordID, last)
+		}
+		if it.RecordID >= 30000 {
+			last = it.RecordID
+		}
+	}
+	if last != 33299 {
+		t.Fatalf("last record %d", last)
+	}
+	sizes := func() map[string]int {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		m := map[string]int{}
+		for _, q := range fake.queries {
+			m[q.Get("page[size]")]++
+		}
+		fake.queries = nil
+		return m
+	}
+	if m := sizes(); m["1000"] != 0 || m["500"] != 7 {
+		t.Fatalf("small form pages: %v", m)
+	}
+	for i := 3300; i < 12000; i++ {
+		fake.addRecord(30000+i, dlTier1, 0, fmt.Sprintf("Person %d", i), "2026-03-02 09:00:00", nil)
+	}
+	if ch := checkDownload(t, req); ch.plan.Records != 12003 {
+		t.Fatalf("big form: %d records", ch.plan.Records)
+	}
+	if m := sizes(); m["1000"] != 13 || m["500"] != 0 {
+		t.Fatalf("big form pages: %v", m)
+	}
+}
+
+// 250 records by ID on a form of 5,000: asked for one at a time, not by listing the form. Their Tier 2
+// form is small, so it's listed whole.
+func TestDownloadOneByOneWhenQuicker(t *testing.T) {
+	fake, dir := setupDownloadTest(t)
+	ids := []int{25669}
+	for i := 0; i < 5000; i++ {
+		fake.addRecord(40000+i, dlTier1, 0, fmt.Sprintf("Person %d", i), "2026-03-02 09:00:00", nil)
+		if i < 249 {
+			ids = append(ids, 40000+i)
+		}
+	}
+	req := dlRequest(dir)
+	req.Records.Kind, req.Records.IDs = "ids", ids
+	ch := checkDownload(t, req)
+	if ch.plan.Records != 251 || ch.plan.Files != 3 {
+		t.Fatalf("plan: %+v", ch.plan)
+	}
+	if n := listsOf(fake, dlTier1, "filter[id]"); n != 250 {
+		t.Fatalf("%d one-record requests", n)
+	}
+	if n := listsOf(fake, dlTier1, ""); n != 0 {
+		t.Fatalf("the Tier 1 form was listed %d times", n)
+	}
+	if n := listsOf(fake, dlTier2, "filter[parent_id]"); n != 0 || listsOf(fake, dlTier2, "") != 1 {
+		t.Fatalf("Tier 2: %d by parent", n)
+	}
+	if ch.plan.Step != "Finding the files: Visits records" {
+		t.Fatalf("step %q", ch.plan.Step)
+	}
+}
+
+// A Tier 2 form on its own with names off: the parents aren't looked up.
+func TestDownloadTier2NoNamesNoParentLookup(t *testing.T) {
+	fake, dir := setupDownloadTest(t)
+	req := dlRequest(dir)
+	req.FormID, req.Fields, req.Tier2, req.Names = dlTier2, []int{dlNotes}, nil, false
+	plan := checkDownload(t, req).plan
+	if got := strings.Join(sortedCopy(plan.Sample), "|"); got != "25669/Visits/16307/Visit Notes/25669 - 16307 - 2026-03-04 notes.pdf|99999/Visits/16308/Visit Notes/99999 - 16308 - 2026-03-04 orphan.pdf" {
+		t.Fatalf("sample: %s", got)
+	}
+	if n := listsOf(fake, dlTier1, "filter[id]") + listsOf(fake, dlTier1, ""); n != 0 {
+		t.Fatalf("parents looked up %d times", n)
+	}
+}
+
+// The Check counts the kinds of files; the job downloads only the kinds chosen.
+func TestDownloadFileTypes(t *testing.T) {
+	_, dir := setupDownloadTest(t)
+	ch := checkDownload(t, dlRequest(dir))
+	types := ch.plan.Types
+	if len(types) != 2 || types[0].Key != "pdf" || types[0].Files != 4 || types[0].Label != "PDF" || strings.Join(types[0].Exts, ",") != ".pdf" ||
+		types[1].Key != "png" || !types[1].Image || types[1].Files != 1 || types[1].Sample[0] != "Jane Smith (25669)/Photo ID/25669 Jane Smith - 2026-03-04 license.png" {
+		t.Fatalf("types: %+v", types)
+	}
+	if _, err := ch.startJob(0, []string{}); err == nil || !strings.Contains(err.Error(), "at least one kind") {
+		t.Fatalf("no kinds: %v", err)
+	}
+	s, err := ch.startJob(0, []string{"png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Total != 1 || s.Download == nil || strings.Join(s.Download.Types, ",") != "PNG images" {
+		t.Fatalf("summary: %d %+v", s.Total, s.Download)
+	}
+	sum := waitForJob(t, getJob(s.ID))
+	if sum.State != "done" || sum.Counts["verified"] != 1 {
+		t.Fatalf("job: %s %v", sum.State, sum.Counts)
+	}
+	var got []string
+	for p := range filesUnder(t, dir) {
+		got = append(got, filepath.Base(p))
+	}
+	sort.Strings(got)
+	if strings.Join(got, "|") != "25669 Jane Smith - 2026-03-04 license.png|files.csv" {
+		t.Fatalf("files: %v", got)
+	}
+	// Capitals and spellings: one kind.
+	for name, key := range map[string]string{"a.PDF": "pdf", "b.JPEG": "jpeg", "c.jpg": "jpeg", "d.Odt": "odt", "noext": "", "e.tar.gz": "gz"} {
+		if k, _ := fileKind(name); k.Key != key {
+			t.Fatalf("%s: %q", name, k.Key)
+		}
 	}
 }

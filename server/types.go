@@ -366,4 +366,6 @@ type DownloadSpec struct {
 	// The job's new folder, in full, and whether it's on this computer (so the page can open it).
 	Folder string `json:"folder"`
 	Local  bool   `json:"local"`
+	// The kinds of files chosen ("PDF", "JPEG images"), when only some of those found were.
+	Types []string `json:"types,omitempty"`
 }

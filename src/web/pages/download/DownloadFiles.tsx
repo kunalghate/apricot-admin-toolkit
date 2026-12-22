@@ -14,7 +14,7 @@ import { StepFiles, type Which } from "./StepFiles";
 import { StepRecords, type Records } from "./StepRecords";
 import { StepFolders, type Folders } from "./StepFolders";
 import { isImageField } from "../../../shared/fields";
-import type { Connection, DownloadPlan, DownloadRequest } from "../../../shared/types";
+import type { Connection, DownloadPlan, DownloadRequest, DownloadType } from "../../../shared/types";
 
 const STEPS = ["Files", "Records", "Folders", "Save to", "Start"];
 
@@ -141,8 +141,10 @@ function StepSaveTo({
     if (!req) return;
     setError(null);
     cancelled.current = false;
-    const startedAt = Date.now();
-    setProgress({ label: "Finding the files: records", done: 0, total: 0, startedAt });
+    // Each step of the Check has its own count, so the time left is worked out per step.
+    let step = "Reading the form";
+    let startedAt = Date.now();
+    setProgress({ label: step, done: 0, total: 0, startedAt });
     try {
       const { id } = await api.downloadCheck(connection.id, req);
       for (let wait = 300; ; wait = Math.min(1500, wait + 300)) {
@@ -154,7 +156,12 @@ function StepSaveTo({
           onChecked({ id, plan });
           return;
         }
-        setProgress({ label: "Finding the files: records", done: plan.listed, total: Math.max(plan.expected, plan.listed), startedAt });
+        const label = plan.step || "Finding the files";
+        if (label !== step) {
+          step = label;
+          startedAt = Date.now();
+        }
+        setProgress({ label, done: plan.listed, total: Math.max(plan.expected, plan.listed), startedAt });
       }
     } catch (e) {
       setError((e as Error).message);
@@ -193,7 +200,7 @@ function StepSaveTo({
         next="Next: check the files"
         missing={dest ? null : "Choose a folder."}
         busy={!!progress}
-        progress={progress && progress.total > 0 ? progress : null}
+        progress={progress}
         onNext={runCheck}
       />
     </div>
@@ -221,7 +228,15 @@ function StepStart({
   onStarted: (id: string) => void;
 }) {
   const p = check.plan;
-  const short = p.free != null && p.free < p.bytes * 1.05;
+  const types = p.types ?? [];
+  // Every kind of file is ticked to start. With one kind only, there's nothing to choose.
+  const [chosen, setChosen] = useState(() => new Set(types.map((t) => t.key)));
+  const picked = types.filter((t) => chosen.has(t.key));
+  const some = types.length > 1 && picked.length < types.length;
+  const files = some ? picked.reduce((n, t) => n + t.files, 0) : p.files;
+  const bytes = some ? picked.reduce((n, t) => n + t.bytes, 0) : p.bytes;
+  const sample = some ? picked.flatMap((t) => t.sample) : p.sample;
+  const short = p.free != null && p.free < bytes * 1.05;
 
   if (p.files === 0) {
     return (
@@ -241,23 +256,24 @@ function StepStart({
     <StartPanel
       connection={connection}
       icon={<HardDriveDownload className="size-6" />}
-      title={`Ready to download ${plural(p.files, "file")}`}
-      subtitle={`${formatBytes(p.bytes)} from ${plural(p.records, "record")}. Nothing changes in Apricot.`}
-      count={p.files}
-      disabled={short}
+      title={`Ready to download ${plural(files, "file")}`}
+      subtitle={some ? `${formatBytes(bytes)}. Nothing changes in Apricot.` : `${formatBytes(bytes)} from ${plural(p.records, "record")}. Nothing changes in Apricot.`}
+      count={files}
+      disabled={short || files === 0}
       labels={{
         test: `Download ${TRIAL} files as a test`,
-        all: `Download all ${p.files.toLocaleString()} files`,
-        only: p.files === 1 ? "Download the file" : `Download the ${p.files} files`,
+        all: `Download all ${files.toLocaleString()} files`,
+        only: files === 1 ? "Download the file" : `Download the ${files} files`,
         testNote: `The test downloads ${TRIAL} files and stops, so you can open the folder and check the names first.`,
         allIcon: <Download className="size-4" />,
       }}
       onBack={onBack}
       onStart={async (trial) => {
-        const job = await api.downloadStart(check.id, trial ? TRIAL : undefined);
+        const job = await api.downloadStart(check.id, trial ? TRIAL : undefined, some ? picked.map((t) => t.key) : undefined);
         onStarted(job.id);
       }}
     >
+      {types.length > 1 && <FileTypes types={types} chosen={chosen} setChosen={setChosen} />}
       <dl className="space-y-2 text-sm">
         <Fact label="New folder">
           <span className="break-all font-mono text-xs">{p.folder}</span>
@@ -265,7 +281,7 @@ function StepStart({
         {dest.location.kind === "server" && <Fact label="File server">{dest.label.split(":")[0]}</Fact>}
         <Fact label="For example">
           <span className="font-mono text-xs text-stone-600 space-y-0.5 min-w-0">
-            {p.sample.slice(0, 3).map((s) => (
+            {sample.slice(0, 3).map((s) => (
               <span key={s} className="block break-all">{s}</span>
             ))}
           </span>
@@ -273,7 +289,7 @@ function StepStart({
       </dl>
       {short && (
         <Callout tone="red" icon={<TriangleAlert className="size-4" />} title="There isn't enough free space">
-          The files need {formatBytes(p.bytes)}, and the drive has {formatBytes(p.free!)} free. Free up space or choose another folder.
+          The files need {formatBytes(bytes)}, and the drive has {formatBytes(p.free!)} free. Free up space or choose another folder.
         </Callout>
       )}
       {p.notFound && p.notFound.length > 0 && <NotFound ids={p.notFound} formName={formName} />}
@@ -291,6 +307,46 @@ function StepStart({
       )}
       <Callout tone="neutral">These files may hold private information. Save them only where your organization allows.</Callout>
     </StartPanel>
+  );
+}
+
+/** The kinds of files the Check found, to pick from. */
+function FileTypes({ types, chosen, setChosen }: { types: DownloadType[]; chosen: Set<string>; setChosen: (s: Set<string>) => void }) {
+  const images = types.filter((t) => t.image);
+  const toggle = (key: string) => {
+    const next = new Set(chosen);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setChosen(next);
+  };
+  const link = "text-brand-700 hover:underline";
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
+        <h3 className="text-sm font-medium text-stone-900">Which kinds of files?</h3>
+        <div className="flex gap-3 text-xs">
+          <button type="button" className={link} onClick={() => setChosen(new Set(types.map((t) => t.key)))}>Select all</button>
+          <button type="button" className={link} onClick={() => setChosen(new Set())}>Select none</button>
+          {images.length > 0 && images.length < types.length && (
+            <button type="button" className={link} onClick={() => setChosen(new Set(images.map((t) => t.key)))}>Only images</button>
+          )}
+        </div>
+      </div>
+      <div className="rounded-xl ring-1 ring-stone-200 divide-y divide-stone-100">
+        {types.map((t) => (
+          <label key={t.key} className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-stone-50">
+            <input type="checkbox" className="accent-brand-800 size-4" checked={chosen.has(t.key)} onChange={() => toggle(t.key)} />
+            <span className="flex-1 min-w-0">
+              {t.label}
+              {!t.label.startsWith(".") && t.exts.length > 0 && <span className="text-stone-400"> ({t.exts.join(", ")})</span>}
+            </span>
+            <span className="tabular-nums text-stone-600">{plural(t.files, "file")}</span>
+            <span className="tabular-nums text-stone-400 w-20 text-right">{formatBytes(t.bytes)}</span>
+          </label>
+        ))}
+      </div>
+      {chosen.size === 0 && <p className="mt-2 text-sm text-amber-700">Select at least one kind of file.</p>}
+    </div>
   );
 }
 
