@@ -158,6 +158,18 @@ try {
     const s = await run(browser, "Running the same script twice", EXAMPLES.both, { runs: 2, dialogs: (m) => !/already ran/.test(m) });
     ok(s.forms.filter((f) => f.name === "Family Enrollment").length === 1, "the second run asks first, and stops when told to");
     ok(s.dialogs.some((d) => /already ran in this browser/.test(d) && /created form \d+/.test(d)), "the question names the form already created");
+    const again = await run(browser, "Running it again anyway", EXAMPLES.both, { runs: 2 });
+    ok(again.forms.filter((f) => f.name === "Family Enrollment").length === 1, "the second run makes no copy");
+    ok(/A form named "Family Enrollment" is already in Apricot \(form \d+\)/.test(again.panel), "the panel says the name is taken, and by which form");
+  }
+  {
+    const spec = structuredClone(EXAMPLES.both) as Spec;
+    spec.forms[0]!.name = "client  PROFILE"; // case and spaces don't make it another name
+    spec.forms[1]!.parent = "client  PROFILE";
+    const s = await run(browser, "A new form's name is already in Apricot", spec);
+    ok(/A form named "client PROFILE" is already in Apricot \(form 130\)/.test(s.panel) && /Nothing was created/.test(s.panel), "the panel names the form that has the name");
+    ok(s.forms.length === 5 && s.drafts.every((d) => !d.saved), "nothing is saved or created");
+    ok(!s.dialogs.some((d) => /Create and publish/.test(d)), "it stops before asking to create anything");
   }
   {
     const s = await run(browser, "Apricot refuses the second form", EXAMPLES.both, { fake: { refuseName: "Household Member" } });
@@ -168,8 +180,9 @@ try {
     const spec = JSON.parse(readFileSync(join(import.meta.dir, "parity/specs/rules.json"), "utf8")) as Spec;
     const military = spec.forms[0]!.sections.find((x) => x.name === "Military Service")!;
     military.fields!.find((x) => x.label === "Discharge Status")!.options = ["Honorable", "General", "Other"];
+    spec.forms[0]!.name = "Client Profile with rules"; // "Client Profile" is already in the fake Apricot
     const s = await run(browser, "Form logic rules", spec);
-    const fd = s.forms.find((f) => f.name === "Client Profile" && f.id >= 900)?.formData;
+    const fd = s.forms.find((f) => f.name === "Client Profile with rules")?.formData;
     ok(s.errors.length === 0, `the designer accepted the rules ${s.errors.slice(0, 5).join("; ")}`);
     ok(fd?.form_logic_enabled === 1 && fd.rules?.length === 6, `form logic is on, with 6 rules (${fd?.rules?.length})`);
     const field = (label: string) => fd?.sections.flatMap((x: any) => x.fields).find((x: any) => x.label === label);
@@ -183,7 +196,7 @@ try {
   }
   {
     const s = await run(browser, "Cancelled at the confirmation", EXAMPLES.tier1.forms[0] ? { forms: [{ ...EXAMPLES.both.forms[0]! }] } : {}, { dialogs: "dismiss" });
-    ok(s.drafts.length === 0 && s.forms.length === 5, "nothing is opened or created");
+    ok(s.drafts.every((d) => !d.saved) && s.forms.length === 5, "nothing is saved or created");
   }
 } finally {
   await browser.close();

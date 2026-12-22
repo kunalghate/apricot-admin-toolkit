@@ -262,6 +262,28 @@ ok(!(await labels()).some((l) => l.startsWith("Other Income Source")) && !(await
 await rpClick("Design");
 ok(!!(await rp.$(".card")) && !(await rp.$(".afp")), "Design brings the canvas back");
 await rp.close();
+// Renaming a Tier 1 form keeps its Tier 2 forms under it, even through an empty name box.
+const file4 = join(dir, "both.html");
+writeFileSync(file4, tpl.replace("/*__SPEC__*/null", JSON.stringify(EXAMPLES.both)));
+const bp = await browser.newPage();
+bp.on("pageerror", (e) => errors.push(String(e)));
+await bp.goto("file://" + file4);
+await bp.evaluate(() => { (window as any).__copied = ""; navigator.clipboard.writeText = async (t: string) => { (window as any).__copied = t; }; });
+await bp.evaluate(() => ([...document.querySelectorAll(".formhead button")].find((b) => (b as HTMLElement).innerText === "Form settings") as HTMLElement).click());
+await wait();
+ok(/Household Member is a Tier 2 form under this one/.test(await bp.evaluate(() => (document.querySelector(".panel") as HTMLElement).innerText)), "a Tier 1 form's settings name the Tier 2 form under it");
+const formName = (await bp.$$(".panel input"))[0]!;
+await formName.focus();
+await formName.evaluate((el) => (el as HTMLInputElement).select());
+await bp.keyboard.press("Backspace");
+await bp.keyboard.type("Family Intake");
+await bp.keyboard.press("Tab");
+await bp.click("button[aria-label=More]");
+await bp.evaluate(() => ([...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "Copy the spec for Claude") as HTMLElement).click());
+await wait();
+const renamed = JSON.parse(await bp.evaluate(() => (window as any).__copied));
+ok(renamed.forms[0].name === "Family Intake" && renamed.forms[1].parent === "Family Intake", `the Tier 2 form follows the rename (parent ${JSON.stringify(renamed.forms[1].parent)})`);
+await bp.close();
 ok(errors.length === 0, `no page errors ${errors.join("; ")}`);
 
 // The copied script works.

@@ -274,6 +274,11 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
   const [sending, setSending] = useState(false);
   /** Design: the canvas. Preview: the form as people will fill it in, with form logic working. */
   const [mode, setMode] = useState<"design" | "preview">("design");
+  // The organization's forms again when the Create window opens (and closes, above), so a name taken since the
+  // page opened is caught.
+  useEffect(() => {
+    if (sending) api.forms(connection.id).then(setForms).catch(() => {});
+  }, [sending, connection.id]);
   // The field or section being renamed in place on the canvas.
   const [renaming, setRenaming] = useState<string | null>(null);
   /** Label and Label (HTML) have their text in the panel: double-clicking one goes there instead. */
@@ -614,8 +619,19 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
     duplicate: "Tick Duplicate check on the fields that identify a record, such as Name and Date of Birth.",
     required: "Tick Required on the field every record must have, usually the name.",
   };
+  // Forms already in this organization with the same name (case and spaces ignored). Creating another would give
+  // Apricot two forms of one name, and name lookups (Tier 2 parents, links) couldn't tell them apart.
+  const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+  const taken = design.name.trim() ? forms.filter((f) => sameName(f.name, design.name)) : [];
+  const madeHere = new Set((autosave.saved?.made ?? []).filter((m) => m.connectionId === connection.id).map((m) => m.formId));
+  const takenText = !taken.length
+    ? ""
+    : taken.every((f) => madeHere.has(f.id))
+      ? `You created this form in ${connection.name} (form ${taken.map((f) => f.id).join(", ")}). To create it again, give it another name.`
+      : `A form named "${design.name.trim()}" is already in ${connection.name} (form ${taken.map((f) => f.id).join(", ")}). Give this one another name.`;
   const problems = [
     !design.name.trim() && "Give the form a name.",
+    takenText,
     design.tier2 && !design.parentId && "Pick the Tier 1 form this Tier 2 form goes under, or switch back to Tier 1.",
     allFields.length === 0 && "Add at least one field.",
     ...allFields.filter((f) => !f.label.trim()).map(() => "A field has no label."),
@@ -770,6 +786,7 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
             value={design.name}
             onChange={(e) => commit({ ...design, name: e.target.value }, "form-name")}
           />
+          {takenText && <div className="text-sm text-amber-700 mb-1" role="status">{takenText}</div>}
           {typeof design.formProps?.description === "string" && design.formProps.description.trim() && (
             <div className="text-sm text-stone-600 mb-1 whitespace-pre-line">{design.formProps.description}</div>
           )}
@@ -992,7 +1009,10 @@ function Designer({ connection, initial, initialSaved, onSaved, onBack, onOpen, 
           problems={problems}
           changes={checklist.changes.map((c) => c.message)}
           parentName={forms.find((f) => f.id === design.parentId)?.name}
-          onClose={() => setSending(false)}
+          onClose={() => {
+            setSending(false);
+            api.forms(connection.id).then(setForms).catch(() => {});
+          }}
           onCreated={async (formId, formGuid) => {
             // Noted on the saved form. Creating the form doesn't depend on it.
             const id = await autosave.saveNow();

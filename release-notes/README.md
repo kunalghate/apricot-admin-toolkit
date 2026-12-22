@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.14.1](v0.14.1.md) | 22 December 2026 | Form names already in Apricot are caught before anything is created; Tier 2 forms follow a Tier 1 rename |
 | [0.14.0](v0.14.0.md) | 21 December 2026 | Preview a form as people will fill it in, with its form logic working (Forms page and Claude form builder) |
 | [0.13.0](v0.13.0.md) | 18 December 2026 | Penelope to Apricot form migration (Alpha); Apricot HealthCheck coming soon |
 | [0.12.1](v0.12.1.md) | 18 December 2026 | Form builder: build and change form logic rules in the editor page |
