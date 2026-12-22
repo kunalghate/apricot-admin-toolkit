@@ -33,7 +33,8 @@ in the same run is skipped: the Tier 1 form must be published first.
 |---|---|
 | "Open a tab that's signed in to Apricot…" | The script was pasted in another site's tab. Paste it in an Apricot tab |
 | "Stopped. Nothing was created." | Cancel was selected. Nothing changed |
-| "This script already ran in this browser…" | Running it again makes copies. Cancel unless copies are wanted |
+| "This script already ran in this browser…" | It may make copies (drafts, or forms renamed since). Cancel unless copies are wanted |
+| "A form named "X" is already in Apricot (form N)…" | Nothing was made. Ask the user: if form N is an earlier run of this form, they may not need it again; otherwise rename the new form (in the editor page, or here: then make the page again). Never add a number to the name without asking |
 | "No form is named "X"" / "More than one form is named "X"" | Nothing was made. Fix the name in the spec, or use `{ "id": <form ID> }`, then build again |
 | "The Form Designer page has no CSRF token…" / "Apricot didn't open a new form. Are you signed in?" | The sign-in has ended, or this user can't design forms. Sign in again, check the user can open the Form Designer, run again |
 | "Apricot didn't open a Tier 2 draft under form N" | The parent form ID is wrong, or this user can't add Tier 2 forms to it. Check the ID in Apricot |

@@ -3,9 +3,10 @@
 // send.tsx) and needs nothing else: no toolkit, no API key.
 //
 // What it does, in order:
-//   1. Asks for confirmation, naming every form. Warns if this script already ran in this browser.
-//   2. Finds forms named in the spec (Tier 1 forms, Link targets) in Apricot. Stops before creating
-//      anything if a name matches no form or more than one.
+//   1. Warns if this script already ran in this browser.
+//   2. Reads the organization's forms. Stops before anything is created if a new form's name is already taken,
+//      or if a form the spec names (Tier 1 forms, Link targets) matches no form or more than one. Then asks for
+//      confirmation, naming every form.
 //   3. Creates each form (Tier 1 forms first), then reads the published form back and checks every field.
 //   4. Shows a panel with the form IDs and a report to copy.
 import { creationOrder, type Compiled } from "./compile";
@@ -147,8 +148,7 @@ if (!/socialsolutions\\.com|bonterra/.test(location.hostname)) throw new Error("
 const runKey = "apricotFormBuilder:" + D.id;
 const before = (() => { try { return JSON.parse(localStorage.getItem(runKey) || "null"); } catch (e) { return null; } })();
 const list = D.forms.map((f) => "• " + f.name + (f.tier === 2 ? " (Tier 2 under " + (f.parent && "form" in f.parent ? D.forms[f.parent.form].name : f.parent && f.parent.name ? f.parent.name : "form " + (f.parent && f.parent.id)) + ")" : " (Tier 1)") + ", " + f.def.fields.length + " fields").join("\\n");
-if (before && !confirm("This script already ran in this browser on " + new Date(before.at).toLocaleString() + (before.formIds && before.formIds.length ? " and created form " + before.formIds.join(", ") : "") + ".\\n\\nRunning it again makes new copies. Run it again?")) throw new Error("Stopped. Nothing was created.");
-if (!confirm((D.publish ? "Create and publish" : "Save as drafts") + " in the Apricot organization you're signed in to (" + location.host + "):\\n\\n" + list + "\\n\\nForms can't be deleted through the Form Designer. Continue?")) throw new Error("Stopped. Nothing was created.");
+if (before && !confirm("This script already ran in this browser on " + new Date(before.at).toLocaleString() + (before.formIds && before.formIds.length ? " and created form " + before.formIds.join(", ") : "") + ".\\n\\nRun it again? If a form with the same name is already in Apricot, it stops before creating anything.")) throw new Error("Stopped. Nothing was created.");
 
 // A new draft, and its CSRF token. A Tier 2 draft must say it's under the parent.
 async function openDraft(pid) {
@@ -177,19 +177,28 @@ async function post(draft, path, body) {
 }
 const choicesOf = (panelHtml, property) => [...parse(panelHtml).querySelectorAll('[property="' + property + '"] option')].filter((o) => o.value).map((o) => ({ id: o.value, name: o.textContent.trim() }));
 
-// 2. Names to find: Tier 1 forms given by name, and the forms Link and Dynamic fields use.
+// 2. The organization's forms, from a Link field's list on a draft that's never saved (so no form is made), before
+//    anything is created or confirmed. Names the spec uses (Tier 1 forms, Link and Dynamic targets) must match one
+//    form, and no new form may have the name of a form already there (case and spaces ignored).
 const wanted = { link: new Set(), dynamic: new Set() };
 for (const f of D.forms) {
   if (f.parent && f.parent.name) wanted.link.add(f.parent.name);
   for (const l of f.links) (l.type === 38 ? wanted.link : wanted.dynamic).add(l.name);
 }
 const found = { link: {}, dynamic: {} };
-if (wanted.link.size || wanted.dynamic.size) {
+{
   const scratch = await openDraft(0); // never saved, so no form is made
   const problems = [];
+  const sameName = (a, b) => String(a).trim().replace(/\\s+/g, " ").toLowerCase() === String(b).trim().replace(/\\s+/g, " ").toLowerCase();
+  const lists = { link: choicesOf(await post(scratch, "/formdesign/addfield/field_type/38/field_id/6/tier2/", "guid=" + uuid()), "link_to") };
+  if (!lists.link.length) say("The Link field's list of forms was empty, so the new forms' names weren't checked.");
+  for (const f of D.forms) {
+    const hits = lists.link.filter((c) => sameName(c.name, f.name));
+    if (hits.length) problems.push('A form named "' + f.name + '" is already in Apricot (form ' + hits.map((h) => h.id).join(", ") + "). Give the new form another name in the editor page, then get the script again.");
+  }
   for (const [kind, type] of [["link", 38], ["dynamic", 49]]) {
     if (!wanted[kind].size) continue;
-    const all = choicesOf(await post(scratch, "/formdesign/addfield/field_type/" + type + "/field_id/6/tier2/", "guid=" + uuid()), "link_to");
+    const all = lists[kind] || (lists[kind] = choicesOf(await post(scratch, "/formdesign/addfield/field_type/" + type + "/field_id/6/tier2/", "guid=" + uuid()), "link_to"));
     for (const name of wanted[kind]) {
       const hits = all.filter((c) => loose(c.name) === loose(name));
       if (hits.length === 1) { found[kind][loose(name)] = Number(hits[0].id); say('"' + name + '" is form ' + hits[0].id); continue; }
@@ -197,8 +206,9 @@ if (wanted.link.size || wanted.dynamic.size) {
       problems.push(hits.length ? 'More than one form is named "' + name + '": ' + hits.map((h) => h.id).join(", ") + ". Use the form ID in the spec." : 'No form is named "' + name + '".' + (near.length ? " Close: " + near.join(", ") + "." : ""));
     }
   }
-  if (problems.length) throw new Error(problems.join("\\n") + "\\nNothing was created.");
+  if (problems.length) throw new Error(problems.join("\\n")); // the panel adds "Nothing was created."
 }
+if (!confirm((D.publish ? "Create and publish" : "Save as drafts") + " in the Apricot organization you're signed in to (" + location.host + "):\\n\\n" + list + "\\n\\nForms can't be deleted through the Form Designer. Continue?")) throw new Error("Stopped. Nothing was created.");
 
 // 3. The forms, Tier 1 first.
 for (let i = 0; i < D.forms.length; i++) {

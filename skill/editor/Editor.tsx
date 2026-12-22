@@ -378,6 +378,13 @@ export function Editor({ initial }: { initial: unknown }) {
                 index={fi}
                 problems={problemsAt(fi)}
                 onChange={(patch) => change((s) => { s.forms[fi] = clean({ ...s.forms[fi]!, ...patch }) as SpecForm; })}
+                onRename={(name, under) => change((s) => {
+                  s.forms[fi]!.name = name;
+                  for (const i of under) {
+                    const t = s.forms[i]!;
+                    t.parent = t.parent && typeof t.parent === "object" ? { ...t.parent, name } : name;
+                  }
+                })}
                 onRemove={spec.forms.length > 1 ? () => change((s) => { s.forms.splice(fi, 1); setFormIx(0); setSel(null); }) : undefined}
               />
             ) : sel.kind === "list" ? (
@@ -738,7 +745,25 @@ function FieldPanel({ f, form, tier2, problems, rules, onShowRules, onChange, on
   );
 }
 
-function FormPanel({ form, forms, index, problems, onChange, onRemove }: { form: SpecForm; forms: SpecForm[]; index: number; problems: Problem[]; onChange: (p: Partial<SpecForm>) => void; onRemove?: () => void }) {
+/**
+ * The Tier 2 forms under a form of the spec, by position: their parent is its name (as compile matches it). A
+ * parent given by Apricot form ID is a form already in Apricot, so it isn't one of them.
+ */
+export function formsUnder(forms: SpecForm[], index: number): number[] {
+  const name = forms[index]?.name ?? "";
+  if (!loose(name)) return [];
+  return forms.flatMap((f, i) => {
+    const p = f.parent;
+    const pName = typeof p === "string" && !/^\d+$/.test(p.trim()) ? p : p && typeof p === "object" && p.id === undefined ? p.name : undefined;
+    return i !== index && pName !== undefined && loose(pName) === loose(name) ? [i] : [];
+  });
+}
+
+function FormPanel({ form, forms, index, problems, onChange, onRename, onRemove }: { form: SpecForm; forms: SpecForm[]; index: number; problems: Problem[]; onChange: (p: Partial<SpecForm>) => void; onRename: (name: string, under: number[]) => void; onRemove?: () => void }) {
+  // The Tier 2 forms under this one, found when the name box is entered: they follow every keystroke, even
+  // through an empty name.
+  const following = useRef<number[] | null>(null);
+  const under = formsUnder(forms, index);
   const tier = Number(form.tier ?? (form.parent ? 2 : 1));
   const s = (form.settings ?? {}) as Record<string, unknown>;
   const others = forms.filter((f, i) => i !== index && Number(f.tier ?? (f.parent ? 2 : 1)) === 1).map((f) => f.name);
@@ -747,7 +772,8 @@ function FormPanel({ form, forms, index, problems, onChange, onRemove }: { form:
   return (
     <div className="box">
       {problems.map((p, i) => <p key={i} className={p.level === "warning" ? "note" : "warn"}>{p.message} {hintFor(p)}</p>)}
-      <label>Name<input value={form.name} onChange={(e) => onChange({ name: e.target.value })} /></label>
+      <label>Name<input value={form.name} onFocus={() => { following.current = formsUnder(forms, index); }} onBlur={() => { following.current = null; }} onChange={(e) => onRename(e.target.value, following.current ?? formsUnder(forms, index))} /></label>
+      {under.length > 0 && <p className="muted small">{under.length === 1 ? `${forms[under[0]!]!.name || "A Tier 2 form"} is a Tier 2 form under this one. Renaming this form keeps it under it.` : `${under.length} Tier 2 forms are under this one. Renaming this form keeps them under it.`}</p>}
       <label>
         Tier
         <select value={tier} onChange={(e) => onChange(e.target.value === "2" ? { tier: 2, parent: form.parent ?? others[0] } : { tier: undefined, parent: undefined })}>

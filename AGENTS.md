@@ -187,6 +187,13 @@ the root) or upload the zip to claude.ai.
   (`UPDATE_FORMKIT=1 go test -run TestFormkitParity` rewrites it). Change both sides together.
 - The script must never make anything when a name lookup fails, and must say what was made when it stops
   partway. Unknown or proposed options block the script (in the tool and the editor page).
+- **Form names already taken:** before it asks to confirm, the script reads the organization's forms (a Link
+  field's `link_to` list on a draft that's never saved) and stops if a new form's name is already there (case and
+  spaces ignored), naming the form ID. It never adds a number by itself: a clash usually means an earlier run.
+  Whether Apricot itself refuses a taken name isn't known, nor whether that list holds every Tier 2 form. The
+  Forms page checks the same against `api.forms` (loaded again when the Create window opens or closes): a note
+  under the name, and Create waits. In the editor page, renaming a Tier 1 form renames the `parent` of the Tier 2
+  forms under it (`formsUnder`). Links and Dynamic fields name forms already in Apricot, so they don't follow.
 - **Go and TypeScript must agree.** The editor page and the toolkit use `src/formkit`; the skill's tool uses
   `server/formkit`. Change both, then run `bun skill/test/parity.ts`: it rewrites
   `server/formkit/testdata/parity.golden.json` (real specs in `skill/test/parity/`, the examples, captures
