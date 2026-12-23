@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { Download, FolderOpen, HardDriveDownload, Monitor, Server, TriangleAlert } from "lucide-react";
 import { api } from "../../api";
-import { Button, Callout, Card, Fact, formatBytes, PageHeader, plural, Steps } from "../../components/ui";
+import { Button, Callout, Card, Fact, formatBytes, formatDuration, PageHeader, plural, Steps } from "../../components/ui";
 import { StepBar, StepTitle } from "../../components/StepNav";
 import { DestinationPicker, type PickedFolder } from "../../components/LocationPicker";
 import { StartPanel, TRIAL } from "../../components/StartPanel";
@@ -132,7 +132,7 @@ function StepSaveTo({
   onBack: () => void;
   onChecked: (c: { id: string; plan: DownloadPlan }) => void;
 }) {
-  const [progress, setProgress] = useState<{ label: string; done: number; total: number; startedAt: number } | null>(null);
+  const [progress, setProgress] = useState<{ label: string; done: number; total: number; startedAt: number; note?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancelled = useRef(false);
 
@@ -144,6 +144,8 @@ function StepSaveTo({
     // Each step of the Check has its own count, so the time left is worked out per step.
     let step = "Reading the form";
     let startedAt = Date.now();
+    // When nothing moves for a while, say that the toolkit is waiting for Apricot, and for how long.
+    let seen = "", changedAt = Date.now();
     setProgress({ label: step, done: 0, total: 0, startedAt });
     try {
       const { id } = await api.downloadCheck(connection.id, req);
@@ -161,7 +163,14 @@ function StepSaveTo({
           step = label;
           startedAt = Date.now();
         }
-        setProgress({ label, done: plan.listed, total: Math.max(plan.expected, plan.listed), startedAt });
+        const now = `${label}|${plan.listed}`;
+        if (now !== seen) {
+          seen = now;
+          changedAt = Date.now();
+        }
+        const still = Math.round((Date.now() - changedAt) / 1000);
+        const note = still >= 10 ? `Waiting for Apricot to answer (${formatDuration(still)})` : undefined;
+        setProgress({ label, done: plan.listed, total: Math.max(plan.expected, plan.listed), startedAt, note });
       }
     } catch (e) {
       setError((e as Error).message);

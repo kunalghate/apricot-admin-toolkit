@@ -705,7 +705,8 @@ func TestDownloadManyPagesInOrder(t *testing.T) {
 }
 
 // 250 records by ID on a form of 5,000: asked for one at a time, not by listing the form. Their Tier 2
-// form is small, so it's listed whole.
+// 60 records by ID on a form of 5,000: asked for one at a time (60 lookups are quicker than 11 pages).
+// 250: the form is listed instead. Their Tier 2 form is small, so it's listed whole.
 func TestDownloadOneByOneWhenQuicker(t *testing.T) {
 	fake, dir := setupDownloadTest(t)
 	ids := []int{25669}
@@ -716,12 +717,12 @@ func TestDownloadOneByOneWhenQuicker(t *testing.T) {
 		}
 	}
 	req := dlRequest(dir)
-	req.Records.Kind, req.Records.IDs = "ids", ids
+	req.Records.Kind, req.Records.IDs = "ids", ids[:60]
 	ch := checkDownload(t, req)
-	if ch.plan.Records != 251 || ch.plan.Files != 3 {
+	if ch.plan.Records != 61 || ch.plan.Files != 3 {
 		t.Fatalf("plan: %+v", ch.plan)
 	}
-	if n := listsOf(fake, dlTier1, "filter[id]"); n != 250 {
+	if n := listsOf(fake, dlTier1, "filter[id]"); n != 60 {
 		t.Fatalf("%d one-record requests", n)
 	}
 	if n := listsOf(fake, dlTier1, ""); n != 0 {
@@ -732,6 +733,16 @@ func TestDownloadOneByOneWhenQuicker(t *testing.T) {
 	}
 	if ch.plan.Step != "Finding the files: Visits records" {
 		t.Fatalf("step %q", ch.plan.Step)
+	}
+	fake.mu.Lock()
+	fake.queries = nil
+	fake.mu.Unlock()
+	req.Records.IDs = ids
+	if ch := checkDownload(t, req); ch.plan.Records != 251 || ch.plan.Files != 3 {
+		t.Fatalf("250 ids: %+v", ch.plan)
+	}
+	if n := listsOf(fake, dlTier1, "filter[id]"); n != 0 || listsOf(fake, dlTier1, "") == 0 {
+		t.Fatalf("250 ids: %d one-record requests, form listed %d times", n, listsOf(fake, dlTier1, ""))
 	}
 }
 

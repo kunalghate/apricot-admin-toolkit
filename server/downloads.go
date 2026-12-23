@@ -46,10 +46,10 @@ const (
 	// Up to this many records (IDs from a CSV file, parents of Tier 2 records, or the Tier 1 records whose
 	// Tier 2 records are wanted) are always asked for one at a time. More than that, and they're asked for
 	// one at a time only while that's quicker than listing the whole form: see oneByOne.
-	dlOneByOne = 200
-	// A page of dlPageSize records takes about as long as this many requests for one record (a guess:
-	// pages carry every field of 500 records).
-	dlPageCost = 25
+	dlOneByOne = 20
+	// A page of dlPageSize records takes about as long as this many requests for one record. Timed on a
+	// real organization (2026-12-22): one record about 0.4 s, a page of 1,000 about 6 s.
+	dlPageCost = 8
 	// Requests sent at once while finding records. Apricot's "too many requests" answers are waited out.
 	dlParallel  = 4
 	dlMaxIDs    = 100_000
@@ -600,15 +600,16 @@ func (ch *dlCheck) run(id string) error {
 			ids = append(ids, id)
 		}
 		sort.Ints(ids)
+		parentName := formByID[top.ParentFormID].Name
+		if parentName == "" {
+			parentName = "the parent form"
+		}
+		ch.progress("Reading the fields of "+parentName, 0, 0)
 		parentFields, err := c.fields(top.ParentFormID)
 		if err != nil {
 			return err
 		}
 		parentLabel := labelFields(parentFields, nil)
-		parentName := formByID[top.ParentFormID].Name
-		if parentName == "" {
-			parentName = "the parent form"
-		}
 		step2 := ch.counter("Finding the parent records in "+parentName, 0)
 		if _, err := c.recordsByID(top.ParentFormID, ids, step2.add, func(r record) error {
 			names[r.ID] = recordName(r, parentLabel)

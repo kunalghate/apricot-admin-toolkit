@@ -516,7 +516,7 @@ func findFormByGUID(c *ApricotClient, guid string) (int, int, map[string]int) {
 		}
 		id := resourceID(f)
 		ids := map[string]int{}
-		if fl, err := c.listAll("/forms/"+strconv.Itoa(id)+"/fields", nil); err == nil {
+		if fl, err := c.fieldList(strconv.Itoa(id)); err == nil {
 			for _, x := range fl {
 				ids[stringify(attrsOf(x)["guid"])] = resourceID(x)
 			}

@@ -237,7 +237,7 @@ func loadRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		list, err := c.listAll(fmt.Sprintf("/forms/%d/fields", fid), nil)
+		list, err := c.fieldList(strconv.Itoa(fid))
 		if err != nil {
 			return nil, err
 		}
@@ -277,7 +277,7 @@ func loadRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		list, err := c.listAll(fmt.Sprintf("/forms/%d/fields", fid), nil)
+		list, err := c.fieldList(strconv.Itoa(fid))
 		if err != nil {
 			return nil, err
 		}
@@ -642,7 +642,7 @@ func resolveLinkedFieldGUIDs(c *ApricotClient, fields []map[string]any) {
 		_, form := prop(link, "link_to")
 		if _, ok := cache[form]; !ok && form != "" {
 			ids := map[int]string{}
-			if list, err := c.listAll("/forms/"+form+"/fields", nil); err == nil {
+			if list, err := c.fieldList(form); err == nil {
 				for _, x := range list {
 					ids[resourceID(x)] = stringify(attrsOf(x)["guid"])
 				}

@@ -83,6 +83,15 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
   `_last` (case-insensitive); a filter on the bare name field is silently ignored. Dates are `YYYY-MM-DD` only.
 - Field types: 5 Name, 17 Date, 29 Attach Doc, 72 Image (same upload endpoint), 102 multi-file (no upload).
 - Forms list paging uses the meta key `total-pages`. There is no API to create forms or delete records.
+- A form's field list (`/forms/{id}/fields`) ignores paging (seen 2026-12-22): every page[number] sends all the
+  fields, whatever page[size]. So field lists are never paged: `fieldList` reads them in one request (use it, not
+  `listAll`, for any form's fields). Before that, a form with over 100 fields was read 100 times (about 80 seconds).
+  `listAll` (forms, users, programs) also stops when a page is bigger than asked or brings nothing new.
+- Timings in a real organization (2026-12-22): one record by `filter[id]` about 0.4 s; a page of 1,000 records
+  about 6 s; Apricot sends rate-limit headers (`X-Ratelimit-Limit: 300`) only on the token request.
+- To see why something is slow, start the toolkit with `APRICOT_TOOLKIT_REQUEST_LOG=1`: `requests.log` in the data
+  folder gets one line per request to Apricot (each retry too) with its answer code, size and time. No tokens or
+  record data. Delete the file afterwards.
 - A CORS preflight to the API returns 403, which is why the toolkit needs a local server.
 - Creating records (verified on form 118, 2026-11-29; details in `docs/design/create-records.md`):
   `POST /records` with `{"type":"records","attributes":{form_id, ...}}`. Errors come as a list with
@@ -291,8 +300,8 @@ fields, Tier 2 forms' fields ticked too) → Records (all, created or changed be
 a plan file, so big forms never sit in memory. The Check says which step it's on (`DownloadPlan.step`, each step with its
 own count). It reads pages and single records `dlParallel` at a time, handed over in order (`fetchOrdered`), so the plan
 is the same as one at a time. Related records (IDs, parents, Tier 2 records under chosen records) are asked for one at a
-time only while that's quicker than listing the whole form (`oneByOne`: the form's count, and `dlPageCost`, a guess not
-yet timed on real Apricot). With names off, a Tier 2 form's parents aren't looked up. Pages are 500 records, or 1,000 (the most
+time only while that's quicker than listing the whole form (`oneByOne`: the form's count, and `dlPageCost`, from timings
+in a real organization). With names off, a Tier 2 form's parents aren't looked up. Pages are 500 records, or 1,000 (the most
 Apricot gives) for forms over `dlBigForm` records, decided by a count request first. Nothing grows with the number of
 records except the path hashes: Tier 1 records are kept only when Tier 2 forms are chosen, and a Tier 2 form's files
 wait on disk (`dlWaitFile`) while its parents are found. The Check counts files by kind (`DownloadPlan.types`,
