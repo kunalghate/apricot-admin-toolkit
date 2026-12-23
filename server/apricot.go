@@ -131,7 +131,7 @@ func errorDetail(b []byte) string {
 	return text
 }
 
-var httpClient = &http.Client{Timeout: 3 * time.Minute}
+var httpClient = &http.Client{Timeout: 3 * time.Minute, Transport: loggedTransport{http.DefaultTransport}}
 
 type tokenEntry struct {
 	token     string
@@ -397,10 +397,21 @@ func (c *ApricotClient) request(method, path string, opts requestOpts) (any, err
 	}
 }
 
+// fieldList is every field of a form, in one request. A form's fields are a short list, and Apricot
+// sends them all at once whatever paging is asked for (seen 2026-12-22), so they're never paged.
+func (c *ApricotClient) fieldList(formID string) ([]any, error) {
+	body, err := c.request("GET", "/forms/"+formID+"/fields", requestOpts{})
+	if err != nil {
+		return nil, err
+	}
+	return dataArray(body), nil
+}
+
 // listAll walks a paginated list endpoint. If paging is rejected, it makes one plain call.
 func (c *ApricotClient) listAll(path string, query url.Values) ([]any, error) {
 	const size = 100
 	var out []any
+	seen := map[int]bool{}
 	for page := 1; page <= 100; page++ {
 		q := url.Values{}
 		for k, v := range query {
@@ -420,7 +431,17 @@ func (c *ApricotClient) listAll(path string, query url.Values) ([]any, error) {
 			return nil, err
 		}
 		data := dataArray(body)
-		out = append(out, data...)
+		fresh := 0
+		for _, d := range data {
+			if id := resourceID(d); id != 0 {
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+			}
+			out = append(out, d)
+			fresh++
+		}
 		meta, _ := body.(map[string]any)["meta"].(map[string]any)
 		totalPages := 0
 		for _, k := range []string{"total-pages", "total_pages", "totalPages"} {
@@ -429,7 +450,10 @@ func (c *ApricotClient) listAll(path string, query url.Values) ([]any, error) {
 				break
 			}
 		}
-		if len(data) < size || (totalPages > 0 && page >= totalPages) {
+		// Some lists ignore paging and send everything each time (a form's fields, seen 2026-12-22: 151
+		// fields for page[size]=100, the same for every page[number]). More than was asked for, or a page
+		// with nothing new, means that: stop, or the same list is read 100 times.
+		if len(data) < size || len(data) > size || fresh == 0 || (totalPages > 0 && page >= totalPages) {
 			break
 		}
 	}
@@ -534,7 +558,7 @@ func (c *ApricotClient) fields(formID int) ([]FieldInfo, error) {
 	if ok && time.Since(hit.at) < 5*time.Minute {
 		return hit.fields, nil
 	}
-	data, err := c.listAll(fmt.Sprintf("/forms/%d/fields", formID), nil)
+	data, err := c.fieldList(strconv.Itoa(formID))
 	if err != nil {
 		return nil, err
 	}

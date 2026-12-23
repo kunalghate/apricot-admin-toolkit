@@ -30,7 +30,7 @@ export function StepBar({
   onNext: () => void;
   busy?: boolean;
   /** Work in progress after the button was used, like finding records. A total of 0: the label alone. */
-  progress?: { label: string; done: number; total: number; startedAt?: number } | null;
+  progress?: { label: string; done: number; total: number; startedAt?: number; note?: string } | null;
   icon?: ReactNode;
 }) {
   const eta =
@@ -49,8 +49,9 @@ export function StepBar({
               <span>
                 {progress.label}
                 {progress.total > 0 && ` ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`}
+                {progress.note && <span className="text-amber-700">. {progress.note}</span>}
               </span>
-              {eta != null && eta > 5 && <span className="text-stone-400">About {formatDuration(eta)} left</span>}
+              {eta != null && eta > 5 && !progress.note && <span className="text-stone-400">About {formatDuration(eta)} left</span>}
             </div>
             {progress.total > 0 && <Progress value={(progress.done / progress.total) * 100} />}
           </div>
