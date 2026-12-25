@@ -4,6 +4,7 @@ Apricot Admin Toolkit is a community tool. It is not affiliated with or supporte
 
 | Version | Released | Highlights |
 |---|---|---|
+| [0.15.2](v0.15.2.md) | 24 December 2026 | Create or update records: files listed with their full path are uploaded, and the Check finds the ones that are not in the folder |
 | [0.15.1](v0.15.1.md) | 22 December 2026 | Fixed long pauses with forms that have more than 100 fields; Download files says when it is waiting |
 | [0.15.0](v0.15.0.md) | 22 December 2026 | Download files: choose the kinds of files; a faster Check that says what it is doing |
 | [0.14.2](v0.14.2.md) | 22 December 2026 | Claude form builder: option lists only, never data exports of client records |

@@ -105,6 +105,13 @@ rights). `scripts/build.ts`, `scripts/dev.ts` and `scripts/go.ts` find Go there 
   required file accepts no update until the file is uploaded (`server/update.go` uploads files first).
 - Never send a create twice blindly: records can't be deleted. `server/create.go` logs "send" before
   and "created" after each create, and looks a row up in Apricot before creating it again.
+  `server/powercut_test.go` proves it: it cuts the power at every step of an upload (every database call and
+  request), and takes Apricot down for three hours, on Go's fake clock (`testing/synctest`). Run it after any change
+  to `jobs.go`, `create.go` or `db.go`. `TestPowerCutTestNoticesDuplicates` turns the log off and must find duplicates.
+- File columns of a record upload (`fileindex.go`): links are used as they are; every other cell must be in the chosen
+  location's file list. A full path must be a file inside the location and is never matched by name alone (it could
+  attach another person's file); a name or relative path may match a name only one file has. What the Check accepts,
+  the upload must be able to read.
 
 ## Create a form (Alpha)
 

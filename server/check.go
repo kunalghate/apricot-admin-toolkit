@@ -247,6 +247,11 @@ func (rc *runningCheck) run(fields []FieldInfo, m LoadMapping, keys []MatchKey, 
 		problems = append(problems, conv.fileProblems(row)...)
 		for id, cell := range conv.rowFiles(row) {
 			if loc, ok := rc.summary.FileLocations[id]; ok {
+				// Web links need no folder, so a cell that isn't a link has nowhere to come from.
+				if loc >= 0 && loc < len(rc.summary.Locations) && rc.summary.Locations[loc].Kind == "web" && !isURL(cell) {
+					problems = append(problems, ValueProblem{FieldID: id, Value: cell, Message: "Isn't a web link."})
+					continue
+				}
 				switch _, problem := idx.resolve(loc, cell); problem {
 				case "missing":
 					problems = append(problems, ValueProblem{FieldID: id, Value: cell, Message: "Isn't in the location."})
@@ -371,7 +376,7 @@ func (c *converter) fileProblems(row []string) []ValueProblem {
 func rowFileRefs(c *converter, row []string) []loadFile {
 	var out []loadFile
 	for id, p := range c.rowFiles(row) {
-		clean := strings.ReplaceAll(p, "\\", "/")
+		clean := slashed(cleanPath(p))
 		out = append(out, loadFile{FieldID: id, Path: clean, Name: path.Base(clean)})
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].FieldID < out[b].FieldID })
