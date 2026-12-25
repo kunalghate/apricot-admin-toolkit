@@ -27,7 +27,9 @@ type fakeApricot struct {
 	loseAnswer map[string]bool
 	// refuse: every create is refused with this option error (the form changed after the check).
 	refuse bool
-	puts   int
+	// noDuplicateCheck: the form has no duplicate check, so nothing in Apricot stops a second copy.
+	noDuplicateCheck bool
+	puts             int
 	// loseUpdate: records whose first update is applied but answered with 502.
 	loseUpdate map[int]bool
 }
@@ -81,7 +83,7 @@ func (f *fakeApricot) handler(w http.ResponseWriter, r *http.Request) {
 					same = false
 				}
 			}
-			if same {
+			if same && !f.noDuplicateCheck {
 				reply(400, map[string]any{"errors": []any{map[string]any{"status": 400, "code": "VALIDATION_ERROR", "detail": "Validation error: is_duplicate field_1_first, field_1_middle, field_1_last, field_2 failed duplicate check"}}})
 				return
 			}
@@ -228,6 +230,26 @@ func checkRows(t *testing.T, c *ApricotClient, csvText string, m LoadMapping) Ch
 	}
 	if s.State != "done" {
 		t.Fatalf("check: %s %s", s.State, s.Message)
+	}
+	return s
+}
+
+// checkFiles checks rows whose fifth column names a file in loc.
+func checkFiles(t *testing.T, c *ApricotClient, csvText string, loc FileLocation) CheckSummary {
+	t.Helper()
+	sheet, err := importSheet("people.csv", strings.NewReader(csvText))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := testMapping
+	m.Fields = append(append([]FieldMap{}, m.Fields...), FieldMap{FieldID: 5, Column: col(4)})
+	s, err := startCheck(c, "test-conn", testForm, sheet.ID, m, nil, CheckFiles{Locations: []FileLocation{loc}, Labels: []string{"Files"}, FileLocations: map[int]int{5: 0}})
+	for err == nil && s.State == "running" {
+		time.Sleep(10 * time.Millisecond)
+		s, err = checkStatus(s.ID)
+	}
+	if err != nil || s.State != "done" || len(s.MappingProblems) > 0 {
+		t.Fatalf("check: %+v %v", s, err)
 	}
 	return s
 }
@@ -477,6 +499,11 @@ func TestImportSheet(t *testing.T) {
 	if info.Delimiter != "\t" || rows[0][0] != "Zoë" || rows[0][1] != "7" {
 		t.Fatalf("utf-16: %+v %q", info, rows)
 	}
+	// A row with only one empty cell ("") stays a row, so the rows after it keep their numbers.
+	info, rows = read("one.csv", []byte("ID\n1\n\"\"\n3\n"))
+	if info.RowCount != 3 || len(rows) != 3 || rows[2][0] != "3" {
+		t.Fatalf("one empty cell: %+v %q", info, rows)
+	}
 	// Empty and repeated headers get names.
 	info, _ = read("d.csv", []byte("Name,,Name\n1,2,3\n"))
 	if info.Columns[1] != "Column 2" || info.Columns[2] != "Name (2)" {
@@ -619,6 +646,88 @@ func TestCheckFindsMissingFiles(t *testing.T) {
 	}
 	if j.spec.LocationLabel != dir {
 		t.Errorf("location label %q", j.spec.LocationLabel)
+	}
+}
+
+// Full paths in the CSV with a folder chosen: the Check used to accept any of them, and the upload then
+// looked for the path inside the folder, so records were created without their files.
+func TestFullPathsAreFoundInTheChosenFolder(t *testing.T) {
+	_, c := setupLoadTest(t)
+	dir := t.TempDir()
+	for _, p := range []string{"2018/consent.pdf", "2019/consent.pdf", "2019/Jane.pdf"} {
+		_ = os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, p), []byte("%PDF-1.4 "+p), 0o644)
+	}
+	cases := []struct{ cell, want, problem string }{
+		{filepath.Join(dir, "2019", "consent.pdf"), "2019/consent.pdf", ""},                    // inside the folder
+		{strings.ToUpper(filepath.ToSlash(dir)) + "/2018/CONSENT.pdf", "2018/consent.pdf", ""}, // case doesn't matter
+		// Outside the folder: never matched by name, it may be another person's file.
+		{`C:\Exports\old\jane.pdf`, "", "Isn't in the location."},
+		{"/somewhere/else/jane.pdf", "", "Isn't in the location."},
+		{`\\server\share\jane.pdf`, "", "Isn't in the location."},
+		{filepath.Join(dir, "2018", "jane.pdf"), "", "Isn't in the location."},          // inside, but another folder has it
+		{"jane.pdf", "2019/Jane.pdf", ""},                                               // only a name: found in a subfolder
+		{filepath.Join(dir, "2019", "gone.pdf"), "", "Isn't in the location."},          // not there
+		{filepath.Join(dir+"-other", "2019", "nope.pdf"), "", "Isn't in the location."}, // a folder whose name only starts the same
+	}
+	cases = append(cases, []struct{ cell, want, problem string }{
+		{"/2019/consent.pdf", "2019/consent.pdf", ""},
+		{`'` + filepath.Join(dir, "2018", "consent.pdf") + `'`, "2018/consent.pdf", ""}, // pasted with quotes
+	}...)
+	text := "First,Last,DOB,Sports,File\n"
+	for i, k := range cases {
+		text += fmt.Sprintf("Jane,Doe%d,2010-03-04,Football,%s\n", i, k.cell)
+	}
+	s := checkFiles(t, c, text, FileLocation{Kind: "computer", Root: dir})
+	_, list, _ := checkProblems(s.ID, nil, 0, 100)
+	got := map[int]string{}
+	for _, p := range list {
+		got[p.SheetRow-2] = p.Message
+	}
+	j := startLoad(t, c, s)
+	for i, k := range cases {
+		if !strings.HasPrefix(got[i], k.problem) || (k.problem == "") != (got[i] == "") {
+			t.Errorf("%s: the Check says %q, want %q", k.cell, got[i], k.problem)
+		}
+		if k.want == "" {
+			continue
+		}
+		// What the Check accepts, the upload can read.
+		p, ok := j.resolveFile(0, k.cell)
+		if !ok || p != k.want {
+			t.Errorf("%s: found %q %v, want %q", k.cell, p, ok, k.want)
+			continue
+		}
+		if b, _, err := readLocationFile(j.spec.Location, p); err != nil || string(b) != "%PDF-1.4 "+k.want {
+			t.Errorf("%s: read %q %v", k.cell, b, err)
+		}
+	}
+}
+
+func TestFullPathsWithAWholeDriveChosen(t *testing.T) {
+	for _, loc := range []FileLocation{{Kind: "server", Root: "/"}, {Kind: "server"}, {Kind: "computer", Root: `C:\`}} {
+		idx := fileIndex{"0": {rootKey: rootOf(loc), "exports/a.pdf": "Exports/a.pdf", "name:a.pdf": "", "other/a.pdf": "other/a.pdf"}}
+		cell := "/Exports/a.pdf"
+		if loc.Kind == "computer" {
+			cell = `C:\Exports\a.pdf`
+		}
+		if p, problem := idx.resolve(0, cell); p != "Exports/a.pdf" || problem != "" {
+			t.Errorf("%+v: %q %q", loc, p, problem)
+		}
+	}
+	refs := rowFileRefs(newConverter([]FieldInfo{{ID: 5, TypeID: 29, Active: true}}, LoadMapping{Fields: []FieldMap{{FieldID: 5, Column: col(0)}}}, time.Now()), []string{`"C:\Exports\a.pdf"`})
+	if len(refs) != 1 || refs[0].Name != "a.pdf" {
+		t.Errorf("name %+v", refs)
+	}
+}
+
+// Files that are web links need no folder. A cell that isn't a link can't be uploaded, so the Check says so.
+func TestCheckFindsCellsThatArentLinks(t *testing.T) {
+	_, c := setupLoadTest(t)
+	s := checkFiles(t, c, "First,Last,DOB,Sports,File\nJane,Doe,2010-03-04,Football,https://example.org/a.pdf\nSam,Lee,2011-04-05,Soccer,/files/b.pdf\nAna,Silva,2012-05-06,Soccer,c.pdf\nLi,Wong,2012-05-06,Soccer,\n", FileLocation{Kind: "web"})
+	total, list, _ := checkProblems(s.ID, nil, 0, 10)
+	if s.Ready != 2 || total != 2 || list[0].Message != "Isn't a web link." || list[0].SheetRow != 3 || list[1].SheetRow != 4 {
+		t.Fatalf("ready %d, problems %+v", s.Ready, list)
 	}
 }
 

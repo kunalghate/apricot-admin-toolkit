@@ -131,6 +131,14 @@ func importSheet(name string, body io.Reader) (SheetInfo, error) {
 				info.Sample = append(info.Sample, row)
 			}
 		}
+		if len(row) == 1 && row[0] == "" {
+			// The CSV writer makes this a blank line, and blank lines are skipped when the copy is read.
+			w.Flush()
+			if _, err := out.WriteString("\"\"\n"); err != nil {
+				return fail(err)
+			}
+			continue
+		}
 		if err := w.Write(row); err != nil {
 			return fail(err)
 		}

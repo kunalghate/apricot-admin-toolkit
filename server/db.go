@@ -28,14 +28,17 @@ var (
 
 func dbPath() string { return filepath.Join(dataDir(), "toolkit.db") }
 
+// dbDSN: WAL lets the page read while uploads write. synchronous=FULL: the create log must survive a
+// power cut, because a create that's lost from the log could be sent twice.
+// auto_vacuum only works if it's set before the first table, on every connection.
+func dbDSN() string {
+	return "file:" + filepath.ToSlash(dbPath()) + "?_pragma=auto_vacuum(INCREMENTAL)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(FULL)&_pragma=foreign_keys(ON)"
+}
+
 // database opens toolkit.db the first time it's needed, creates the tables, and imports old files.
 func database() *sql.DB {
 	dbOnce.Do(func() {
-		// WAL lets the page read while uploads write. synchronous=FULL: the create log must survive a
-		// power cut, because a create that's lost from the log could be sent twice.
-		// auto_vacuum only works if it's set before the first table, on every connection.
-		dsn := "file:" + filepath.ToSlash(dbPath()) + "?_pragma=auto_vacuum(INCREMENTAL)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(FULL)&_pragma=foreign_keys(ON)"
-		dbConn, dbErr = sql.Open("sqlite", dsn)
+		dbConn, dbErr = sql.Open("sqlite", dbDSN())
 		if dbErr != nil {
 			return
 		}

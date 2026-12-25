@@ -1,15 +1,17 @@
 package main
 
 // Files named in a spreadsheet's file columns. A cell may hold a path inside the chosen location
-// ("2019/consent.pdf") or only a file name while the file sits in a subfolder. When a record upload
-// is created, the server lists each location once and keeps an index (file name and path, without
-// case) next to the upload, so a million rows don't need a million folder searches.
+// ("2019/consent.pdf"), a full path ("C:\Exports\2019\consent.pdf"), or only a file name while the
+// file sits in a subfolder. When a record upload is created, the server lists each location once and
+// keeps an index (file name and path, without case) next to the upload, so a million rows don't need
+// a million folder searches.
 
 import (
 	"encoding/json"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,8 +26,23 @@ func fileIndexDir() string {
 func fileIndexPath(jobID string) string { return filepath.Join(fileIndexDir(), jobID+".json") }
 
 // fileIndex: location number → lower-case path or name → path. A name found in several folders maps
-// to "" (it can't be told apart).
+// to "" (it can't be told apart). rootKey holds the chosen folder's own path, for full paths inside it.
 type fileIndex map[string]map[string]string
+
+const rootKey = "root:"
+
+// reFullPath: C:/…, //server/share/… or /… (after slashed), whatever computer the toolkit runs on.
+var reFullPath = regexp.MustCompile(`^([A-Za-z]:)?/`)
+
+// rootOf is the chosen folder's path as cells are compared with it, "" for places without one.
+func rootOf(loc FileLocation) string {
+	if loc.Kind != "computer" && loc.Kind != "server" {
+		return ""
+	}
+	return strings.ToLower(strings.TrimRight(slashed(cleanPath(loc.Root)), "/"))
+}
+
+func slashed(p string) string { return strings.ReplaceAll(p, "\\", "/") }
 
 func buildFileIndex(locations []FileLocation) (fileIndex, error) {
 	idx := fileIndex{}
@@ -37,9 +54,9 @@ func buildFileIndex(locations []FileLocation) (fileIndex, error) {
 		if err != nil {
 			return nil, err
 		}
-		m := map[string]string{}
+		m := map[string]string{rootKey: rootOf(loc)}
 		for _, r := range refs {
-			p := strings.ReplaceAll(r.Path, "\\", "/")
+			p := slashed(r.Path)
 			m[strings.ToLower(p)] = p
 			name := strings.ToLower(path.Base(p))
 			if old, ok := m["name:"+name]; ok && old != p {
@@ -67,20 +84,30 @@ var (
 )
 
 // resolve finds the file a cell names in a location. problem is "" when found, "missing" when the
-// location has no such file, "ambiguous" when only a name was given and several folders have it.
+// location has no such file, "ambiguous" when only its name fits and several folders have that name.
+// A full path must be a file inside the location. It's never matched by name alone: C:\Ana\consent.pdf
+// and C:\Ben\consent.pdf are two people's files, and nobody sees the match before the upload.
 func (idx fileIndex) resolve(loc int, cell string) (path string, problem string) {
-	cell = strings.TrimSpace(strings.ReplaceAll(cell, "\\", "/"))
-	if isURL(cell) || filepath.IsAbs(cell) {
+	cell = slashed(cleanPath(cell))
+	if isURL(cell) {
 		return cell, ""
 	}
 	m := idx[strconv.Itoa(loc)]
 	if m == nil {
 		return cell, "" // no index (a web location): use the cell as it is
 	}
-	if p, ok := m[strings.ToLower(strings.TrimPrefix(cell, "./"))]; ok {
+	key := strings.ToLower(strings.TrimPrefix(cell, "./"))
+	if root := m[rootKey]; root != "" {
+		key = strings.TrimPrefix(key, root+"/")
+	}
+	key = strings.TrimPrefix(key, "/") // "/2019/consent.pdf", or the whole drive or file server is chosen
+	if p, ok := m[key]; ok && key != rootKey {
 		return p, ""
 	}
-	p, ok := m["name:"+strings.ToLower(pathBase(cell))]
+	if reFullPath.MatchString(cell) {
+		return "", "missing"
+	}
+	p, ok := m["name:"+pathBase(key)]
 	switch {
 	case ok && p != "":
 		return p, ""
